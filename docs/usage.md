@@ -335,6 +335,7 @@ human auditor and stable machine consumers:
 │   ├── overview.json
 │   ├── diagnostics.json    # analysis-quality diagnostics; [] when complete
 │   ├── interactions.json   # deterministic external-boundary evidence
+│   ├── workflows.json      # numbered per-function flow audit inventory
 │   ├── hunter.json         # ranked entry-point reading order
 │   ├── authorization.json  # versioned authorization evidence
 │   ├── nav.json           # extension navigation index (symbols, callers, interfaceImpl)
@@ -878,6 +879,7 @@ Machine-readable mirror; each carries `schemaVersion: "2.0.0"`.
 | `data/findings.json` | `{ schemaVersion, tool, generatedAt, counts, findings[] }`        |
 | `data/diagnostics.json` | `{ schemaVersion, generatedAt, analysisComplete, counts, diagnostics[] }`; always emitted |
 | `data/interactions.json` | Timestamp-free external-boundary evidence; unavailable legacy caches are labeled instead of guessed |
+| `data/workflows.json` | Numbered function flows with conditions, ordered steps, state reads/writes, results and explicit limits; diagram-free machine data |
 | `data/hunter.json` | Timestamp-free entry-point reading order projected from boundary and authorization facts |
 | `data/authorization.json` | Versioned authorization facts for exact function/scope consumers |
 | `data/nav.json` | `{ schemaVersion, symbols[], callers[], interfaceImpl[] }` — navigation index for the VSCode extension |
@@ -927,7 +929,7 @@ from the matched `where`-level `and:` branch's `label:` field in the template
 
 | File | Content |
 | ---- | ------- |
-| `audit.html` | One self-contained project audit with full escaped finding evidence, metrics, limitations, rules, contract/state indexes, and machine links |
+| `audit.html` | One self-contained project audit with full escaped finding evidence, metrics, limitations, human call-graph diagrams, numbered workflow details, contract/state indexes, and machine links |
 
 The document uses semantic landmarks, severity labels, focus rings, a
 skip-to-findings link, and print styling. The graph asset is embedded, so

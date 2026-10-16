@@ -67,7 +67,7 @@ func renderAuditHumanCallGraphsHTML(sb *strings.Builder, summary *SummaryReport)
 		if contract == nil || !strings.Contains(contract.CallGraphMermaid, "-->") {
 			continue
 		}
-		fmt.Fprintf(sb, `<details><summary>%s</summary><div class="network-container" data-raw="%s"></div></details>`, htmlEscape(contract.Name), htmlEscape(contract.CallGraphMermaid))
+		fmt.Fprintf(sb, `<details><summary>%s</summary><div class="network-container" data-raw="%s"></div><pre class="call-graph-source">%s</pre></details>`, htmlEscape(contract.Name), htmlEscape(contract.CallGraphMermaid), htmlEscape(contract.CallGraphMermaid))
 	}
 	sb.WriteString(`</section>`)
 }

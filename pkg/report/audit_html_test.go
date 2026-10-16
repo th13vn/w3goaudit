@@ -164,6 +164,9 @@ func TestFormatAuditHTMLIncludesHumanContractCallGraphs(t *testing.T) {
 	}
 	html := FormatAuditHTML(ToolMeta{Name: "w3goaudit"}, summary, nil, db)
 	if !strings.Contains(html, "network-container") || !strings.Contains(html, "deposit") || !strings.Contains(html, "_mint") {
-		t.Fatalf("human call graph missing from audit HTML:\n%s", html)
+		t.Fatal("human call graph missing from audit HTML")
+	}
+	if !strings.Contains(html, `<pre class="call-graph-source">`) {
+		t.Fatal("call graph must remain readable with scripts disabled")
 	}
 }
