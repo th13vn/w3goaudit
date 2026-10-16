@@ -108,6 +108,7 @@ type WorkflowFlow struct {
 type WorkflowDecision struct {
 	ConditionID string `json:"conditionId"`
 	Outcome     string `json:"outcome"`
+	Expression  string `json:"expression,omitempty"`
 }
 
 func (db *Database) WorkflowSnapshot() (*WorkflowInventory, error) {

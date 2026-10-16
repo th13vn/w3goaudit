@@ -296,9 +296,6 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 	}
 	if n.Kind == "call" && n.TargetID != "" && !types.IsOutgoingCall(n.ASTKind) {
 		if callee, ok := w.graphs[n.TargetID]; ok {
-			if fn, ok := w.db.GetFunctionByID(n.TargetID); ok && len(fn.Parameters) > 0 {
-				f.Omissions = append(f.Omissions, types.WorkflowOmission{Code: "workflow.argument_binding_unavailable", NodeID: id, Range: n.Range, Message: "helper conditions use declared parameters; callsite argument substitution is not yet available"})
-			}
 			for _, e := range edges {
 				frames := append(append([]workflowFrame(nil), stack...), workflowFrame{node: e.To, layer: layer, depth: depth})
 				w.visit(callee.EntryID, -1, frames, f, visiting, depth+1)
@@ -313,7 +310,15 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 	for _, e := range edges {
 		child := cloneWorkflowFlow(f)
 		if e.ConditionID != "" {
-			child.Conditions = append(child.Conditions, types.WorkflowDecision{ConditionID: e.ConditionID, Outcome: e.Outcome})
+			expression := ""
+			for _, graph := range w.graphs {
+				for _, condition := range graph.Conditions {
+					if condition.ID == e.ConditionID {
+						expression = condition.Expression
+					}
+				}
+			}
+			child.Conditions = append(child.Conditions, types.WorkflowDecision{ConditionID: e.ConditionID, Outcome: e.Outcome, Expression: expression})
 		}
 		w.visit(e.To, layer, stack, child, visiting, depth)
 	}

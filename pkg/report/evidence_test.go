@@ -61,6 +61,16 @@ func TestEvidenceQuerySupportsContractTargetAndRejectsAmbiguousNames(t *testing.
 	}
 }
 
+func TestEvidenceQueryLegacyDatabaseIsUnavailable(t *testing.T) {
+	packet, err := QueryEvidence(types.NewDatabase(), EvidenceQuery{Target: "C"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if packet.Available || len(packet.Limitations) == 0 {
+		t.Fatalf("legacy packet=%+v", packet)
+	}
+}
+
 func TestEvidenceQueryHonorsDepthAndFinalByteBudget(t *testing.T) {
 	packet, err := QueryEvidence(evidenceHelperDB(t), EvidenceQuery{Target: "/helper.sol#C.run()", MaxDepth: 0, MaxBytes: 256})
 	if err != nil {

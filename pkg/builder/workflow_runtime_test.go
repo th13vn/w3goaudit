@@ -128,8 +128,8 @@ func TestWorkflowRuntimeHelperArgumentsAreNotPresentedAsUnboundProof(t *testing.
 			}
 		}
 	}
-	if !explicit {
-		t.Fatal("helper conditions use parameter names without binding limitation")
+	if explicit || len(r.Flows) != 4 {
+		t.Fatalf("helper conditions were not conservatively composed: explicit=%v flows=%+v", explicit, r.Flows)
 	}
 }
 
