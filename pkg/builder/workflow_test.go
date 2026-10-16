@@ -65,7 +65,19 @@ contract Routes {
 	if writes != 2 {
 		t.Fatalf("writes=%d want2", writes)
 	}
-	for _, c := range g.Conditions { if c.Range.StartLine == 0 || c.Range.EndByte <= c.Range.StartByte { var explained bool; for _, omission := range g.Omissions { if omission.Code == "workflow.condition_location_missing" && omission.NodeID == c.NodeID { explained = true } }; if !explained { t.Fatalf("condition span missing without omission: %+v", c) } } }
+	for _, c := range g.Conditions {
+		if c.Range.StartLine == 0 || c.Range.EndByte <= c.Range.StartByte {
+			var explained bool
+			for _, omission := range g.Omissions {
+				if omission.Code == "workflow.condition_location_missing" && omission.NodeID == c.NodeID {
+					explained = true
+				}
+			}
+			if !explained {
+				t.Fatalf("condition span missing without omission: %+v", c)
+			}
+		}
+	}
 }
 
 func TestWorkflowGraphRequireHasExplicitFailureExit(t *testing.T) {
