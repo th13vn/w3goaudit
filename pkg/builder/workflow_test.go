@@ -106,6 +106,144 @@ contract C {
 	}
 }
 
+func TestWorkflowConditionExpressionPreservesOperatorsAndMembers(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { bool paused; mapping(address => uint) balances; function run(uint amount) external view { if (!paused && (msg.sender == address(this) || balances[msg.sender] < amount)) return; } }")
+	g := workflowGraph(t, db, "run")
+	if len(g.Conditions) != 3 {
+		t.Fatalf("conditions=%d, want3", len(g.Conditions))
+	}
+	got := make([]string, 0, len(g.Conditions))
+	for _, c := range g.Conditions {
+		got = append(got, c.Expression)
+	}
+	want := map[string]bool{
+		"!paused":                       true,
+		"msg.sender == address(this)":   true,
+		"balances[msg.sender] < amount": true,
+	}
+	for _, expression := range got {
+		if !want[expression] {
+			t.Fatalf("condition expression %q lost structure; all=%v", expression, got)
+		}
+	}
+}
+
+func TestWorkflowExpressionFallbackKeepsPrecedence(t *testing.T) {
+	identifier := func(name string) *types.ASTNode {
+		n := types.NewASTNode(types.KindExprIdentifier)
+		n.Name = name
+		return n
+	}
+	inner := types.NewASTNode(types.KindExprBinaryOp)
+	inner.SetAttribute("operator", "||")
+	inner.AddChild(identifier("a"))
+	inner.AddChild(identifier("b"))
+	not := types.NewASTNode(types.KindExprUnaryOp)
+	not.SetAttribute("operator", "!")
+	not.SetAttribute("is_prefix", true)
+	not.AddChild(inner)
+	if got := workflowExpression(not); got != "!(a || b)" {
+		t.Fatalf("fallback=%q, want !(a || b)", got)
+	}
+}
+
+func TestWorkflowExpressionFallbackPreservesLiteralsAndPostfix(t *testing.T) {
+	for _, tt := range []struct {
+		name, kind, value, subtype, unit, operator, want string
+		prefix                                           bool
+	}{
+		{name: "string", kind: types.KindExprLiteral, value: "owner", subtype: "string", want: "\"owner\""},
+		{name: "unit", kind: types.KindExprLiteral, value: "1", subtype: "number", unit: "ether", want: "1 ether"},
+		{name: "postfix", kind: types.KindExprUnaryOp, operator: "++", want: "value++"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			n := types.NewASTNode(tt.kind)
+			n.Value = tt.value
+			n.SetAttribute("subtype", tt.subtype)
+			n.SetAttribute("subdenomination", tt.unit)
+			n.SetAttribute("operator", tt.operator)
+			n.SetAttribute("is_prefix", tt.prefix)
+			if tt.kind == types.KindExprUnaryOp {
+				child := types.NewASTNode(types.KindExprIdentifier)
+				child.Name = "value"
+				n.AddChild(child)
+			}
+			if got := workflowExpression(n); got != tt.want {
+				t.Fatalf("fallback=%q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWorkflowConditionExpressionUsesExactSourceFormatting(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { function run(uint a,uint b,uint c) external pure { require((a + b) * c > 0); } }")
+	g := workflowGraph(t, db, "run")
+	if len(g.Conditions) != 1 || g.Conditions[0].Expression != "(a + b) * c > 0" {
+		t.Fatalf("source predicate=%+v", g.Conditions)
+	}
+}
+
+func TestWorkflowExpressionFallbackKeepsBitwiseAndPowerGrouping(t *testing.T) {
+	leaf := func(name string) *types.ASTNode {
+		n := types.NewASTNode(types.KindExprIdentifier)
+		n.Name = name
+		return n
+	}
+	binary := func(op string, a, b *types.ASTNode) *types.ASTNode {
+		n := types.NewASTNode(types.KindExprBinaryOp)
+		n.SetAttribute("operator", op)
+		n.AddChildren(a, b)
+		return n
+	}
+	for _, tt := range []struct {
+		node *types.ASTNode
+		want string
+	}{
+		{binary("==", binary("&", leaf("a"), leaf("b")), leaf("c")), "(a & b) == c"},
+		{binary("**", binary("**", leaf("a"), leaf("b")), leaf("c")), "(a ** b) ** c"},
+	} {
+		if got := workflowExpression(tt.node); got != tt.want {
+			t.Fatalf("fallback=%q, want %q", got, tt.want)
+		}
+	}
+}
+
+func TestWorkflowExpressionFallbackRetainsBitwiseGrouping(t *testing.T) {
+	leaf := func(name string) *types.ASTNode {
+		n := types.NewASTNode(types.KindExprIdentifier)
+		n.Name = name
+		return n
+	}
+	inner := types.NewASTNode(types.KindExprBinaryOp)
+	inner.SetAttribute("operator", "^")
+	inner.AddChildren(leaf("b"), leaf("c"))
+	outer := types.NewASTNode(types.KindExprBinaryOp)
+	outer.SetAttribute("operator", "&")
+	outer.AddChildren(leaf("a"), inner)
+	if got := workflowExpression(outer); got != "a & (b ^ c)" {
+		t.Fatalf("fallback=%q", got)
+	}
+}
+
+func TestWorkflowStateAccessesReadModifyWrite(t *testing.T) {
+	for _, operation := range []string{"value += amount", "value++", "delete value"} {
+		t.Run(operation, func(t *testing.T) {
+			db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { uint value; function run(uint amount) external { "+operation+"; } }")
+			g := workflowGraph(t, db, "run")
+			var read, write bool
+			for _, a := range g.Accesses {
+				if a.RefID == "/tmp/T.sol#C.value" {
+					read = read || a.Kind == "read"
+					write = write || a.Kind == "write"
+				}
+			}
+			if !write || (operation != "delete value" && !read) {
+				t.Fatalf("%s accesses=%+v", operation, g.Accesses)
+			}
+		})
+	}
+}
+
 func TestWorkflowGraphLoopAndUnknownAreNotSilent(t *testing.T) {
 	db := buildWorkflowFixture(t, "WorkflowBranches.sol")
 	g := workflowGraph(t, db, "deposit")

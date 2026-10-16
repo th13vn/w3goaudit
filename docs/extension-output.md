@@ -25,6 +25,27 @@ any other downstream tool — build jump-to-definition, find-references,
 Solidity**. They are read directly off disk; nothing here requires the CLI to
 run a server.
 
+`data/workflows.json` is the mandatory numbered workflow audit inventory,
+discovered through `files.data.workflows`. Its `schemaVersion` stays `2.0.0`
+and `factsVersion` is `1.0.0`. Shared `graphs` hold nodes, edges, conditions
+and observed accesses. Runtime `roots` hold `flows`: a stable ID, a stored
+number, ordered step IDs, accumulated condition decisions, result/status,
+`stateReads`, `stateWrites`, and explicit omissions. Conditions contain their
+expression and source range. Source text is preferred; missing source spans
+use a reconstructed expression and retain a location omission.
+
+`count.kind` is `exact`, `bounded`, `unknown` or `summary`. `count.value` is
+the number of listed model routes, never a proof of feasible EVM executions.
+Limits and unsupported constructs keep `analysisComplete: false`. State access
+IDs describe observed operations, not committed effects. Revert rolls back
+the call; unknown external behavior is not a successful route.
+
+Legacy caches emit `available: false` and a rebuild limitation. Consumers
+must not interpret this as an empty complete inventory. Machine records do
+not contain Mermaid, images, or diagram layout. Human call graphs remain in
+Markdown and optional HTML. The current W3Solidity release does not yet load
+the new workflow artifact.
+
 `data/authorization.json` is the versioned authorization evidence artifact
 projected from exact database facts for downstream consumers.
 

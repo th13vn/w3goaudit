@@ -92,13 +92,15 @@ type WorkflowCount struct {
 }
 
 type WorkflowFlow struct {
-	ID         string             `json:"id"`
-	Number     int                `json:"number"`
-	Result     string             `json:"result"`
-	Status     string             `json:"status"`
-	Steps      []string           `json:"steps"`
-	Conditions []WorkflowDecision `json:"conditions"`
-	Omissions  []WorkflowOmission `json:"omissions"`
+	ID          string             `json:"id"`
+	Number      int                `json:"number"`
+	Result      string             `json:"result"`
+	Status      string             `json:"status"`
+	Steps       []string           `json:"steps"`
+	Conditions  []WorkflowDecision `json:"conditions"`
+	StateReads  []string           `json:"stateReads,omitempty"`
+	StateWrites []string           `json:"stateWrites,omitempty"`
+	Omissions   []WorkflowOmission `json:"omissions"`
 }
 
 // Decisions stay in execution order, including previously passed guards.
@@ -157,6 +159,8 @@ func NormalizeWorkflowInventory(src *WorkflowInventory) *WorkflowInventory {
 			f := &r.Flows[j]
 			f.Steps = append([]string{}, f.Steps...)
 			f.Conditions = append([]WorkflowDecision{}, f.Conditions...)
+			f.StateReads = append([]string{}, f.StateReads...)
+			f.StateWrites = append([]string{}, f.StateWrites...)
 			f.Omissions = append([]WorkflowOmission{}, f.Omissions...)
 		}
 		slices.SortFunc(r.Omissions, func(a, b WorkflowOmission) int {

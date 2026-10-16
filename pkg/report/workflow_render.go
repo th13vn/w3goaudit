@@ -65,7 +65,7 @@ func renderWorkflowFlowRows(sb *strings.Builder, function string, root types.Wor
 			}
 			fmt.Fprintf(sb, "- `%s` (%s:%d)\n", mdCell(workflowSourceText(db, node.Range)), mdCell(node.Range.File), node.Range.StartLine)
 		}
-		fmt.Fprintf(sb, "\n**Result:** %s. **State:** observed writes are committed only if this flow completes without revert.\n\n", flow.Result)
+		fmt.Fprintf(sb, "\n**Result:** %s. **State reads:** %s. **State writes:** %s.\n\n", flow.Result, workflowStateList(flow.StateReads), workflowStateList(flow.StateWrites))
 		if len(flow.Omissions) > 0 {
 			sb.WriteString("**Limits:** ")
 			seen := map[string]bool{}
@@ -101,4 +101,22 @@ func workflowSourceText(db *types.Database, r types.SemanticSourceRange) string 
 		}
 	}
 	return "source location unavailable"
+}
+
+func workflowStateList(refs []string) string {
+	if len(refs) == 0 {
+		return "none"
+	}
+	labels := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		label := ref
+		if i := strings.LastIndex(label, "#"); i >= 0 {
+			label = label[i+1:]
+		}
+		if i := strings.LastIndex(label, "."); i >= 0 {
+			label = label[i+1:]
+		}
+		labels = append(labels, mdCell(label))
+	}
+	return strings.Join(labels, ", ")
 }

@@ -20,6 +20,7 @@ and record transaction-context and external-boundary evidence.
 | authorization*.go | Authorization and initializer facts |
 | transaction_context.go | Proven loop-scoped msg.value effects |
 | external_boundaries.go | Protocol-neutral external-boundary facts |
+| workflow*.go | Bounded shared body graphs and numbered runtime flow pages |
 | semantic.go | Type and semantic fact assembly |
 
 ## Build order
@@ -46,6 +47,7 @@ and record transaction-context and external-boundary evidence.
 - Transaction-context facts require positive bounded provenance. Conditional,
   tuple, reassigned, unresolved, and observational flows stay unknown.
 - External-boundary facts are evidence, not vulnerability verdicts.
+- Workflow predicates prefer exact source bytes; fallback text preserves unary, member/index/call and binary grouping. Missing spans remain explicit. Per-flow state IDs are observed reads/writes, not committed effects.
 - Scan-local builders use injected logging and diagnostics.
 
 ## Change checklist

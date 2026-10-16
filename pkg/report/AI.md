@@ -41,6 +41,10 @@ Markdown and optional HTML retain Mermaid call graphs for human viewing.
 Structured workflow records are separate. AI and the extension must not
 parse Mermaid, images or diagram layout.
 
+The optional audit HTML also renders a human-only contract call-graph section;
+machine `data/workflows.json` remains diagram-free. Workflow flow sections show
+conditions, ordered steps, result, state reads/writes, and explicit limits.
+
 ## Change checklist
 
 The release documentation gate in docs_layout_test.go pins the current v0.7.0

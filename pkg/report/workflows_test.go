@@ -96,10 +96,30 @@ func TestWorkflowReportHTMLContainsNumberedFlowDetails(t *testing.T) {
 	db := numberedWorkflowDB(t)
 	summary := NewGenerator(db).GenerateSummary()
 	html := FormatAuditHTML(ToolMeta{Name: "w3goaudit"}, summary, nil, db)
-	for _, want := range []string{"Workflow audit", "Flow 1", "Flow 2", "Conditions", "Result", "Steps"} {
+	for _, want := range []string{"Workflow audit", "Flow 1", "Flow 2", "Conditions", "Result", "Steps", "State reads", "State writes"} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("HTML missing %s", want)
 		}
+	}
+}
+
+func TestWorkflowReportShowsPerFlowStateEffects(t *testing.T) {
+	db := numberedWorkflowDB(t)
+	summary := NewGenerator(db).GenerateSummary()
+	out := t.TempDir()
+	if err := WriteBundle(out, db, summary, nil, ToolMeta{Name: "w3goaudit"}, BundleOptions{Now: func() time.Time { return time.Unix(0, 0) }}); err != nil {
+		t.Fatal(err)
+	}
+	reports, err := filepath.Glob(filepath.Join(out, "contracts", "*.md"))
+	if err != nil || len(reports) != 1 {
+		t.Fatalf("reports=%v err=%v", reports, err)
+	}
+	md, err := os.ReadFile(reports[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(md), "State reads:") || !strings.Contains(string(md), "State writes:") {
+		t.Fatalf("per-flow state effects missing:\n%s", md)
 	}
 }
 

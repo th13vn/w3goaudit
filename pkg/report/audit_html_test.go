@@ -149,3 +149,21 @@ func TestFormatAuditHTMLUsesSemanticInteractionCounts(t *testing.T) {
 		t.Fatalf("HTML leaked duplicate raw edge count:\n%s", got)
 	}
 }
+
+func TestFormatAuditHTMLIncludesHumanContractCallGraphs(t *testing.T) {
+	db := types.NewDatabase()
+	file := "/repo/Vault.sol"
+	contractID := types.MakeContractID(file, "Vault")
+	db.AddContract(&types.Contract{ID: contractID, Name: "Vault", SourceFile: file, Kind: types.ContractKindContract})
+	summary := &SummaryReport{
+		ProjectRoot: "/repo",
+		MainContracts: []*ContractSummary{{
+			Name: "Vault", SourceFile: file, EntryFunctionCount: 1,
+			CallGraphMermaid: "graph LR\nA[deposit] --> B[_mint]",
+		}},
+	}
+	html := FormatAuditHTML(ToolMeta{Name: "w3goaudit"}, summary, nil, db)
+	if !strings.Contains(html, "network-container") || !strings.Contains(html, "deposit") || !strings.Contains(html, "_mint") {
+		t.Fatalf("human call graph missing from audit HTML:\n%s", html)
+	}
+}

@@ -12,6 +12,7 @@ const maxWorkflowNodes = 4096
 type workflowBuilder struct {
 	graph    types.WorkflowGraph
 	file     string
+	source   string
 	sequence int
 	limited  bool
 	depth    int
@@ -36,14 +37,22 @@ func (b *Builder) buildWorkflowFacts() {
 			if fn.IsConstructor {
 				selector = "constructor"
 			}
-			g := newWorkflowBuilder(types.MakeFunctionID(c.SourceFile, c.Name, selector), c.SourceFile, fn.AST)
+			source := ""
+			if sf := b.db.SourceFiles[c.SourceFile]; sf != nil {
+				source = sf.Content
+			}
+			g := newWorkflowBuilder(types.MakeFunctionID(c.SourceFile, c.Name, selector), c.SourceFile, fn.AST, source)
 			w.Graphs = append(w.Graphs, g.build(fn.AST))
 		}
 		for _, mod := range c.Modifiers {
 			if mod == nil || mod.AST == nil {
 				continue
 			}
-			g := newWorkflowBuilder(c.ID+"."+mod.Name, c.SourceFile, mod.AST)
+			source := ""
+			if sf := b.db.SourceFiles[c.SourceFile]; sf != nil {
+				source = sf.Content
+			}
+			g := newWorkflowBuilder(c.ID+"."+mod.Name, c.SourceFile, mod.AST, source)
 			w.Graphs = append(w.Graphs, g.build(mod.AST))
 		}
 	}
@@ -52,8 +61,12 @@ func (b *Builder) buildWorkflowFacts() {
 	b.db.Workflows = types.NormalizeWorkflowInventory(b.db.Workflows)
 }
 
-func newWorkflowBuilder(id, file string, root *types.ASTNode) *workflowBuilder {
-	b := &workflowBuilder{file: file, graph: types.WorkflowGraph{ID: id, Status: "complete"}}
+func newWorkflowBuilder(id, file string, root *types.ASTNode, source ...string) *workflowBuilder {
+	src := ""
+	if len(source) > 0 {
+		src = source[0]
+	}
+	b := &workflowBuilder{file: file, source: src, graph: types.WorkflowGraph{ID: id, Status: "complete"}}
 	b.graph.Range = b.span(root)
 	return b
 }
@@ -295,8 +308,37 @@ func (b *workflowBuilder) accesses(n *types.ASTNode, id string, write bool) {
 		}
 		b.graph.Accesses = append(b.graph.Accesses, types.WorkflowAccess{NodeID: id, RefID: n.RefID, Kind: kind, Range: b.span(n)})
 	}
-	assignment := n.Kind == types.KindStmtAssign || n.Kind == types.KindStmtStateMutation
+	if n.Kind == types.KindStmtAssign || n.Kind == types.KindStmtStateMutation {
+		operator := n.GetAttributeString("operator")
+		for i, child := range n.Children {
+			if child == nil {
+				continue
+			}
+			if i == 0 {
+				// Compound assignments read the old lvalue before writing it.
+				if operator != "=" {
+					b.accesses(child, id, false)
+				}
+				b.accesses(child, id, true)
+			} else {
+				b.accesses(child, id, false)
+			}
+		}
+		return
+	}
+	if n.Kind == types.KindExprUnaryOp && len(n.Children) > 0 {
+		op := n.GetAttributeString("operator")
+		switch op {
+		case "++", "--":
+			b.accesses(n.Children[0], id, false)
+			b.accesses(n.Children[0], id, true)
+			return
+		case "delete":
+			b.accesses(n.Children[0], id, true)
+			return
+		}
+	}
 	for i, child := range n.Children {
-		b.accesses(child, id, (assignment && i == 0) || write && i == 0)
+		b.accesses(child, id, write && i == 0)
 	}
 }

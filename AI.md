@@ -48,7 +48,7 @@ Reader -> Builder -> Database -> Engine -> Report
 - The scanner has no model transport, credentials, AI callback, or AI review artifact. It emits deterministic evidence for external consumers.
 - A normal scan writes README.md, audit.md, results.sarif, run.log, data JSON, and one Markdown deep dive per main contract. --html adds audit.html.
 - Versioned fact surfaces include authorization, transaction context, and external boundaries. See docs/extension-output.md and docs/internals.md.
-- Workflow audit facts are versioned and include numbered per-function flow pages. Human call graphs stay in Markdown/HTML; AI and extension consumers use structured workflow records.
+- Workflow audit facts are versioned and include numbered per-function flow pages with conditions, steps and observed state reads/writes. Current runtime coverage remains limited. Human call graphs stay in Markdown/HTML; AI and extension consumers use structured workflow records.
 
 ## Documentation map
 

@@ -345,6 +345,11 @@ graph TD
   for SDK, Agent, and downstream-tool consumption. It contains deterministic
   evidence plus analysis metadata; legacy caches receive `available: false`
   and an explicit rebuild limitation rather than reconstructed weaker facts.
+- `data/workflows.json` – mandatory numbered structural flows per supported
+  runtime root. Each flow has accumulated conditions, ordered steps, result,
+  state reads/writes and omissions. Model-route counts are exact, bounded or
+  unknown. This artifact contains no human diagram payload. See
+  [Extension Output](./extension-output.md) for the data contract and limits.
 - `data/manifest.json` — the complete machine index. `projectRoot` is the
   detected project root; `scanTarget` is the original selected file/directory;
   `target` is its compatibility alias. Counts distinguish contracts,

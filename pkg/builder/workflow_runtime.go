@@ -137,6 +137,8 @@ func newWorkflowWalk(db *types.Database, root types.WorkflowRoot) *workflowWalk 
 func cloneWorkflowFlow(f types.WorkflowFlow) types.WorkflowFlow {
 	f.Steps = append([]string(nil), f.Steps...)
 	f.Conditions = append([]types.WorkflowDecision(nil), f.Conditions...)
+	f.StateReads = append([]string(nil), f.StateReads...)
+	f.StateWrites = append([]string(nil), f.StateWrites...)
 	f.Omissions = append([]types.WorkflowOmission(nil), f.Omissions...)
 	return f
 }
@@ -148,9 +150,44 @@ func (w *workflowWalk) finish(f types.WorkflowFlow, result string) {
 	}
 	f.Result = result
 	f.Status = "limited"
+	f.StateReads, f.StateWrites = w.flowState(f.Steps)
 	f.Number = len(w.flows) + 1
 	f.ID = fmt.Sprintf("%s@flow:%x", w.root.ID, sha256.Sum256([]byte(strings.Join(f.Steps, "\x00")+fmt.Sprint(f.Conditions))))
 	w.flows = append(w.flows, f)
+}
+
+func (w *workflowWalk) flowState(steps []string) ([]string, []string) {
+	reads := map[string]bool{}
+	writes := map[string]bool{}
+	for _, step := range steps {
+		owner := w.owner[step]
+		graph, ok := w.graphs[owner]
+		if !ok {
+			continue
+		}
+		for _, access := range graph.Accesses {
+			if access.NodeID != step || access.RefID == "" {
+				continue
+			}
+			switch access.Kind {
+			case "write":
+				writes[access.RefID] = true
+			case "read":
+				reads[access.RefID] = true
+			}
+		}
+	}
+	readIDs := make([]string, 0, len(reads))
+	writeIDs := make([]string, 0, len(writes))
+	for id := range reads {
+		readIDs = append(readIDs, id)
+	}
+	for id := range writes {
+		writeIDs = append(writeIDs, id)
+	}
+	sort.Strings(readIDs)
+	sort.Strings(writeIDs)
+	return readIDs, writeIDs
 }
 
 func (w *workflowWalk) resume(stack []workflowFrame, f types.WorkflowFlow, visiting map[string]int, depth int) {

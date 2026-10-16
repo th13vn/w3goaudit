@@ -46,11 +46,30 @@ func FormatAuditHTML(tool ToolMeta, summary *SummaryReport, findings []*engine.F
 	renderAuditFindingsHTML(&sb, findings, db, summary.ProjectRoot)
 	renderAuditRulesHTML(&sb, findings)
 	renderAuditContractsHTML(&sb, summary, findings, db)
+	renderAuditHumanCallGraphsHTML(&sb, summary)
 	renderAuditStateHTML(&sb, summary, db)
 	renderWorkflowAuditHTML(&sb, db)
 	renderAuditArtifactsHTML(&sb)
 	sb.WriteString(`</main></body></html>`)
 	return sb.String()
+}
+
+// renderAuditHumanCallGraphsHTML keeps Mermaid-derived diagrams in the human
+// report only. Structured workflow records intentionally contain no diagram
+// text so AI and extension consumers do not need to parse presentation data.
+func renderAuditHumanCallGraphsHTML(sb *strings.Builder, summary *SummaryReport) {
+	sb.WriteString(`<section aria-labelledby="human-call-graphs"><h2 id="human-call-graphs">Human Call Graphs</h2>`)
+	if summary == nil || len(summary.MainContracts) == 0 {
+		sb.WriteString(`<p>No contract call graphs are available.</p></section>`)
+		return
+	}
+	for _, contract := range summary.MainContracts {
+		if contract == nil || !strings.Contains(contract.CallGraphMermaid, "-->") {
+			continue
+		}
+		fmt.Fprintf(sb, `<details><summary>%s</summary><div class="network-container" data-raw="%s"></div></details>`, htmlEscape(contract.Name), htmlEscape(contract.CallGraphMermaid))
+	}
+	sb.WriteString(`</section>`)
 }
 
 var auditHTMLHead = `<!DOCTYPE html>

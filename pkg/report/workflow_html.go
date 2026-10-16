@@ -44,7 +44,7 @@ func renderWorkflowAuditHTML(sb *strings.Builder, db *types.Database) {
 				}
 				fmt.Fprintf(sb, "<li><code>%s</code> <small>%s:%d</small></li>", htmlEscape(workflowSourceText(db, n.Range)), htmlEscape(n.Range.File), n.Range.StartLine)
 			}
-			fmt.Fprintf(sb, "</ol><p><strong>Result:</strong> %s. <strong>State:</strong> writes commit only if the call completes without revert.</p>", htmlEscape(f.Result))
+			fmt.Fprintf(sb, "</ol><p><strong>Result:</strong> %s. <strong>State reads:</strong> %s. <strong>State writes:</strong> %s.</p>", htmlEscape(f.Result), htmlEscape(strings.Join(workflowStateLabels(f.StateReads), ", ")), htmlEscape(strings.Join(workflowStateLabels(f.StateWrites), ", ")))
 			if len(f.Omissions) > 0 {
 				sb.WriteString("<h4>Limits</h4><ul>")
 				for _, o := range f.Omissions {
@@ -64,4 +64,19 @@ func renderWorkflowAuditHTML(sb *strings.Builder, db *types.Database) {
 		sb.WriteString("</details>")
 	}
 	sb.WriteString("</section>")
+}
+
+func workflowStateLabels(refs []string) []string {
+	labels := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		label := ref
+		if i := strings.LastIndex(label, "#"); i >= 0 {
+			label = label[i+1:]
+		}
+		if i := strings.LastIndex(label, "."); i >= 0 {
+			label = label[i+1:]
+		}
+		labels = append(labels, label)
+	}
+	return labels
 }

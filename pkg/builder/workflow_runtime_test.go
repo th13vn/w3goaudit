@@ -133,6 +133,19 @@ func TestWorkflowRuntimeExternalFailuresAreNotClaimedAsSuccess(t *testing.T) {
 	}
 }
 
+func TestWorkflowRuntimeFlowCarriesStateReadsAndWrites(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { uint value; function run(uint x) external { if (value > 0) value += x; else value = x; } }")
+	r := workflowRoot(t, db, "run")
+	if len(r.Flows) != 2 {
+		t.Fatalf("flows=%d want2", len(r.Flows))
+	}
+	for i, flow := range r.Flows {
+		if len(flow.StateReads) == 0 || len(flow.StateWrites) == 0 {
+			t.Fatalf("flow %d lacks state summary: %+v", i+1, flow)
+		}
+	}
+}
+
 func TestWorkflowRuntimeUnresolvedModifierDoesNotBecomeSuccessfulBody(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C {function run() external missing {}}")
 	r := workflowRoot(t, db, "run")
