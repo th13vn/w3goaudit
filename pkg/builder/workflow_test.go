@@ -244,6 +244,14 @@ func TestWorkflowStateAccessesReadModifyWrite(t *testing.T) {
 	}
 }
 
+func TestWorkflowReadOnlyFlowReportsStateReadWithoutWrite(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { uint value; function read() external view returns(uint) { return value; } }")
+	r := workflowRoot(t, db, "read")
+	if len(r.Flows) != 1 || len(r.Flows[0].StateReads) != 1 || len(r.Flows[0].StateWrites) != 0 {
+		t.Fatalf("read flow state=%+v", r.Flows)
+	}
+}
+
 func TestWorkflowGraphLoopAndUnknownAreNotSilent(t *testing.T) {
 	db := buildWorkflowFixture(t, "WorkflowBranches.sol")
 	g := workflowGraph(t, db, "deposit")

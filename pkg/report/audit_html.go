@@ -9,8 +9,8 @@ import (
 	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
-// FormatAuditHTML renders one self-contained project audit. Contract workflows
-// remain in their Markdown deep dives so this page stays navigable.
+// FormatAuditHTML renders one self-contained project audit. Contract call
+// graphs and numbered workflow details are included as human-only sections.
 func FormatAuditHTML(tool ToolMeta, summary *SummaryReport, findings []*engine.Finding, db *types.Database) string {
 	if summary == nil {
 		summary = &SummaryReport{}
