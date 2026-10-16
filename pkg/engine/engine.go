@@ -179,8 +179,11 @@ type Finding struct {
 	EntryPoint *EntryRef `json:"entryPoint,omitempty"`
 
 	// Optional metadata propagated from TemplateMeta.
-	References []string `json:"references,omitempty"`
-	Fix        string   `json:"fix,omitempty"`
+	References   []string `json:"references,omitempty"`
+	Fix          string   `json:"fix,omitempty"`
+	FindingID    string   `json:"findingId,omitempty"`
+	OccurrenceID string   `json:"occurrenceId,omitempty"`
+	Fingerprint  string   `json:"fingerprint,omitempty"`
 }
 
 // Location identifies where a finding was detected.

@@ -205,6 +205,19 @@ func buildSarifResults(findings []*engine.Finding, projectRoot string) []map[str
 				},
 			},
 		}
+		if f.FindingID != "" || f.OccurrenceID != "" || f.Fingerprint != "" {
+			partial := map[string]string{}
+			if f.FindingID != "" {
+				partial["findingId"] = f.FindingID
+			}
+			if f.OccurrenceID != "" {
+				partial["occurrenceId"] = f.OccurrenceID
+			}
+			if f.Fingerprint != "" {
+				partial["fingerprint"] = f.Fingerprint
+			}
+			result["partialFingerprints"] = partial
+		}
 
 		// Logical location (contract/function) — useful for grouping in dashboards.
 		// Only join with a dot when BOTH parts are non-empty, so a contract-
