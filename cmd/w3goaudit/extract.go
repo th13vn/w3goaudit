@@ -34,6 +34,7 @@ Subcommands, ordered from widest to narrowest scope:
   bundle      — One LLM-ready document: source + callers + callees + state + inheritance + selectors
   context     — Combined context package for a function
   source      — Raw Solidity source for a function
+  evidence    — Bounded structured workflow evidence for AI and review
   diff        — Compare two pre-built databases`,
 	// Without an explicit RunE, cobra silently prints help (exit 0) for an
 	// unknown subcommand like `extract entryy`. Take over so a typo gets a
@@ -75,6 +76,7 @@ func init() {
 	extractCmd.AddCommand(extractBundleCmd)
 	extractCmd.AddCommand(extractContextCmd)
 	extractCmd.AddCommand(extractSourceCmd)
+	extractCmd.AddCommand(extractEvidenceCmd)
 	extractCmd.AddCommand(extractDiffCmd)
 }
 

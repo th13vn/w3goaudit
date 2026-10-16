@@ -1,0 +1,88 @@
+package report
+
+import (
+	"github.com/th13vn/w3goaudit/pkg/builder"
+	"github.com/th13vn/w3goaudit/pkg/types"
+	"strings"
+	"testing"
+)
+
+func evidenceFixtureDB(t *testing.T) *types.Database {
+	t.Helper()
+	db, err := builder.New().Build([]*types.SourceFile{{Path: "/source.sol", Content: "pragma solidity ^0.8.20; contract Vault { uint value; bool paused; function deposit(uint amount, bool stake) external { require(!paused); if (amount == 0) return; if (stake) value = amount; else value = amount / 2; } function read() external view returns (uint) { return value; } }"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func evidenceHelperDB(t *testing.T) *types.Database {
+	t.Helper()
+	db, err := builder.New().Build([]*types.SourceFile{{Path: "/helper.sol", Content: "pragma solidity ^0.8.20; contract C { uint value; function run() external { _step(); } function _step() internal { value = 1; } }"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func TestEvidenceQueryReturnsNumberedFlowsAndDeduplicatedCitations(t *testing.T) {
+	packet, err := QueryEvidence(evidenceFixtureDB(t), EvidenceQuery{Target: "/source.sol#Vault.deposit(uint,bool)"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !packet.Available || len(packet.Roots) != 1 || len(packet.Roots[0].Flows) != 4 {
+		t.Fatalf("packet=%+v", packet)
+	}
+	if len(packet.Citations) == 0 || packet.Roots[0].Flows[0].Steps[0].CitationID == "" {
+		t.Fatalf("citations=%+v flow=%+v", packet.Citations, packet.Roots[0].Flows[0])
+	}
+	seen := map[string]bool{}
+	for _, citation := range packet.Citations {
+		if seen[citation.ID] {
+			t.Fatalf("duplicate citation %q", citation.ID)
+		}
+		seen[citation.ID] = true
+	}
+}
+
+func TestEvidenceQuerySupportsContractTargetAndRejectsAmbiguousNames(t *testing.T) {
+	db := evidenceFixtureDB(t)
+	packet, err := QueryEvidence(db, EvidenceQuery{Target: "/source.sol#Vault", TargetKind: "contract"})
+	if err != nil || len(packet.Roots) != 2 {
+		t.Fatalf("contract packet=%+v err=%v", packet, err)
+	}
+	ambiguous := types.NewDatabase()
+	for _, file := range []string{"/a.sol", "/b.sol"} {
+		ambiguous.AddContract(&types.Contract{ID: file + "#C", Name: "C", SourceFile: file, Kind: types.ContractKindContract, Functions: []*types.Function{{Name: "run", Selector: "run()", ContractName: "C", SourceFile: file}}})
+	}
+	if _, err := QueryEvidence(ambiguous, EvidenceQuery{Target: "run"}); err == nil || !strings.Contains(err.Error(), "ambiguous") {
+		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestEvidenceQueryHonorsDepthAndFinalByteBudget(t *testing.T) {
+	packet, err := QueryEvidence(evidenceHelperDB(t), EvidenceQuery{Target: "/helper.sol#C.run()", MaxDepth: 0, MaxBytes: 256})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !packet.Limits.Truncated {
+		t.Fatalf("limits=%+v", packet)
+	}
+	if got := len(RenderEvidenceJSON(packet)); got > packet.Limits.MaxBytes {
+		t.Fatalf("encoded JSON bytes=%d > %d", got, packet.Limits.MaxBytes)
+	}
+}
+
+func TestEvidenceRenderersDoNotContainMermaidOrRepeatedSource(t *testing.T) {
+	packet, err := QueryEvidence(evidenceFixtureDB(t), EvidenceQuery{Target: "/source.sol#Vault.deposit(uint,bool)"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	markdown, jsonText := RenderEvidenceMarkdown(packet), RenderEvidenceJSON(packet)
+	if strings.Contains(markdown, "graph LR") || strings.Contains(jsonText, "mermaid") {
+		t.Fatal("machine evidence contains human diagram data")
+	}
+	if strings.Count(jsonText, "function deposit") > 1 {
+		t.Fatalf("source text repeated in packet: %d", strings.Count(jsonText, "function deposit"))
+	}
+}
