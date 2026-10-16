@@ -47,6 +47,7 @@ SARIF uses Unicode-code-point columns and exact hop files.
   entry path.
 - Unknown authorization, taint, reachability, and fact evidence does not become
   a positive finding by accident.
+- Finding IDs and fingerprints are assigned by the report boundary from exact rule, identity and source context. Absolute checkout paths and line movement are not primary group keys.
 - The engine has no model transport or AI review path.
 
 ## Change checklist

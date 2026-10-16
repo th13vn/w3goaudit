@@ -21,6 +21,7 @@ contract deep dives, extraction bundles, and manifest indexing.
 | state_matrix.go | State/effect evidence |
 | code_extract.go | Source/context/workflow extraction |
 | evidence.go | Bounded structured workflow packet shared by CLI, AI and extension consumers |
+| fingerprint.go | Relocatable finding, occurrence and SARIF identity fields |
 
 ## Result contract
 
