@@ -1,10 +1,11 @@
 package report
 
 import (
-	"github.com/th13vn/w3goaudit/pkg/builder"
-	"github.com/th13vn/w3goaudit/pkg/types"
 	"strings"
 	"testing"
+
+	"github.com/th13vn/w3goaudit/pkg/builder"
+	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
 func evidenceFixtureDB(t *testing.T) *types.Database {
