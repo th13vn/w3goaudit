@@ -50,6 +50,9 @@ func renderWorkflowFlowRows(sb *strings.Builder, function string, root types.Wor
 			condition := conditionsByID[d.ConditionID]
 			conditions = append(conditions, workflowSourceText(db, condition.Range)+" = "+d.Outcome)
 		}
+		if len(conditions) == 0 {
+			conditions = append(conditions, "no explicit control condition on this route")
+		}
 		fmt.Fprintf(sb, "#### Flow %d\n\n**Conditions:** %s\n\n**Steps:**\n\n", flow.Number, mdCell(strings.Join(conditions, "; ")))
 		for _, step := range flow.Steps {
 			node := nodes[step]
@@ -61,14 +64,22 @@ func renderWorkflowFlowRows(sb *strings.Builder, function string, root types.Wor
 		fmt.Fprintf(sb, "\n**Result:** %s. **State:** observed writes are committed only if this flow completes without revert.\n\n", flow.Result)
 		if len(flow.Omissions) > 0 {
 			sb.WriteString("**Limits:** ")
-			for i, o := range flow.Omissions {
-				if i > 0 {
+			seen := map[string]bool{}
+			count := 0
+			for _, o := range flow.Omissions {
+				text := o.Message
+				if text == "" {
+					text = o.Code
+				}
+				if seen[text] {
+					continue
+				}
+				seen[text] = true
+				if count > 0 {
 					sb.WriteString("; ")
 				}
-				sb.WriteString(mdCell(o.Message))
-				if o.Message == "" {
-					sb.WriteString(mdCell(o.Code))
-				}
+				sb.WriteString(mdCell(text))
+				count++
 			}
 			sb.WriteString("\n\n")
 		}

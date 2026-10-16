@@ -7,7 +7,8 @@ import (
 	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
-// WorkflowsJSON is structured audit evidence, never rendered graph text.
+// WorkflowsJSON is structured audit evidence. Mermaid, image and layout data
+// belong to human Markdown/HTML, never to the AI/extension record contract.
 type WorkflowsJSON struct {
 	SchemaVersion    string                `json:"schemaVersion"`
 	FactsVersion     string                `json:"factsVersion"`

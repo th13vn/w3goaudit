@@ -102,3 +102,13 @@ func TestWorkflowReportHTMLContainsNumberedFlowDetails(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkflowSourceTextBoundsAndUnavailable(t *testing.T) {
+	db := numberedWorkflowDB(t)
+	if got := workflowSourceText(db, types.SemanticSourceRange{File: "/source.sol", StartLine: 1, StartByte: 0, EndByte: 6}); got != "pragma" {
+		t.Fatalf("snippet=%s", got)
+	}
+	if got := workflowSourceText(db, types.SemanticSourceRange{File: "/source.sol", StartLine: 1, StartByte: -1, EndByte: 999999}); got != "source location unavailable" {
+		t.Fatal("invalid source range accepted")
+	}
+}
