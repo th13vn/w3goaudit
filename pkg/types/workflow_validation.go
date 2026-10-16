@@ -29,6 +29,7 @@ func ValidateWorkflowInventory(w *WorkflowInventory) error {
 		}
 	}
 	roots := map[string]bool{}
+	flowIDs := map[string]bool{}
 	for _, r := range w.Roots {
 		if err := workflowID(roots, r.ID, "root"); err != nil {
 			return err
@@ -41,6 +42,11 @@ func ValidateWorkflowInventory(w *WorkflowInventory) error {
 		}
 		if err := validateWorkflowFlows(r.Flows, nodes, conditions); err != nil {
 			return err
+		}
+		for _, flow := range r.Flows {
+			if err := workflowID(flowIDs, flow.ID, "flow"); err != nil {
+				return err
+			}
 		}
 		if err := validateWorkflowOmissions(r.Omissions, nodes); err != nil {
 			return err

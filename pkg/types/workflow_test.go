@@ -145,3 +145,13 @@ func TestWorkflowNormalizationOrdersOmissionsAndAccesses(t *testing.T) {
 		t.Fatal("normalization mutated caller slices")
 	}
 }
+
+func TestWorkflowFlowIDCannotRepeatAcrossRoots(t *testing.T) {
+	w := workflowTypeFixture()
+	other := w.Roots[0]
+	other.ID = "different-runtime"
+	w.Roots = append(w.Roots, other)
+	if err := ValidateWorkflowInventory(w); err == nil {
+		t.Fatal("ambiguous global flowId accepted")
+	}
+}
