@@ -48,7 +48,11 @@ func renderWorkflowFlowRows(sb *strings.Builder, function string, root types.Wor
 		conditions := make([]string, 0, len(flow.Conditions))
 		for _, d := range flow.Conditions {
 			condition := conditionsByID[d.ConditionID]
-			conditions = append(conditions, workflowSourceText(db, condition.Range)+" = "+d.Outcome)
+			expression := condition.Expression
+			if expression == "" {
+				expression = workflowSourceText(db, condition.Range)
+			}
+			conditions = append(conditions, expression+" = "+d.Outcome)
 		}
 		if len(conditions) == 0 {
 			conditions = append(conditions, "no explicit control condition on this route")

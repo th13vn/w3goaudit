@@ -30,7 +30,11 @@ func renderWorkflowAuditHTML(sb *strings.Builder, db *types.Database) {
 			fmt.Fprintf(sb, "<details><summary>Flow %d: %s</summary><h4>Conditions</h4><ul>", f.Number, htmlEscape(f.Result))
 			for _, d := range f.Conditions {
 				c := conditions[d.ConditionID]
-				fmt.Fprintf(sb, "<li><code>%s</code> = %s</li>", htmlEscape(workflowSourceText(db, c.Range)), htmlEscape(d.Outcome))
+				expression := c.Expression
+				if expression == "" {
+					expression = workflowSourceText(db, c.Range)
+				}
+				fmt.Fprintf(sb, "<li><code>%s</code> = %s</li>", htmlEscape(expression), htmlEscape(d.Outcome))
 			}
 			sb.WriteString("</ul><h4>Steps</h4><ol>")
 			for _, id := range f.Steps {
