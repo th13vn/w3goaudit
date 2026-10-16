@@ -58,6 +58,8 @@ var (
 	strictImports          bool
 	strictParse            bool
 	locationSource         string
+	baselinePath           string
+	failOnNew              bool
 	updateTemplates        bool
 	updateTool             bool
 )
@@ -79,6 +81,8 @@ func init() {
 	rootCmd.Flags().BoolVar(&strictImports, "strict-imports", false, "Fail when any Solidity import cannot be resolved")
 	rootCmd.Flags().BoolVar(&strictParse, "strict-parse", false, "Fail when any Solidity source could not be fully parsed")
 	rootCmd.Flags().StringVar(&locationSource, "location-source", "", "Where a finding points: matched (default, the dangerous statement) or verifier (the entry function)")
+	rootCmd.Flags().StringVar(&baselinePath, "baseline", "", "Compare findings with a prior findings.json")
+	rootCmd.Flags().BoolVar(&failOnNew, "fail-on-new", false, "Exit with policy failure when new findings are detected against --baseline")
 	rootCmd.Flags().BoolVarP(&updateTemplates, "update-templates", "T", false, "Update the template home (~/.w3goaudit/templates) from the latest published release and exit")
 	rootCmd.Flags().BoolVarP(&updateTool, "update", "u", false, "Update w3goaudit itself via `go install …@latest` and exit")
 
@@ -137,6 +141,8 @@ func runScan(cmd *cobra.Command, args []string) error {
 		StrictImports:          strictImports,
 		StrictParse:            strictParse,
 		LocationSource:         locationSource,
+		BaselinePath:           baselinePath,
+		FailOnNew:              failOnNew,
 		Stdout:                 os.Stdout,
 		Stderr:                 os.Stderr,
 	}

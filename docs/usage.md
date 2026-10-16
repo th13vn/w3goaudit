@@ -457,6 +457,11 @@ IDs instead of selecting by map/declaration order. Inherited state, inheritance
 kind, context, workflow, and bundle data walk the exact `LinearizedBaseIDs` C3
 chain.
 
+For CI, pass `--baseline path/to/findings.json --fail-on-new` to fail when a
+new finding occurrence appears. The comparison uses relocatable finding and
+occurrence IDs, not absolute paths or line numbers. It is opt-in and does not
+mark findings resolved when coverage or rule scope is incomparable.
+
 For AI or manual path review, use the canonical bounded packet:
 
 ```bash

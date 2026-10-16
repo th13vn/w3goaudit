@@ -28,6 +28,8 @@ type scanOptions struct {
 	Severity       string
 	MinSeverity    string
 	LocationSource string
+	BaselinePath   string
+	FailOnNew      bool
 	Include        string
 	Exclude        string
 
@@ -247,6 +249,17 @@ func executeScan(raw scanOptions) error {
 	})
 	if err != nil {
 		return err
+	}
+	report.AssignFindingFingerprints(findings, db.ProjectRoot)
+	if opts.BaselinePath != "" {
+		baseline, err := report.LoadFindingBaseline(opts.BaselinePath)
+		if err != nil {
+			return err
+		}
+		newCount := report.CountNewFindings(findings, baseline)
+		if opts.FailOnNew && newCount > 0 {
+			return fmt.Errorf("baseline policy: %d new finding(s)", newCount)
+		}
 	}
 
 	colorMode := report.ColorAuto

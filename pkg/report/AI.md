@@ -22,6 +22,7 @@ contract deep dives, extraction bundles, and manifest indexing.
 | code_extract.go | Source/context/workflow extraction |
 | evidence.go | Bounded structured workflow packet shared by CLI, AI and extension consumers |
 | fingerprint.go | Relocatable finding, occurrence and SARIF identity fields |
+| baseline.go | Opt-in findings baseline comparison for CI policy |
 
 ## Result contract
 

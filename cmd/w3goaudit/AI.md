@@ -28,6 +28,7 @@ The command composes Reader, Builder, Database, Engine, and Report.
 - Output cannot overlap the source scope, including symlink aliases. Managed paths are reset before exclusive creation.
 - Matched-node location is the default; verifier is the compatibility alternative.
 - `extract evidence` is the canonical structured workflow query. Its typed target flags, citations and limits are shared with future extension and AI consumers.
+- `--baseline` and `--fail-on-new` are opt-in DevSecOps policy controls. Default scans retain existing exit behavior.
 - Version in root.go is the single version source; current release is v0.7.0, paired with template pack v3.0.1.
 
 ## Change checklist
