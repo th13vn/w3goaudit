@@ -13,7 +13,7 @@ The command composes Reader, Builder, Database, Engine, and Report.
 | scan_console.go | Progress and console output |
 | helpers.go | Source/cache loading, logger, warnings |
 | build.go | Database-only build command |
-| extract*.go | Source, context, workflow, bundle, and diff extracts |
+| extract*.go | Source, context, workflow, bundle, diff and bounded evidence extracts |
 | config_cli.go | Config and template update handling |
 | scan_filters.go | Template and severity filters |
 | completion.go | Shell completion |
@@ -27,6 +27,7 @@ The command composes Reader, Builder, Database, Engine, and Report.
 - Source and database scans share strict-import, strict-parse, diagnostics, and location behavior.
 - Output cannot overlap the source scope, including symlink aliases. Managed paths are reset before exclusive creation.
 - Matched-node location is the default; verifier is the compatibility alternative.
+- `extract evidence` is the canonical structured workflow query. Its typed target flags, citations and limits are shared with future extension and AI consumers.
 - Version in root.go is the single version source; current release is v0.7.0, paired with template pack v3.0.1.
 
 ## Change checklist

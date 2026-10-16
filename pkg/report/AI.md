@@ -20,6 +20,7 @@ contract deep dives, extraction bundles, and manifest indexing.
 | nav.go, explorer.go, xref.go | Extension-facing indexes |
 | state_matrix.go | State/effect evidence |
 | code_extract.go | Source/context/workflow extraction |
+| evidence.go | Bounded structured workflow packet shared by CLI, AI and extension consumers |
 
 ## Result contract
 
@@ -40,6 +41,11 @@ overlap the source scope.
 Markdown and optional HTML retain Mermaid call graphs for human viewing.
 Structured workflow records are separate. AI and the extension must not
 parse Mermaid, images or diagram layout.
+
+`extract evidence` reads the same workflow IDs, source ranges and omissions as
+`data/workflows.json`. Source text is deduplicated into citations; flow steps
+reference citation IDs instead of copying source. The query enforces node, flow,
+depth and final encoded-byte limits.
 
 The optional audit HTML also renders a human-only contract call-graph section;
 machine `data/workflows.json` remains diagram-free. Workflow flow sections show

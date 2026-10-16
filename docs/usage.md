@@ -457,6 +457,17 @@ IDs instead of selecting by map/declaration order. Inherited state, inheritance
 kind, context, workflow, and bundle data walk the exact `LinearizedBaseIDs` C3
 chain.
 
+For AI or manual path review, use the canonical bounded packet:
+
+```bash
+w3goaudit extract evidence --function /abs/Vault.sol#Vault.deposit(uint256) \
+  ./contracts --format=json --max-flows 16 --max-nodes 1000
+```
+
+The packet lists numbered flows, conditions, ordered source citations, state
+reads/writes and limitations. `workflow`, `bundle`, `context` and `involve`
+remain compatibility views. They are not the canonical AI input.
+
 #### extract main
 
 Extract main (deployable) contracts. Accepts either a source path (builds
