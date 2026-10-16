@@ -282,6 +282,20 @@ func TestWorkflowGraphLoopBreakContinueAreExplicit(t *testing.T) {
 	}
 }
 
+func TestWorkflowAssemblyControlAndTerminalAreNotSilent(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { function run() external { assembly { if eq(1, 1) { leave } sstore(0, 1) } } }")
+	g := workflowGraph(t, db, "run")
+	var explicit bool
+	for _, o := range g.Omissions {
+		if o.Code == "workflow.control_unsupported" || o.Code == "workflow.assembly_terminal_unknown" {
+			explicit = true
+		}
+	}
+	if !explicit {
+		t.Fatalf("assembly omissions=%+v", g.Omissions)
+	}
+}
+
 func TestWorkflowGraphSourceCacheMatches(t *testing.T) {
 	db := buildWorkflowFixture(t, "WorkflowBaseline.sol")
 	first, err := db.WorkflowSnapshot()
