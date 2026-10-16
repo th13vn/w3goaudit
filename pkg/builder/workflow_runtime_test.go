@@ -133,6 +133,26 @@ func TestWorkflowRuntimeExternalFailuresAreNotClaimedAsSuccess(t *testing.T) {
 	}
 }
 
+func TestWorkflowRuntimeTryCatchKeepsSuccessAndCatchRoutes(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; interface I { function ping() external; } contract C { function run(I target) external { try target.ping() { } catch { revert(); } } }")
+	r := workflowRoot(t, db, "run")
+	if len(r.Flows) != 2 {
+		t.Fatalf("try/catch flows=%+v", r.Flows)
+	}
+	var unknown, revert bool
+	for _, flow := range r.Flows {
+		switch flow.Result {
+		case "unknown":
+			unknown = true
+		case "revert":
+			revert = true
+		}
+	}
+	if !unknown || !revert {
+		t.Fatalf("try/catch results=%+v", r.Flows)
+	}
+}
+
 func TestWorkflowRuntimeFlowCarriesStateReadsAndWrites(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { uint value; function run(uint x) external { if (value > 0) value += x; else value = x; } }")
 	r := workflowRoot(t, db, "run")

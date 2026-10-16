@@ -149,6 +149,14 @@ func (w *workflowWalk) finish(f types.WorkflowFlow, result string) {
 		return
 	}
 	f.Result = result
+	if result == "success" || result == "return" {
+		for _, omission := range f.Omissions {
+			if omission.Code == "workflow.external_effects_unknown" {
+				f.Result = "unknown"
+				break
+			}
+		}
+	}
 	f.Status = "limited"
 	f.StateReads, f.StateWrites = w.flowState(f.Steps)
 	f.Number = len(w.flows) + 1
@@ -219,13 +227,6 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 	}
 	f = cloneWorkflowFlow(f)
 	f.Steps = append(f.Steps, id)
-	for _, o := range w.graphs[w.owner[id]].Omissions {
-		if o.NodeID == id && o.Code == "workflow.external_effects_unknown" {
-			f.Omissions = append(f.Omissions, o)
-			w.finish(f, "unknown")
-			return
-		}
-	}
 	if depth > 12 || visiting[id] > 0 || len(f.Steps) > 1000 {
 		f.Omissions = append(f.Omissions, types.WorkflowOmission{Code: "workflow.expansion_limit", NodeID: id, Range: n.Range})
 		w.finish(f, "unknown")
@@ -274,7 +275,7 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 		}
 		return
 	}
-	if n.Kind == "call" && n.TargetID != "" {
+	if n.Kind == "call" && n.TargetID != "" && !types.IsOutgoingCall(n.ASTKind) {
 		if callee, ok := w.graphs[n.TargetID]; ok {
 			if fn, ok := w.db.GetFunctionByID(n.TargetID); ok && len(fn.Parameters) > 0 {
 				f.Omissions = append(f.Omissions, types.WorkflowOmission{Code: "workflow.argument_binding_unavailable", NodeID: id, Range: n.Range, Message: "helper conditions use declared parameters; callsite argument substitution is not yet available"})
