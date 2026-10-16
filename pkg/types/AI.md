@@ -18,6 +18,7 @@ reporter, SDK, and extension.
 | authorization.go | Authorization and initializer facts |
 | transaction_context.go | Versioned loop-scoped value facts |
 | diagnostic.go | Parse, import, and location diagnostics |
+| workflow.go, workflow_validation.go | Versioned workflow bodies, numbered flow pages and exact reference validation |
 
 ## Invariants
 
@@ -31,6 +32,7 @@ reporter, SDK, and extension.
   unavailable capability instead of weaker guessed evidence.
 - Bounded queries require caller limits and exact identities.
 - Unknown or ambiguous semantic evidence remains unknown.
+- Workflow facts keep body graph references separate from runtime flow pages. Legacy caches report workflow unavailable instead of an empty complete result.
 
 ## Change checklist
 

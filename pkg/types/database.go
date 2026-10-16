@@ -123,6 +123,9 @@ type Database struct {
 	// DataFlow tracks intra-procedural operations and assignments
 	DataFlow *DataFlowGraph `json:"dataFlow"`
 
+	// Workflows is nil for legacy caches, not a complete empty flow analysis.
+	Workflows *WorkflowInventory `json:"workflows,omitempty"`
+
 	// Semantics stores lightweight inferred type/symbol facts used by WQL and
 	// later analysis phases. It is serialized with the database so build-cache
 	// scans retain the same facts.
