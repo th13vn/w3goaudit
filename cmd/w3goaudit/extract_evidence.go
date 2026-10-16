@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/spf13/cobra"
 	"github.com/th13vn/w3goaudit/pkg/report"
+	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
 var extractEvidenceCmd = &cobra.Command{
@@ -12,10 +13,6 @@ var extractEvidenceCmd = &cobra.Command{
 	Args:  cobra.RangeArgs(0, 2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		outPath, _ := cmd.Flags().GetString("output")
-		db, err := resolveExtractDB(cmd, args)
-		if err != nil {
-			return err
-		}
 		functionTarget, _ := cmd.Flags().GetString("function")
 		contractTarget, _ := cmd.Flags().GetString("contract")
 		target := ""
@@ -29,14 +26,17 @@ var extractEvidenceCmd = &cobra.Command{
 			}
 			target, targetKind = contractTarget, "contract"
 		}
-		if len(args) > 0 {
-			if target != "" {
-				return fmt.Errorf("target argument conflicts with --function/--contract")
-			}
+		if len(args) > 0 && target == "" {
 			target = args[0]
+		} else if len(args) > 1 {
+			return fmt.Errorf("too many positional arguments for flagged target")
 		}
 		if target == "" {
 			return fmt.Errorf("provide a target argument or --function/--contract")
+		}
+		db, err := resolveEvidenceDB(cmd, args)
+		if err != nil {
+			return err
 		}
 		maxNodes, _ := cmd.Flags().GetInt("max-nodes")
 		maxFlows, _ := cmd.Flags().GetInt("max-flows")
@@ -60,4 +60,23 @@ func init() {
 	extractEvidenceCmd.Flags().Int("depth", report.DefaultEvidenceMaxDepth, "Maximum call depth")
 	extractEvidenceCmd.Flags().Int("max-bytes", report.DefaultEvidenceMaxBytes, "Maximum encoded output bytes")
 	addExtractFormatFlag(extractEvidenceCmd)
+}
+
+func resolveEvidenceDB(cmd *cobra.Command, args []string) (*types.Database, error) {
+	dbPath, _ := cmd.Flags().GetString("db")
+	functionTarget, _ := cmd.Flags().GetString("function")
+	contractTarget, _ := cmd.Flags().GetString("contract")
+	if functionTarget != "" || contractTarget != "" {
+		if len(args) > 1 {
+			return nil, fmt.Errorf("too many positional arguments for flagged evidence target")
+		}
+		if len(args) == 1 {
+			return loadOrBuildDatabase(args[0], "", false)
+		}
+		if dbPath != "" {
+			return loadOrBuildDatabase("", dbPath, false)
+		}
+		return nil, fmt.Errorf("no database: pass a source path or --db with a flagged target")
+	}
+	return resolveExtractDB(cmd, args)
 }
