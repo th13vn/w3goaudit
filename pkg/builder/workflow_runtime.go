@@ -149,9 +149,6 @@ func (w *workflowWalk) finish(f types.WorkflowFlow, result string) {
 		return
 	}
 	f.Result = result
-	if f.CallDepth == 0 {
-		f.CallDepth = w.flowCallDepth(f.Steps)
-	}
 	if result == "success" || result == "return" {
 		for _, omission := range f.Omissions {
 			if omission.Code == "workflow.external_effects_unknown" {
@@ -165,22 +162,6 @@ func (w *workflowWalk) finish(f types.WorkflowFlow, result string) {
 	f.Number = len(w.flows) + 1
 	f.ID = fmt.Sprintf("%s@flow:%x", w.root.ID, sha256.Sum256([]byte(strings.Join(f.Steps, "\x00")+fmt.Sprint(f.Conditions))))
 	w.flows = append(w.flows, f)
-}
-
-func (w *workflowWalk) flowCallDepth(steps []string) int {
-	seen := ""
-	depth := 0
-	for _, step := range steps {
-		owner := w.owner[step]
-		if owner == "" || owner == seen {
-			continue
-		}
-		if seen != "" {
-			depth++
-		}
-		seen = owner
-	}
-	return depth
 }
 
 func (w *workflowWalk) flowState(steps []string) ([]string, []string) {
@@ -246,6 +227,9 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 	}
 	f = cloneWorkflowFlow(f)
 	f.Steps = append(f.Steps, id)
+	if depth > f.CallDepth {
+		f.CallDepth = depth
+	}
 	if depth > 12 || visiting[id] > 0 || len(f.Steps) > 1000 {
 		f.Omissions = append(f.Omissions, types.WorkflowOmission{Code: "workflow.expansion_limit", NodeID: id, Range: n.Range})
 		w.finish(f, "unknown")

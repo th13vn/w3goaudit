@@ -133,6 +133,22 @@ func TestWorkflowRuntimeHelperArgumentsAreNotPresentedAsUnboundProof(t *testing.
 	}
 }
 
+func TestWorkflowRuntimeCallDepthCountsActiveCallsNotTransitions(t *testing.T) {
+	for _, tc := range []struct {
+		body, helpers string
+		want          int
+	}{
+		{"_one(); _one();", "function _one() internal {}", 1},
+		{"_one();", "function _one() internal {_two();} function _two() internal {}", 2},
+	} {
+		db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { function run() external {"+tc.body+"} "+tc.helpers+"}")
+		r := workflowRoot(t, db, "run")
+		if len(r.Flows) != 1 || r.Flows[0].CallDepth < tc.want {
+			t.Fatalf("depth want %d: %+v", tc.want, r.Flows)
+		}
+	}
+}
+
 func TestWorkflowRuntimeExternalFailuresAreNotClaimedAsSuccess(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; interface I {function ping() external;} contract C {function run(I target) external {target.ping();}}")
 	r := workflowRoot(t, db, "run")

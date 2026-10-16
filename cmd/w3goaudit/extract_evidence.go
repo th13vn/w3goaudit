@@ -46,7 +46,15 @@ var extractEvidenceCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return writeExtract(packet, func() string { return report.RenderEvidenceMarkdown(packet) }, outPath, resolveExtractFormat(cmd))
+		format := resolveExtractFormat(cmd)
+		if format == FormatJSON {
+			data := report.RenderEvidenceJSON(packet)
+			if packet.Limits.MaxBytes > 0 && len(data) > packet.Limits.MaxBytes {
+				return fmt.Errorf("evidence output exceeds max-bytes after rendering")
+			}
+			return writeOutput(data, outPath)
+		}
+		return writeExtract(packet, func() string { return report.RenderEvidenceMarkdown(packet) }, outPath, format)
 	},
 }
 
