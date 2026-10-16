@@ -32,6 +32,7 @@ identity shape changes unexpectedly.
 | [`core/semantic-hardening/`](core/semantic-hardening/) | Program-point and durable semantic evidence fixtures. `external-boundaries.sol` covers exact/dynamic targets, receiver/value/argument provenance, Solidity and Yul boundary kinds, function, constructor, and modifier host scopes, and direct/internal/modifier entry shapes. `transaction-context.sol` covers exact `msg.value` effects, one bounded local alias, exact stateful helper dispatch, exact Yul value operands with non-value controls, conditional/tuple/branch/loop-exit suppression, and increasing/decreasing literal loop repeatability. | `pkg/engine/semantic_*_test.go`, `pkg/builder/external_boundaries_test.go`, `pkg/builder/transaction_context_test.go` |
 | [`core/extract/`](core/extract/) | CLI `extract` subcommands (entry, inheritance, source, context, bundle, workflow). Realistic multi-bug DeFi vault fixture. | `cmd/w3goaudit/extract_test.go`, `cmd/w3goaudit/extract*.go` examples, `docs/usage.md` |
 | [`core/identity-collision/`](core/identity-collision/) | Same-named contracts in separate source paths, with intentionally distinct state/effects. | exact-identity builder, engine, navigation, and report regressions |
+| [`core/workflow-audit/`](core/workflow-audit/) | Small write/view, condition/loop/modifier, token boundary, indirect-call and Yul controls for numbered audit flows. | builder and report workflow fixture tests |
 
 ## Conventions
 

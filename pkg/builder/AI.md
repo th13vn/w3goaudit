@@ -51,5 +51,7 @@ and record transaction-context and external-boundary evidence.
 ## Change checklist
 
 Add mutation-pinned tests for parser, identity, location, fact, or effect changes.
+Workflow fixtures under test-data/core/workflow-audit pin safe write/view roots,
+branch/loop/modifier structure, external boundaries and unsupported dispatch.
 Update pkg/types/AI.md, root AI.md, docs/internals.md, and output docs when
 serialized facts or locations change. Run source/cache parity tests.
