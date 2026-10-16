@@ -2,10 +2,26 @@ package builder
 
 import "github.com/th13vn/w3goaudit/pkg/types"
 
+func workflowExpression(n *types.ASTNode) string {
+	if n == nil {
+		return ""
+	}
+	if n.Name != "" {
+		return n.Name
+	}
+	if op := n.GetAttributeString("operator"); op != "" && len(n.Children) >= 2 {
+		return workflowExpression(n.Children[0]) + " " + op + " " + workflowExpression(n.Children[1])
+	}
+	if n.Value != "" {
+		return n.Value
+	}
+	return ""
+}
+
 func (b *workflowBuilder) tryCatch(n *types.ASTNode, next string) string {
 	id := b.addNode("condition", n)
 	cid := id + ":condition"
-	b.graph.Conditions = append(b.graph.Conditions, types.WorkflowCondition{ID: cid, NodeID: id, Range: b.span(n)})
+	b.graph.Conditions = append(b.graph.Conditions, types.WorkflowCondition{ID: cid, NodeID: id, Range: b.span(n), Expression: workflowExpression(n)})
 	var expr *types.ASTNode
 	for _, c := range n.Children {
 		part := c.GetAttributeString("try_part")
@@ -45,7 +61,7 @@ func (b *workflowBuilder) predicate(n *types.ASTNode, yes, no string) string {
 	}
 	id := b.addNode("condition", n)
 	cid := id + ":condition"
-	b.graph.Conditions = append(b.graph.Conditions, types.WorkflowCondition{ID: cid, NodeID: id, Range: b.span(n)})
+	b.graph.Conditions = append(b.graph.Conditions, types.WorkflowCondition{ID: cid, NodeID: id, Range: b.span(n), Expression: workflowExpression(n)})
 	if n.StartLine == 0 || n.EndByte <= n.StartByte {
 		b.omit("workflow.condition_location_missing", id, n, "parser did not preserve an exact predicate span")
 	}

@@ -50,9 +50,10 @@ type WorkflowEdge struct {
 }
 
 type WorkflowCondition struct {
-	ID     string              `json:"id"`
-	NodeID string              `json:"nodeId"`
-	Range  SemanticSourceRange `json:"range"`
+	ID         string              `json:"id"`
+	NodeID     string              `json:"nodeId"`
+	Range      SemanticSourceRange `json:"range"`
+	Expression string              `json:"expression,omitempty"`
 }
 
 // WorkflowAccess is an observed access, not a committed transaction effect.
