@@ -11,8 +11,8 @@ contract deep dives, extraction bundles, and manifest indexing.
 | generator.go | Top-level report orchestration |
 | bundle.go | Result-folder creation and managed paths |
 | manifest.go | Artifact index, counts, versions, references |
-| folder_docs.go, project_docs.go, contract_docs.go | Markdown reports |
-| markdown.go, html.go, audit_html.go | Human-readable rendering |
+| folder_docs.go, project_docs.go, contract_docs.go, workflow_render.go | Markdown reports and numbered workflow audit sections |
+| markdown.go, html.go, audit_html.go, workflow_html.go | Human-readable Markdown/HTML rendering; call graphs are human-only |
 | sarif.go | SARIF 2.1.0 output |
 | scan_formats.go, console.go | Console and format policy |
 | diagnostics.go | Analysis-quality diagnostics |
@@ -36,6 +36,10 @@ Finding locations identify the matched statement by default. Entry hops travel
 in entryPoint and reachability. SARIF declares columnKind unicodeCodePoints.
 Managed paths are reset before exclusive creation. The output folder cannot
 overlap the source scope.
+
+Markdown and optional HTML retain Mermaid call graphs for human viewing.
+Structured workflow records are separate. AI and the extension must not
+parse Mermaid, images or diagram layout.
 
 ## Change checklist
 

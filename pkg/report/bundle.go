@@ -185,6 +185,9 @@ func writeBundleData(dir string, db *types.Database, summary *SummaryReport, fin
 	if err := writeJSONFile(filepath.Join(dataDir, "explorer.json"), BuildExplorerJSON(db), "explorer"); err != nil {
 		return err
 	}
+	if err := writeJSONFile(filepath.Join(dataDir, "workflows.json"), BuildWorkflowsJSON(db, findings), "workflows"); err != nil {
+		return err
+	}
 	manifest := BuildManifestAt(now, tool, summary, findings, refs, db, opts.HTML)
 	return writeJSONFile(filepath.Join(dataDir, "manifest.json"), manifest, "manifest")
 }

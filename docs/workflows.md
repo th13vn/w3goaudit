@@ -16,6 +16,12 @@ CLI snapshots flags/config into immutable scan options and injects one
 scan-local logger through reader, builder, cache load, engine, template loading,
 and report generation.
 
+Every supported scan also writes a compact workflow audit inventory. Each
+function has numbered structural flows. A flow lists selected conditions,
+ordered code steps, result, state reads/writes, boundaries and limits. The
+contract reports show these flows in short form. Call graphs remain human
+diagrams, separate from structured flow data used by AI and VS Code.
+
 ---
 
 ## 1. Scan Workflow

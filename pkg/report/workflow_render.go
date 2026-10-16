@@ -1,0 +1,89 @@
+package report
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/th13vn/w3goaudit/pkg/types"
+)
+
+func renderWorkflowAuditSummary(sb *strings.Builder, contract *ContractSummary, inventory *types.WorkflowInventory, db *types.Database) {
+	if contract == nil || inventory == nil {
+		return
+	}
+	byFunction := map[string][]types.WorkflowRoot{}
+	runtime := types.MakeContractID(contract.SourceFile, contract.Name)
+	for _, root := range inventory.Roots {
+		if root.RuntimeContractID == runtime {
+			byFunction[root.FunctionID] = append(byFunction[root.FunctionID], root)
+		}
+	}
+	if len(byFunction) == 0 {
+		sb.WriteString("## Workflow audit\n\n_Workflow audit is unavailable for this contract._\n\n")
+		return
+	}
+	sb.WriteString("## Workflow audit\n\n")
+	for _, root := range inventory.Roots {
+		if root.RuntimeContractID != runtime {
+			continue
+		}
+		_, _, selector := types.ParseFunctionID(root.FunctionID)
+		renderWorkflowFlowRows(sb, selector, root, inventory, db)
+	}
+}
+
+func renderWorkflowFlowRows(sb *strings.Builder, function string, root types.WorkflowRoot, inventory *types.WorkflowInventory, db *types.Database) {
+	fmt.Fprintf(sb, "### `%s`, %d flows (%s)\n\n", function, len(root.Flows), root.Count.Kind)
+	conditionsByID := map[string]types.WorkflowCondition{}
+	nodes := map[string]types.WorkflowNode{}
+	for _, graph := range inventory.Graphs {
+		for _, condition := range graph.Conditions {
+			conditionsByID[condition.ID] = condition
+		}
+		for _, node := range graph.Nodes {
+			nodes[node.ID] = node
+		}
+	}
+	for _, flow := range root.Flows {
+		conditions := make([]string, 0, len(flow.Conditions))
+		for _, d := range flow.Conditions {
+			condition := conditionsByID[d.ConditionID]
+			conditions = append(conditions, workflowSourceText(db, condition.Range)+" = "+d.Outcome)
+		}
+		fmt.Fprintf(sb, "#### Flow %d\n\n**Conditions:** %s\n\n**Steps:**\n\n", flow.Number, mdCell(strings.Join(conditions, "; ")))
+		for _, step := range flow.Steps {
+			node := nodes[step]
+			if node.Kind == "entry" || node.Kind == "exit" {
+				continue
+			}
+			fmt.Fprintf(sb, "- `%s` (%s:%d)\n", mdCell(workflowSourceText(db, node.Range)), mdCell(node.Range.File), node.Range.StartLine)
+		}
+		fmt.Fprintf(sb, "\n**Result:** %s. **State:** observed writes are committed only if this flow completes without revert.\n\n", flow.Result)
+		if len(flow.Omissions) > 0 {
+			sb.WriteString("**Limits:** ")
+			for i, o := range flow.Omissions {
+				if i > 0 {
+					sb.WriteString("; ")
+				}
+				sb.WriteString(mdCell(o.Message))
+				if o.Message == "" {
+					sb.WriteString(mdCell(o.Code))
+				}
+			}
+			sb.WriteString("\n\n")
+		}
+	}
+	if len(root.Omissions) > 0 {
+		fmt.Fprintf(sb, "\n_Workflow omissions: %d. See data/workflows.json._\n", len(root.Omissions))
+	}
+	sb.WriteString("\n")
+}
+
+func workflowSourceText(db *types.Database, r types.SemanticSourceRange) string {
+	if db != nil {
+		if source := db.SourceFiles[r.File]; source != nil && r.StartLine > 0 && r.EndByte > r.StartByte && r.StartByte >= 0 && r.EndByte <= len(source.Content) {
+			return source.Content[r.StartByte:r.EndByte]
+		}
+	}
+	return "source location unavailable"
+}

@@ -72,6 +72,9 @@ func FormatContractReportMarkdown(contract *ContractSummary, findings []*engine.
 	}
 
 	sb.WriteString("## Entry-Point Workflows\n\n")
+	if w, err := db.WorkflowSnapshot(); err == nil {
+		renderWorkflowAuditSummary(&sb, contract, w, db)
+	}
 	if len(contract.EntryFunctions) == 0 {
 		sb.WriteString("_No state-changing public or external entry points._\n")
 		return sb.String()

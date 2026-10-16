@@ -47,6 +47,7 @@ func FormatAuditHTML(tool ToolMeta, summary *SummaryReport, findings []*engine.F
 	renderAuditRulesHTML(&sb, findings)
 	renderAuditContractsHTML(&sb, summary, findings, db)
 	renderAuditStateHTML(&sb, summary, db)
+	renderWorkflowAuditHTML(&sb, db)
 	renderAuditArtifactsHTML(&sb)
 	sb.WriteString(`</main></body></html>`)
 	return sb.String()
