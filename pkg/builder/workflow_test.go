@@ -269,6 +269,19 @@ func TestWorkflowGraphLoopAndUnknownAreNotSilent(t *testing.T) {
 	}
 }
 
+func TestWorkflowGraphLoopBreakContinueAreExplicit(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { uint value; function run(uint n) external { for (uint i = 0; i < n; i++) { if (i == 1) continue; if (i == 3) break; value += i; } } }")
+	g := workflowGraph(t, db, "run")
+	var exit, back bool
+	for _, o := range g.Omissions {
+		exit = exit || o.Code == "workflow.loop_exit_unresolved"
+		back = back || o.Code == "workflow.loop_back_unresolved"
+	}
+	if !exit || !back {
+		t.Fatalf("loop omissions=%+v", g.Omissions)
+	}
+}
+
 func TestWorkflowGraphSourceCacheMatches(t *testing.T) {
 	db := buildWorkflowFixture(t, "WorkflowBaseline.sol")
 	first, err := db.WorkflowSnapshot()

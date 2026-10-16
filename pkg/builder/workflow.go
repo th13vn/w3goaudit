@@ -214,6 +214,14 @@ func (b *workflowBuilder) statement(n *types.ASTNode, next string) string {
 		return b.predicate(n.Children[0], next, failure)
 	case types.KindStmtLoop:
 		return b.loop(n, next)
+	case "stmt.break":
+		id := b.addNode("break", n)
+		b.omit("workflow.loop_exit_unresolved", id, n, "break target is represented as an opaque loop exit")
+		return id
+	case "stmt.continue":
+		id := b.addNode("continue", n)
+		b.omit("workflow.loop_back_unresolved", id, n, "continue target is represented as an opaque loop backedge")
+		return id
 	case types.KindCallInternal, types.KindCallExternal, types.KindCallLowlevelCall, types.KindCallLowlevelDelegate, types.KindCallLowlevelStatic, types.KindCallCreate, types.KindCallBuiltinTransfer, types.KindCallBuiltinSend, types.KindAsmCall, types.KindAsmDelegatecall, types.KindAsmStaticcall, types.KindAsmCreate, types.KindAsmCreate2:
 		return b.operation(n, next)
 	case types.KindStmtReturn, types.KindCheckRevert, types.KindAsmReturn, types.KindAsmRevert:

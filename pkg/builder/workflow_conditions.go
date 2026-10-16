@@ -314,6 +314,22 @@ func (b *workflowBuilder) loop(n *types.ASTNode, next string) string {
 	b.omit("workflow.loop_summary", header, n, "loop iterations and loop-carried values require bounded expansion")
 	body := b.addNode("unknown", n)
 	b.omit("workflow.loop_body_unexpanded", body, n, "loop body retained in source; break/continue and effects are not expanded")
+	var markLoopControl func(*types.ASTNode)
+	markLoopControl = func(node *types.ASTNode) {
+		if node == nil {
+			return
+		}
+		if node.Kind == "stmt.break" {
+			b.omit("workflow.loop_exit_unresolved", body, node, "break target is represented as an opaque loop exit")
+		}
+		if node.Kind == "stmt.continue" {
+			b.omit("workflow.loop_back_unresolved", body, node, "continue target is represented as an opaque loop backedge")
+		}
+		for _, child := range node.Children {
+			markLoopControl(child)
+		}
+	}
+	markLoopControl(n)
 	b.edge(body, header, "loop_back", "", "")
 	if condition == nil {
 		b.edge(header, body, "next", "", "")

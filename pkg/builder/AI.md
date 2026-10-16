@@ -48,6 +48,7 @@ and record transaction-context and external-boundary evidence.
   tuple, reassigned, unresolved, and observational flows stay unknown.
 - External-boundary facts are evidence, not vulnerability verdicts.
 - Workflow predicates prefer exact source bytes; fallback text preserves unary, member/index/call and binary grouping. Missing spans remain explicit. Per-flow state IDs are observed reads/writes, not committed effects.
+- Loop workflow summaries now detect nested `break` and `continue` constructs and emit explicit exit/backedge omissions even when the loop body remains opaque.
 - Scan-local builders use injected logging and diagnostics.
 
 ## Change checklist

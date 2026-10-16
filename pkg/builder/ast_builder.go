@@ -505,6 +505,12 @@ func (b *ASTBuilder) buildStatementInner(stmt ast.Node) *types.ASTNode {
 	case *ast.ForStatement:
 		return b.buildForStatement(s)
 
+	case *ast.BreakStatement:
+		return types.NewASTNode("stmt.break")
+
+	case *ast.ContinueStatement:
+		return types.NewASTNode("stmt.continue")
+
 	case *ast.ReturnStatement:
 		return b.buildReturn(s)
 
