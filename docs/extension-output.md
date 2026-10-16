@@ -43,8 +43,9 @@ the call; unknown external behavior is not a successful route.
 Legacy caches emit `available: false` and a rebuild limitation. Consumers
 must not interpret this as an empty complete inventory. Machine records do
 not contain Mermaid, images, or diagram layout. Human call graphs remain in
-Markdown and optional HTML. The current W3Solidity release does not yet load
-the new workflow artifact.
+This artifact is emitted by the core now, but the current W3Solidity release
+does not load it yet. The extension integration is the next planned phase, not
+an implicit fallback to Mermaid or Markdown.
 
 `data/authorization.json` is the versioned authorization evidence artifact
 projected from exact database facts for downstream consumers.
