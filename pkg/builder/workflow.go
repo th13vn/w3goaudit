@@ -1,0 +1,299 @@
+package builder
+
+import (
+	"fmt"
+	"sort"
+
+	"github.com/th13vn/w3goaudit/pkg/types"
+)
+
+const maxWorkflowNodes = 4096
+
+type workflowBuilder struct {
+	graph    types.WorkflowGraph
+	file     string
+	sequence int
+	limited  bool
+	depth    int
+}
+
+// buildWorkflowFacts adds shared source-body graphs only. Runtime flow pages
+// are composed separately so a base body is not copied for each deployment.
+func (b *Builder) buildWorkflowFacts() {
+	w := &types.WorkflowInventory{Version: types.WorkflowFactsVersion}
+	ids := make([]string, 0, len(b.db.Contracts))
+	for id := range b.db.Contracts {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		c := b.db.Contracts[id]
+		for _, fn := range c.Functions {
+			if fn == nil || fn.AST == nil {
+				continue
+			}
+			selector := fn.Selector
+			if fn.IsConstructor {
+				selector = "constructor"
+			}
+			g := newWorkflowBuilder(types.MakeFunctionID(c.SourceFile, c.Name, selector), c.SourceFile, fn.AST)
+			w.Graphs = append(w.Graphs, g.build(fn.AST))
+		}
+		for _, mod := range c.Modifiers {
+			if mod == nil || mod.AST == nil {
+				continue
+			}
+			g := newWorkflowBuilder(c.ID+"."+mod.Name, c.SourceFile, mod.AST)
+			w.Graphs = append(w.Graphs, g.build(mod.AST))
+		}
+	}
+	b.db.Workflows = types.NormalizeWorkflowInventory(w)
+}
+
+func newWorkflowBuilder(id, file string, root *types.ASTNode) *workflowBuilder {
+	b := &workflowBuilder{file: file, graph: types.WorkflowGraph{ID: id, Status: "complete"}}
+	b.graph.Range = b.span(root)
+	return b
+}
+
+func (b *workflowBuilder) recordGraphOmission(code, message string, n *types.ASTNode) {
+	b.graph.Status = "limited"
+	b.graph.Omissions = append(b.graph.Omissions, types.WorkflowOmission{Code: code, Range: b.span(n), Message: message})
+}
+
+func (b *workflowBuilder) build(root *types.ASTNode) types.WorkflowGraph {
+	entry := b.addNode("entry", root)
+	b.graph.EntryID = entry
+	exit := b.addNode("exit", root)
+	start := b.statement(root, exit)
+	b.edge(entry, start, "next", "", "")
+	b.expressionLimits(root, 0)
+	return b.graph
+}
+
+// Unknown implicit exits and unspecified sibling evaluation order must not be
+// mistaken for proven execution paths. This pass records their precise scope.
+func (b *workflowBuilder) expressionLimits(n *types.ASTNode, depth int) {
+	if n == nil {
+		return
+	}
+	if depth >= 128 {
+		b.recordGraphOmission("workflow.depth_limit", "expression depth limit reached", n)
+		return
+	}
+	if n.Kind == types.KindExprBinaryOp || n.Kind == types.KindExprIndexAccess {
+		b.recordGraphOmission("workflow.implicit_failures_unmodeled", "arithmetic, overflow, division and bounds exits are not fully modeled", n)
+	}
+	if len(n.Children) > 1 && n.Kind != types.KindStmtBlock && n.Kind != types.KindDeclFunction && n.Kind != types.KindDeclModifier && n.Kind != types.KindStmtUnchecked && n.Kind != types.KindStmtIf && n.Kind != types.KindStmtLoop && n.Kind != types.KindStmtTryCatch {
+		calls := 0
+		for _, c := range n.Children {
+			if workflowHasCall(c, 0) {
+				calls++
+			}
+		}
+		if calls > 1 {
+			b.recordGraphOmission("workflow.evaluation_order_unspecified", "independent operand effects have no proven relative order", n)
+		}
+	}
+	for _, c := range n.Children {
+		b.expressionLimits(c, depth+1)
+	}
+}
+
+func workflowHasCall(n *types.ASTNode, depth int) bool {
+	if n == nil || depth >= 128 {
+		return false
+	}
+	if types.IsAnyCall(n.Kind) {
+		return true
+	}
+	for _, c := range n.Children {
+		if workflowHasCall(c, depth+1) {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *workflowBuilder) span(n *types.ASTNode) types.SemanticSourceRange {
+	r := types.SemanticSourceRange{File: b.file}
+	if n != nil {
+		r.StartLine = n.StartLine
+		r.EndLine = n.EndLine
+		r.StartCol = n.StartCol
+		r.EndCol = n.EndCol
+		r.StartByte = n.StartByte
+		r.EndByte = n.EndByte
+	}
+	return r
+}
+
+func (b *workflowBuilder) addNode(kind string, n *types.ASTNode) string {
+	if b.limited {
+		return b.graph.ID + "@flow:limit"
+	}
+	if len(b.graph.Nodes) >= maxWorkflowNodes {
+		b.limited = true
+		id := b.graph.ID + "@flow:limit"
+		b.graph.Nodes = append(b.graph.Nodes, types.WorkflowNode{ID: id, Kind: "unknown", Range: b.span(n)})
+		b.omit("workflow.node_limit", id, n, "body graph exceeded its node limit")
+		return id
+	}
+	b.sequence++
+	id := fmt.Sprintf("%s@flow:%06d", b.graph.ID, b.sequence)
+	node := types.WorkflowNode{ID: id, Kind: kind, Range: b.span(n)}
+	if n != nil {
+		node.ASTKind = n.Kind
+		node.TargetID = n.RefID
+		node.CallType = types.CallType(n.GetAttributeString("call_type"))
+	}
+	b.graph.Nodes = append(b.graph.Nodes, node)
+	return id
+}
+
+func (b *workflowBuilder) edge(from, to, kind, condition, outcome string) {
+	if from == "" || to == "" || from == b.graph.ID+"@flow:limit" {
+		return
+	}
+	b.graph.Edges = append(b.graph.Edges, types.WorkflowEdge{ID: fmt.Sprintf("%s@edge:%06d", b.graph.ID, len(b.graph.Edges)+1), From: from, To: to, Kind: kind, ConditionID: condition, Outcome: outcome})
+}
+
+func (b *workflowBuilder) omit(code, id string, n *types.ASTNode, message string) {
+	b.graph.Status = "limited"
+	b.graph.Omissions = append(b.graph.Omissions, types.WorkflowOmission{Code: code, NodeID: id, Range: b.span(n), Message: message})
+}
+
+func (b *workflowBuilder) statements(nodes []*types.ASTNode, next string) string {
+	for i := len(nodes) - 1; i >= 0; i-- {
+		next = b.statement(nodes[i], next)
+	}
+	return next
+}
+
+func (b *workflowBuilder) statement(n *types.ASTNode, next string) string {
+	if n == nil {
+		return next
+	}
+	if b.limited {
+		return b.graph.ID + "@flow:limit"
+	}
+	b.depth++
+	defer func() { b.depth-- }()
+	if b.depth >= 128 {
+		id := b.addNode("unknown", n)
+		b.omit("workflow.depth_limit", id, n, "control depth limit reached")
+		return id
+	}
+	switch n.Kind {
+	case types.KindDeclFunction, types.KindDeclModifier, types.KindStmtBlock, types.KindStmtUnchecked:
+		return b.statements(n.Children, next)
+	case types.KindStmtIf:
+		return b.branch(n, next)
+	case types.KindCheckRequire, types.KindCheckAssert:
+		failure := b.addNode("revert", n)
+		if len(n.Children) == 0 {
+			b.omit("workflow.condition_missing", failure, n, "guard predicate unavailable")
+			return failure
+		}
+		return b.predicate(n.Children[0], next, failure)
+	case types.KindStmtLoop:
+		return b.loop(n, next)
+	case types.KindCallInternal, types.KindCallExternal, types.KindCallLowlevelCall, types.KindCallLowlevelDelegate, types.KindCallLowlevelStatic, types.KindCallCreate, types.KindCallBuiltinTransfer, types.KindCallBuiltinSend, types.KindAsmCall, types.KindAsmDelegatecall, types.KindAsmStaticcall, types.KindAsmCreate, types.KindAsmCreate2:
+		return b.operation(n, next)
+	case types.KindStmtReturn, types.KindCheckRevert, types.KindAsmReturn, types.KindAsmRevert:
+		kind := "return"
+		if n.Kind == types.KindCheckRevert || n.Kind == types.KindAsmRevert {
+			kind = "revert"
+		}
+		id := b.addNode(kind, n)
+		b.accesses(n, id, false)
+		return b.inputs(n.Children, id)
+	case types.KindStmtTryCatch:
+		return b.tryCatch(n, next)
+	case types.KindAsmBlock:
+		id := b.addNode("unknown", n)
+		b.omit("workflow.control_unsupported", id, n, "control body is not yet modeled; source remains available")
+		return id
+	case "statement":
+		id := b.addNode("unknown", n)
+		b.omit("workflow.statement_unsupported", id, n, "statement control role unavailable")
+		return id
+	default:
+		return b.operation(n, next)
+	}
+}
+
+func (b *workflowBuilder) operation(n *types.ASTNode, next string) string {
+	kind := "statement"
+	if n.Kind == types.KindExprIdentifier && n.Name == "_" {
+		kind = "continuation"
+	}
+	if types.IsAnyCall(n.Kind) {
+		kind = "call"
+	}
+	id := b.addNode(kind, n)
+	b.accesses(n, id, false)
+	if types.IsOutgoingCall(n.Kind) || n.Kind == types.KindCallCreate {
+		b.omit("workflow.external_effects_unknown", id, n, "external target behavior and callbacks are not proven")
+	}
+	if n.Kind == types.KindCallInternal && n.RefID == "" {
+		b.omit("workflow.call_unresolved", id, n, "call target is not resolved")
+		return id
+	}
+	if n.Kind == types.KindStmtAssign || n.Kind == types.KindStmtStateMutation || n.Kind == types.KindExprUnaryOp {
+		b.omit("workflow.implicit_failures_unmodeled", id, n, "arithmetic, alias and bounds failures are not fully modeled")
+	}
+	b.edge(id, next, "next", "", "")
+	return b.inputs(n.Children, id)
+}
+
+// inputs expands only control/call-bearing expression children. Ordinary value
+// expressions retain source ranges and accesses on their hosting operation.
+func (b *workflowBuilder) inputs(children []*types.ASTNode, next string) string {
+	b.depth++
+	defer func() { b.depth-- }()
+	if b.depth >= 128 {
+		id := b.addNode("unknown", nil)
+		b.omit("workflow.depth_limit", id, nil, "input expression depth limit reached")
+		return id
+	}
+	for i := len(children) - 1; i >= 0; i-- {
+		n := children[i]
+		if n == nil {
+			continue
+		}
+		if n.Kind == types.KindExprConditional {
+			next = b.conditional(n, next)
+		} else if types.IsAnyCall(n.Kind) || types.IsCheck(n.Kind) {
+			next = b.statement(n, next)
+		} else if n.Kind == types.KindExprBinaryOp && (n.GetAttributeString("operator") == "&&" || n.GetAttributeString("operator") == "||") {
+			next = b.predicate(n, next, next)
+		} else {
+			next = b.inputs(n.Children, next)
+		}
+	}
+	return next
+}
+
+func (b *workflowBuilder) accesses(n *types.ASTNode, id string, write bool) {
+	if n == nil {
+		return
+	}
+	b.depth++
+	defer func() { b.depth-- }()
+	if b.depth >= 128 {
+		b.omit("workflow.depth_limit", id, n, "access expression depth limit reached")
+		return
+	}
+	if n.RefKind == "state_var" && n.RefID != "" {
+		kind := "read"
+		if write {
+			kind = "write"
+		}
+		b.graph.Accesses = append(b.graph.Accesses, types.WorkflowAccess{NodeID: id, RefID: n.RefID, Kind: kind, Range: b.span(n)})
+	}
+	assignment := n.Kind == types.KindStmtAssign || n.Kind == types.KindStmtStateMutation
+	for i, child := range n.Children {
+		b.accesses(child, id, (assignment && i == 0) || write && i == 0)
+	}
+}
