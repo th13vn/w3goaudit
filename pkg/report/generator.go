@@ -237,6 +237,11 @@ func (g *Generator) collectAllFunctions(contract *types.Contract, summary *Contr
 			if key == "" {
 				key = fn.Name
 			}
+			// An override occupies its selector regardless of category. Otherwise
+			// a derived view function leaves the base declaration in the write map.
+			delete(entryMap, key)
+			delete(viewMap, key)
+			delete(internalMap, key)
 
 			if fn.IsEntrypoint() {
 				entryMap[key] = funcSummary

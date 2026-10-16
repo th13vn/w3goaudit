@@ -48,6 +48,8 @@ func (b *Builder) buildWorkflowFacts() {
 		}
 	}
 	b.db.Workflows = types.NormalizeWorkflowInventory(w)
+	b.composeWorkflowRoots()
+	b.db.Workflows = types.NormalizeWorkflowInventory(b.db.Workflows)
 }
 
 func newWorkflowBuilder(id, file string, root *types.ASTNode) *workflowBuilder {

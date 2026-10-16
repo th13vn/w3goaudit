@@ -1,0 +1,144 @@
+package builder
+
+import (
+	"testing"
+
+	"github.com/th13vn/w3goaudit/pkg/types"
+)
+
+func workflowRoot(t *testing.T, db *types.Database, name string) types.WorkflowRoot {
+	t.Helper()
+	w, err := db.WorkflowSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn := findWorkflowFunction(db, name)
+	if fn == nil {
+		t.Fatalf("function %s missing", name)
+	}
+	id := types.MakeFunctionID(fn.SourceFile, fn.ContractName, fn.Selector)
+	for _, r := range w.Roots {
+		if r.FunctionID == id {
+			return r
+		}
+	}
+	t.Fatalf("workflow root %s missing", id)
+	return types.WorkflowRoot{}
+}
+
+func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
+	r := workflowRoot(t, db, "deposit")
+	if len(r.Flows) != 4 {
+		t.Fatalf("flows=%d want4: %+v", len(r.Flows), r.Flows)
+	}
+	want := [][]string{{"true"}, {"false", "true"}, {"false", "false", "true"}, {"false", "false", "false"}}
+	for i, f := range r.Flows {
+		if f.Number != i+1 || len(f.Conditions) != len(want[i]) {
+			t.Fatalf("flow %d=%+v", i, f)
+		}
+		for j, d := range f.Conditions {
+			if d.Outcome != want[i][j] {
+				t.Fatalf("flow %d decision %d=%+v", i, j, d)
+			}
+		}
+	}
+	if r.Flows[0].Result != "revert" || r.Flows[1].Result != "return" {
+		t.Fatalf("early exits=%+v", r.Flows)
+	}
+}
+
+func TestWorkflowRuntimeExpandsModifierAndHelperBranches(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint value; modifier guard() { require(!paused); _; value=9; } function run(bool choose) external guard { _step(choose); } function _step(bool choose) internal { if (choose) value=1; else value=2; } }")
+	r := workflowRoot(t, db, "run")
+	if len(r.Flows) != 3 {
+		t.Fatalf("flows=%d want3: %+v", len(r.Flows), r)
+	}
+	if r.Flows[0].Result != "revert" && r.Flows[2].Result != "revert" {
+		t.Fatal("modifier reject route missing")
+	}
+	var expanded bool
+	for _, f := range r.Flows {
+		if len(f.Conditions) == 2 {
+			expanded = true
+		}
+	}
+	if !expanded {
+		t.Fatal("helper condition missing from entry flows")
+	}
+}
+
+func TestWorkflowRuntimeIncludesNoFindingViewAndConstructor(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { uint value; constructor(){value=1;} function read() external view returns(uint){return value;} function write(uint x) external {value=x;} }")
+	w, err := db.WorkflowSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view, write, constructor bool
+	for _, r := range w.Roots {
+		switch r.Category {
+		case "view":
+			view = true
+		case "write":
+			write = true
+		case "constructor":
+			constructor = true
+		}
+	}
+	if !view || !write || !constructor {
+		t.Fatalf("root categories=%+v", w.Roots)
+	}
+}
+
+func TestWorkflowRuntimeLimitDoesNotClaimExactTotal(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { uint value; function run(bool a,bool b,bool c,bool d,bool e,bool f) external {if(a)value=1;if(b)value=2;if(c)value=3;if(d)value=4;if(e)value=5;if(f)value=6;} }")
+	r := workflowRoot(t, db, "run")
+	if len(r.Flows) > 16 || r.Count.Kind != "bounded" {
+		t.Fatalf("bounded flows=%+v", r.Count)
+	}
+	if len(r.Omissions) == 0 {
+		t.Fatal("flow limit lacks omission")
+	}
+}
+
+func TestWorkflowRuntimeSequentialHelperCallsDoNotLookRecursive(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C {uint value; function run() external {_step(); _step();} function _step() internal {value=1;} }")
+	r := workflowRoot(t, db, "run")
+	if len(r.Flows) != 1 || r.Flows[0].Result != "success" {
+		t.Fatalf("sequential helper calls=%+v", r.Flows)
+	}
+}
+
+func TestWorkflowRuntimeHelperArgumentsAreNotPresentedAsUnboundProof(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C {uint value;function run(bool x) external {_step(x);_step(!x);} function _step(bool chosen) internal {if(chosen)value=1;} }")
+	r := workflowRoot(t, db, "run")
+	var explicit bool
+	for _, f := range r.Flows {
+		for _, o := range f.Omissions {
+			if o.Code == "workflow.argument_binding_unavailable" {
+				explicit = true
+			}
+		}
+	}
+	if !explicit {
+		t.Fatal("helper conditions use parameter names without binding limitation")
+	}
+}
+
+func TestWorkflowRuntimeExternalFailuresAreNotClaimedAsSuccess(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; interface I {function ping() external;} contract C {function run(I target) external {target.ping();}}")
+	r := workflowRoot(t, db, "run")
+	if len(r.Flows) != 1 || r.Flows[0].Result != "unknown" {
+		t.Fatalf("external unknown continuation=%+v", r.Flows)
+	}
+}
+
+func TestWorkflowRuntimeUnresolvedModifierDoesNotBecomeSuccessfulBody(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C {function run() external missing {}}")
+	r := workflowRoot(t, db, "run")
+	for _, f := range r.Flows {
+		if f.Result != "unknown" {
+			t.Fatalf("unresolved modifier allowed result %s", f.Result)
+		}
+	}
+}
