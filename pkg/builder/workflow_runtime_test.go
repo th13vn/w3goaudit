@@ -109,6 +109,14 @@ func TestWorkflowRuntimeSequentialHelperCallsDoNotLookRecursive(t *testing.T) {
 	}
 }
 
+func TestWorkflowRuntimeRecordsCallDepth(t *testing.T) {
+	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { uint value; function run() external { _one(); } function _one() internal { _two(); } function _two() internal { value = 1; } }")
+	r := workflowRoot(t, db, "run")
+	if len(r.Flows) != 1 || r.Flows[0].CallDepth < 2 {
+		t.Fatalf("call depth=%+v", r.Flows)
+	}
+}
+
 func TestWorkflowRuntimeHelperArgumentsAreNotPresentedAsUnboundProof(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C {uint value;function run(bool x) external {_step(x);_step(!x);} function _step(bool chosen) internal {if(chosen)value=1;} }")
 	r := workflowRoot(t, db, "run")

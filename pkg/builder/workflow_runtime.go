@@ -149,6 +149,9 @@ func (w *workflowWalk) finish(f types.WorkflowFlow, result string) {
 		return
 	}
 	f.Result = result
+	if f.CallDepth == 0 {
+		f.CallDepth = w.flowCallDepth(f.Steps)
+	}
 	if result == "success" || result == "return" {
 		for _, omission := range f.Omissions {
 			if omission.Code == "workflow.external_effects_unknown" {
@@ -162,6 +165,22 @@ func (w *workflowWalk) finish(f types.WorkflowFlow, result string) {
 	f.Number = len(w.flows) + 1
 	f.ID = fmt.Sprintf("%s@flow:%x", w.root.ID, sha256.Sum256([]byte(strings.Join(f.Steps, "\x00")+fmt.Sprint(f.Conditions))))
 	w.flows = append(w.flows, f)
+}
+
+func (w *workflowWalk) flowCallDepth(steps []string) int {
+	seen := ""
+	depth := 0
+	for _, step := range steps {
+		owner := w.owner[step]
+		if owner == "" || owner == seen {
+			continue
+		}
+		if seen != "" {
+			depth++
+		}
+		seen = owner
+	}
+	return depth
 }
 
 func (w *workflowWalk) flowState(steps []string) ([]string, []string) {

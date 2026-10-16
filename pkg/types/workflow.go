@@ -96,6 +96,7 @@ type WorkflowFlow struct {
 	Number      int                `json:"number"`
 	Result      string             `json:"result"`
 	Status      string             `json:"status"`
+	CallDepth   int                `json:"callDepth,omitempty"`
 	Steps       []string           `json:"steps"`
 	Conditions  []WorkflowDecision `json:"conditions"`
 	StateReads  []string           `json:"stateReads,omitempty"`
