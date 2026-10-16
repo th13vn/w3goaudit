@@ -63,6 +63,7 @@ type ManifestFiles struct {
 		Explorer      string `json:"explorer,omitempty"`
 		Xref          string `json:"xref,omitempty"`
 		Workflows     string `json:"workflows"`
+		Evidence      string `json:"evidence,omitempty"`
 	} `json:"data"`
 }
 
