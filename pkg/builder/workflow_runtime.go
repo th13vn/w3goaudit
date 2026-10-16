@@ -199,7 +199,16 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 	g := w.graphs[w.owner[id]]
 	for _, o := range g.Omissions {
 		if o.NodeID == id || o.NodeID == "" {
-			f.Omissions = append(f.Omissions, o)
+			found := false
+			for _, existing := range f.Omissions {
+				if existing.Code == o.Code && existing.NodeID == o.NodeID && existing.Range == o.Range && existing.Message == o.Message {
+					found = true
+					break
+				}
+			}
+			if !found {
+				f.Omissions = append(f.Omissions, o)
+			}
 		}
 	}
 	switch n.Kind {

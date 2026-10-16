@@ -83,7 +83,8 @@ func (b *workflowBuilder) expressionLimits(n *types.ASTNode, depth int) {
 		b.recordGraphOmission("workflow.depth_limit", "expression depth limit reached", n)
 		return
 	}
-	if n.Kind == types.KindExprBinaryOp || n.Kind == types.KindExprIndexAccess {
+	operator := n.GetAttributeString("operator")
+	if n.Kind == types.KindExprIndexAccess || (n.Kind == types.KindExprBinaryOp && (operator == "+" || operator == "-" || operator == "*" || operator == "/" || operator == "%" || operator == "**" || operator == "<<" || operator == ">>")) {
 		b.recordGraphOmission("workflow.implicit_failures_unmodeled", "arithmetic, overflow, division and bounds exits are not fully modeled", n)
 	}
 	if len(n.Children) > 1 && n.Kind != types.KindStmtBlock && n.Kind != types.KindDeclFunction && n.Kind != types.KindDeclModifier && n.Kind != types.KindStmtUnchecked && n.Kind != types.KindStmtIf && n.Kind != types.KindStmtLoop && n.Kind != types.KindStmtTryCatch {

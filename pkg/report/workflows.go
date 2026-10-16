@@ -44,6 +44,9 @@ func BuildWorkflowsJSON(db *types.Database, findings []*engine.Finding) *Workflo
 		}
 		doc.Roots = append(doc.Roots, r)
 	}
+	if !doc.AnalysisComplete {
+		doc.Limitations = append(doc.Limitations, "one or more workflow graphs or flow pages are limited; inspect each flow omission before treating its result as complete")
+	}
 	return doc
 }
 
