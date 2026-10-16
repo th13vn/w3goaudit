@@ -98,6 +98,31 @@ details { background:var(--raised); border:1px solid var(--border); border-radiu
 .w3a-trace { border-left:3px solid var(--medium); padding:.5rem .75rem; margin:.75rem 0; } .w3a-trace-label,.w3a-trace-meta { color:var(--muted); } .w3a-trace-path { list-style:none; padding-left:0; } .w3a-trace-step { padding:.1rem 0; } .w3a-trace-dots { color:var(--muted); font-family:monospace; margin-right:.5rem; } .w3a-trace-host { color:var(--high); font-weight:700; } .w3a-trace-entry-arrow { color:var(--medium); }
 @media print { body { background:white; color:black; } main { width:100%; padding:0; } .skip-link { display:none; } .card,.issue,.notice,.meta { break-inside:avoid; } a { color:black; } }
 </style>
+<script>
+(function () {
+  function graphData(raw) {
+    var nodes = new vis.DataSet(), edges = new vis.DataSet(), seen = {};
+    raw.split('\n').forEach(function (line) {
+      var m, re = /([A-Za-z0-9_]+)\[\"([^\"]+)\"\]/g;
+      while ((m = re.exec(line))) { if (!seen[m[1]]) { seen[m[1]] = true; nodes.add({id:m[1], label:m[2]}); } }
+      if (line.indexOf('-->') < 0) return;
+      var p = line.split('-->'), from = (p[0].trim().match(/^([A-Za-z0-9_]+)/)||[])[1], to = (p[1].trim().match(/^([A-Za-z0-9_]+)/)||[])[1];
+      if (from && to) { if (!seen[from]) { seen[from] = true; nodes.add({id:from, label:from}); } if (!seen[to]) { seen[to] = true; nodes.add({id:to, label:to}); } edges.add({from:from, to:to, arrows:'to'}); }
+    });
+    return {nodes:nodes, edges:edges};
+  }
+  function initGraphs() {
+    if (!window.vis) return;
+    document.querySelectorAll('.network-container').forEach(function (el) {
+      if (el.dataset.rendered || !el.dataset.raw) return;
+      el.style.height = '220px';
+      new vis.Network(el, graphData(el.dataset.raw), {physics:false, nodes:{shape:'box'}, interaction:{hover:true, dragView:true, zoomView:true}});
+      el.dataset.rendered = 'true';
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGraphs); else initGraphs();
+})();
+</script>
 </head>
 <body>
 <a class="skip-link" href="#security-findings">Skip to findings</a>
