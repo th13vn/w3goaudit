@@ -251,21 +251,7 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 	}
 	visiting[id]++
 	defer func() { visiting[id]-- }()
-	g := w.graphs[w.owner[id]]
-	for _, o := range g.Omissions {
-		if o.NodeID == id || o.NodeID == "" {
-			found := false
-			for _, existing := range f.Omissions {
-				if existing.Code == o.Code && existing.NodeID == o.NodeID && existing.Range == o.Range && existing.Message == o.Message {
-					found = true
-					break
-				}
-			}
-			if !found {
-				f.Omissions = append(f.Omissions, o)
-			}
-		}
-	}
+	w.attachOmissions(&f, id)
 	switch n.Kind {
 	case "halt":
 		w.finish(f, "halt")
@@ -322,17 +308,7 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 	for _, e := range edges {
 		child := cloneWorkflowFlow(f)
 		if e.ConditionID != "" {
-			expression := ""
-			for _, graph := range w.graphs {
-				for _, condition := range graph.Conditions {
-					if condition.ID == e.ConditionID {
-						expression = condition.Expression
-						if ast := w.asts[condition.NodeID]; ast != nil {
-							expression = boundWorkflowExpression(ast, w.owner[id], child.Bindings)
-						}
-					}
-				}
-			}
+			expression := w.decisionExpression(e.ConditionID, id, child.Bindings)
 			if expression == "true" && e.Outcome == "false" || expression == "false" && e.Outcome == "true" {
 				continue
 			}
@@ -340,4 +316,35 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 		}
 		w.visit(e.To, layer, stack, child, visiting, depth)
 	}
+}
+
+func (w *workflowWalk) attachOmissions(f *types.WorkflowFlow, id string) {
+	for _, o := range w.graphs[w.owner[id]].Omissions {
+		if o.NodeID != id && o.NodeID != "" {
+			continue
+		}
+		found := false
+		for _, existing := range f.Omissions {
+			if existing == o {
+				found = true
+				break
+			}
+		}
+		if !found {
+			f.Omissions = append(f.Omissions, o)
+		}
+	}
+}
+func (w *workflowWalk) decisionExpression(conditionID, id string, env map[string]string) string {
+	for _, g := range w.graphs {
+		for _, c := range g.Conditions {
+			if c.ID == conditionID {
+				if ast := w.asts[c.NodeID]; ast != nil {
+					return boundWorkflowExpression(ast, w.owner[id], env)
+				}
+				return c.Expression
+			}
+		}
+	}
+	return ""
 }
