@@ -105,6 +105,7 @@ type WorkflowFlow struct {
 	// Bindings is transient traversal state. Serialized decisions carry the bound text.
 	Bindings    map[string]string `json:"-"`
 	ReturnValue string            `json:"-"`
+	Layers      []string          `json:"-"`
 }
 
 // Decisions stay in execution order, including previously passed guards.

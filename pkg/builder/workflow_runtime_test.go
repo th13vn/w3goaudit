@@ -142,6 +142,21 @@ func TestWorkflowNamedReturnBinding(t *testing.T) {
 	}
 }
 
+func TestWorkflowHelperModifierBindingAndPost(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {uint value; modifier check(bool allowed){require(allowed);_;value=9;} function run(bool x) external {helper(x);} function helper(bool x) internal check(x) {value=1;} }`)
+	r := workflowRoot(t, db, "run")
+	var guard, bound bool
+	for _, f := range r.Flows {
+		guard = guard || f.Result == "revert"
+		for _, d := range f.Conditions {
+			bound = bound || d.Expression == "x"
+		}
+	}
+	if !guard || !bound || len(r.Flows) != 2 {
+		t.Fatalf("helper modifier missing: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")

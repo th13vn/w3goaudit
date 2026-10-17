@@ -17,6 +17,7 @@ type workflowFrame struct {
 	depth     int
 	bindings  map[string]string
 	returnKey string
+	layers    []string
 }
 
 type workflowWalk struct {
@@ -165,6 +166,7 @@ func (w *workflowWalk) finish(f types.WorkflowFlow, result string) {
 	f.Status = "limited"
 	f.Bindings = nil
 	f.ReturnValue = ""
+	f.Layers = nil
 	f.StateReads, f.StateWrites = w.flowState(f.Steps)
 	f.Number = len(w.flows) + 1
 	f.ID = fmt.Sprintf("%s@flow:%x", w.root.ID, sha256.Sum256([]byte(strings.Join(f.Steps, "\x00")+fmt.Sprint(f.Conditions))))
@@ -211,6 +213,9 @@ func (w *workflowWalk) resume(stack []workflowFrame, f types.WorkflowFlow, visit
 		return
 	}
 	frame := stack[len(stack)-1]
+	if frame.layers != nil {
+		f.Layers = frame.layers
+	}
 	if frame.bindings != nil {
 		f.Bindings = cloneWorkflowBindings(frame.bindings)
 		if frame.returnKey != "" && f.ReturnValue != "" {
@@ -282,10 +287,14 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 		return
 	}
 	edges := w.edges[id]
-	if n.Kind == "continuation" && layer >= 0 && layer+1 < len(w.layers) {
+	layers := f.Layers
+	if layers == nil {
+		layers = w.layers
+	}
+	if n.Kind == "continuation" && layer >= 0 && layer+1 < len(layers) {
 		for _, e := range edges {
 			frames := append(append([]workflowFrame(nil), stack...), workflowFrame{node: e.To, layer: layer, depth: depth})
-			w.visit(w.graphs[w.layers[layer+1]].EntryID, layer+1, frames, f, visiting, depth+1)
+			w.visit(w.graphs[layers[layer+1]].EntryID, layer+1, frames, f, visiting, depth+1)
 		}
 		return
 	}
@@ -295,11 +304,16 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 			for _, e := range edges {
 				child := cloneWorkflowFlow(f)
 				key := workflowCallValueKey(w.asts[id], w.owner[id])
-				frames := append(append([]workflowFrame(nil), stack...), workflowFrame{node: e.To, layer: layer, depth: depth, bindings: cloneWorkflowBindings(f.Bindings), returnKey: key})
+				frames := append(append([]workflowFrame(nil), stack...), workflowFrame{node: e.To, layer: layer, depth: depth, bindings: cloneWorkflowBindings(f.Bindings), returnKey: key, layers: append([]string{}, layers...)})
 				callNode := n
 				callNode.TargetID = targetID
 				w.bindCall(&child, callNode, w.asts[id])
-				w.visit(callee.EntryID, -1, frames, child, visiting, depth+1)
+				child.Layers = w.helperLayers(targetID, &child)
+				entry := callee.EntryID
+				if len(child.Layers) > 0 {
+					entry = w.graphs[child.Layers[0]].EntryID
+				}
+				w.visit(entry, 0, frames, child, visiting, depth+1)
 			}
 			return
 		}
