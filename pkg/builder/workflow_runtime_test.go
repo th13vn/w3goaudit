@@ -257,6 +257,26 @@ func TestWorkflowYulLocalShadowDoesNotReplaceCallerInput(t *testing.T) {
 	}
 }
 
+func TestWorkflowNamespaceFreeFunctionImport(t *testing.T) {
+	db, e := New().Build([]*types.SourceFile{
+		{Path: "/repo/Math.sol", Content: `pragma solidity ^0.8.20; function choose(bool x) pure returns(bool){return x;}`},
+		{Path: "/repo/C.sol", Content: `pragma solidity ^0.8.20; import * as M from "./Math.sol"; contract C {uint value;function run(bool x) external {if(M.choose(x))value=1;}}`, ResolvedImports: []string{"/repo/Math.sol"}, ImportBindings: []types.ImportBinding{{ImportPath: "./Math.sol", ResolvedFile: "/repo/Math.sol", UnitAlias: "M"}}},
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
+	r := workflowRoot(t, db, "run")
+	var bound bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			bound = bound || d.Expression == "x"
+		}
+	}
+	if !bound {
+		t.Fatalf("namespace import unresolved: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")

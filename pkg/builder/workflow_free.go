@@ -12,12 +12,18 @@ func (b *Builder) bindWorkflowFreeCalls() {
 			continue
 		}
 		fn.AST.WalkDescendants(func(n *types.ASTNode) bool {
-			if n.Kind != types.KindCallInternal || n.RefID != "" {
+			if (n.Kind != types.KindCallInternal && n.Kind != types.KindCallExternal) || n.RefID != "" {
 				return true
+			}
+			name := n.Name
+			args := n.Children
+			if len(args) > 0 && args[0].GetAttributeBool("call_receiver") {
+				name = workflowExpression(args[0]) + "." + name
+				args = args[1:]
 			}
 			var candidates []*types.Function
 			for _, free := range b.db.FreeFunctions {
-				if !workflowFreeVisible(b.db, fn.SourceFile, free, n.Name) || len(free.Parameters) != len(n.Children) {
+				if !workflowFreeVisible(b.db, fn.SourceFile, free, name) || len(free.Parameters) != len(args) {
 					continue
 				}
 				candidates = append(candidates, free)
@@ -26,6 +32,8 @@ func (b *Builder) bindWorkflowFreeCalls() {
 				target := candidates[0]
 				n.RefID = types.MakeFunctionID(target.SourceFile, "$file", target.Selector)
 				n.RefKind = "function"
+				n.Kind = types.KindCallInternal
+				n.SetAttribute("call_type", string(types.CallTypeInternal))
 			}
 			return true
 		})
