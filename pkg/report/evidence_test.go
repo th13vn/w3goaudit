@@ -60,6 +60,25 @@ func TestEvidenceUsesBoundConditionsAndExternalFacts(t *testing.T) {
 	}
 }
 
+func TestEvidenceByteBudgetKeepsSchemaCitationsAndContinuation(t *testing.T) {
+	p, e := QueryEvidence(evidenceFixtureDB(t), EvidenceQuery{Target: "/source.sol#Vault", TargetKind: "contract", MaxBytes: 5000})
+	if e != nil {
+		t.Fatal(e)
+	}
+	raw := RenderEvidenceJSON(p)
+	var decoded EvidencePacket
+	if json.Unmarshal([]byte(raw), &decoded) != nil || decoded.SchemaVersion != SchemaVersion || decoded.Target != p.Target {
+		t.Fatalf("budget destroyed packet schema: %s", raw)
+	}
+	if len(raw) > 5000 || !decoded.Limits.Truncated || decoded.NextCursor == "" {
+		t.Fatalf("missing byte limit continuation: %s", raw)
+	}
+	md := RenderEvidenceMarkdown(p)
+	if len(md) > 5000 {
+		t.Fatal("Markdown budget exceeded")
+	}
+}
+
 func evidenceHelperDB(t *testing.T) *types.Database {
 	t.Helper()
 	db, err := builder.New().Build([]*types.SourceFile{{Path: "/helper.sol", Content: "pragma solidity ^0.8.20; contract C { uint value; function run() external { _step(); } function _step() internal { value = 1; } }"}})

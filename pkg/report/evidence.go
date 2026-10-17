@@ -44,6 +44,8 @@ type EvidencePacket struct {
 	Limitations      []string           `json:"limitations"`
 	Limits           EvidenceLimits     `json:"limits"`
 	NextCursor       string             `json:"nextCursor,omitempty"`
+	cursorForOffset  func(int) string
+	pageOffset       int
 }
 
 type EvidenceLimits struct {
@@ -149,6 +151,8 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 	if err != nil {
 		return nil, err
 	}
+	p.pageOffset = offset
+	p.cursorForOffset = func(n int) string { return makeEvidenceCursor(db, q, n) }
 	seen := 0
 	for _, r := range w.Roots {
 		if !evidenceRootMatches(q, r) {
@@ -310,6 +314,7 @@ func evidenceFlow(f types.WorkflowFlow, db *types.Database, nodes map[string]typ
 }
 func trimEvidence(p *EvidencePacket, max int) {
 	for len(p.Roots) > 0 {
+		pruneEvidenceCitations(p)
 		raw, _ := json.Marshal(p)
 		if len(raw) <= max {
 			return
@@ -317,15 +322,46 @@ func trimEvidence(p *EvidencePacket, max int) {
 		r := &p.Roots[len(p.Roots)-1]
 		if len(r.Flows) > 0 {
 			r.Flows = r.Flows[:len(r.Flows)-1]
+			p.AnalysisComplete = false
+			p.Limits.Truncated = true
+			if p.cursorForOffset != nil {
+				count := 0
+				for _, root := range p.Roots {
+					count += len(root.Flows)
+				}
+				p.NextCursor = p.cursorForOffset(p.pageOffset + count)
+			}
 		} else {
 			p.Roots = p.Roots[:len(p.Roots)-1]
 		}
 	}
+	pruneEvidenceCitations(p)
+}
+func pruneEvidenceCitations(p *EvidencePacket) {
+	used := map[string]bool{}
+	for _, r := range p.Roots {
+		for _, f := range r.Flows {
+			for _, s := range f.Steps {
+				used[s.CitationID] = true
+			}
+		}
+	}
+	citations := []EvidenceCitation{}
+	for _, c := range p.Citations {
+		if used[c.ID] {
+			citations = append(citations, c)
+		}
+	}
+	p.Citations = citations
 }
 func RenderEvidenceJSON(p *EvidencePacket) string {
-	raw, _ := json.MarshalIndent(p, "", "  ")
+	raw, _ := json.Marshal(p)
 	if p.Limits.MaxBytes > 0 && len(raw) > p.Limits.MaxBytes {
-		return "{\"available\":false,\"truncated\":true}"
+		trimEvidence(p, p.Limits.MaxBytes)
+		raw, _ = json.Marshal(p)
+		if len(raw) > p.Limits.MaxBytes {
+			return "{\"schemaVersion\":\"2.0.0\",\"available\":false,\"limits\":{\"truncated\":true},\"limitations\":[\"byte budget too small for metadata\"]}"
+		}
 	}
 	return string(raw)
 }
@@ -344,6 +380,18 @@ func RenderEvidenceMarkdown(p *EvidencePacket) string {
 			}
 			fmt.Fprintf(&b, "State reads: %v\nState writes: %v\n\n", f.StateReads, f.StateWrites)
 		}
+	}
+	for _, c := range p.Citations {
+		fmt.Fprintf(&b, "\n%s %s:%d\n```solidity\n%s\n```\n", c.ID, c.Range.File, c.Range.StartLine, c.Text)
+	}
+	for _, l := range p.Limitations {
+		fmt.Fprintf(&b, "Limit: %s\n", l)
+	}
+	if p.NextCursor != "" {
+		fmt.Fprintf(&b, "Next cursor: %s\n", p.NextCursor)
+	}
+	if p.Limits.MaxBytes > 0 && b.Len() > p.Limits.MaxBytes {
+		return "# Evidence\n\nOutput exceeds the byte budget. Request fewer flows or use JSON.\n"
 	}
 	return b.String()
 }
