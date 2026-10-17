@@ -64,6 +64,9 @@ func CompareFindingBaseline(current []*engine.Finding, p *ScanProvenance, old *B
 		if p.DiagnosticLoss > previous.DiagnosticLoss || p.WorkflowLoss > previous.WorkflowLoss {
 			result.Reasons = append(result.Reasons, "coverage regressed")
 		}
+		if p.DiagnosticLoss > 0 || previous.DiagnosticLoss > 0 {
+			result.Reasons = append(result.Reasons, "source analysis is incomplete")
+		}
 	}
 	result.Comparable = len(result.Reasons) == 0
 	before, after := map[string]bool{}, map[string]bool{}

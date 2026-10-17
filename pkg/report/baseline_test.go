@@ -52,3 +52,12 @@ func TestLoadFindingBaselineReadsFindingsJSON(t *testing.T) {
 		t.Fatal("occurrence missing")
 	}
 }
+
+func TestBaselineCannotResolveAcrossUnchangedCoverageLoss(t *testing.T) {
+	p := &ScanProvenance{IdentityVersion: "2", CoreVersion: "core", ParserVersion: "parser", RulesDigest: "rules", FilterDigest: "filter", ScopeDigest: "scope", DiagnosticLoss: 1}
+	old := &BaselineDocument{Provenance: p, Findings: []*engine.Finding{{OccurrenceID: "missing"}}}
+	result := CompareFindingBaseline(nil, p, old)
+	if result.Comparable || len(result.Resolved) > 0 || len(result.Unverified) != 1 {
+		t.Fatalf("incomplete scans claimed resolved: %+v", result)
+	}
+}
