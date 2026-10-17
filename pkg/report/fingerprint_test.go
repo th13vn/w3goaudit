@@ -1,10 +1,26 @@
 package report
 
 import (
+	"github.com/th13vn/w3goaudit/pkg/types"
 	"testing"
 
 	"github.com/th13vn/w3goaudit/pkg/engine"
 )
+
+func TestFindingIdentityChangesWithOperationNotLine(t *testing.T) {
+	db := types.NewDatabase()
+	db.ProjectRoot = "/repo"
+	db.AddSourceFile(&types.SourceFile{Path: "/repo/C.sol", Content: "first(); second();"})
+	f := []*engine.Finding{{TemplateID: "RULE", Location: engine.Location{File: "/repo/C.sol", Contract: "C", Function: "run()", StartByte: 0, EndByte: 7}}}
+	AssignFindingFingerprintsFromDatabase(f, db)
+	first := f[0].OccurrenceID
+	f[0].Location.StartByte = 9
+	f[0].Location.EndByte = 17
+	AssignFindingFingerprintsFromDatabase(f, db)
+	if f[0].OccurrenceID == first {
+		t.Fatal("different operations share occurrence identity")
+	}
+}
 
 func TestAssignFindingFingerprintsUsesRelocatableIdentity(t *testing.T) {
 	findings := []*engine.Finding{{

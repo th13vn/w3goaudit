@@ -70,7 +70,7 @@ func writeBundleInPlace(dir string, db *types.Database, summary *SummaryReport, 
 		return fmt.Errorf("writing report bundle: nil summary")
 	}
 	now := bundleNow(opts)
-	AssignFindingFingerprints(findings, db.ProjectRoot)
+	AssignFindingFingerprintsFromDatabase(findings, db)
 	summary, diagnostics := prepareBundleSummary(db, summary, now)
 	index, err := buildContractReportIndex(summary, findings)
 	if err != nil {

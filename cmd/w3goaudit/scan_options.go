@@ -250,7 +250,7 @@ func executeScan(raw scanOptions) error {
 	if err != nil {
 		return err
 	}
-	report.AssignFindingFingerprints(findings, db.ProjectRoot)
+	report.AssignFindingFingerprintsFromDatabase(findings, db)
 	tool := report.ToolMeta{Name: "w3goaudit", Version: Version}
 	provenance := report.BuildScanProvenance(db, tool, report.RuleSetDigest(templates), strings.Join([]string{opts.Severity, opts.MinSeverity, opts.Include, opts.Exclude, opts.LocationSource}, "|"))
 	var policyErr error

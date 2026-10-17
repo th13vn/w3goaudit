@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/th13vn/w3goaudit/pkg/engine"
+	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
 func AssignFindingFingerprints(findings []*engine.Finding, projectRoot string) {
@@ -58,4 +59,28 @@ func AssignFindingFingerprints(findings []*engine.Finding, projectRoot string) {
 func fingerprintDigest(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return hex.EncodeToString(sum[:])
+}
+
+func AssignFindingFingerprintsFromDatabase(findings []*engine.Finding, db *types.Database) {
+	if db == nil {
+		AssignFindingFingerprints(findings, "")
+		return
+	}
+	AssignFindingFingerprints(findings, db.ProjectRoot)
+	counts := map[string]int{}
+	for _, f := range findings {
+		if f == nil {
+			continue
+		}
+		operation := ""
+		if sf := db.SourceFiles[f.Location.File]; sf != nil && f.Location.EndByte > f.Location.StartByte && f.Location.StartByte >= 0 && f.Location.EndByte <= len(sf.Content) {
+			operation = strings.Join(strings.Fields(sf.Content[f.Location.StartByte:f.Location.EndByte]), " ")
+		}
+		if operation == "" {
+			continue
+		}
+		key := f.Fingerprint + "|" + operation
+		counts[key]++
+		f.OccurrenceID = fingerprintDigest(fmt.Sprintf("%s|%d", key, counts[key]))
+	}
 }
