@@ -48,7 +48,10 @@ func renderWorkflowFlowRows(sb *strings.Builder, function string, root types.Wor
 		conditions := make([]string, 0, len(flow.Conditions))
 		for _, d := range flow.Conditions {
 			condition := conditionsByID[d.ConditionID]
-			expression := condition.Expression
+			expression := d.Expression
+			if expression == "" {
+				expression = condition.Expression
+			}
 			if expression == "" {
 				expression = workflowSourceText(db, condition.Range)
 			}

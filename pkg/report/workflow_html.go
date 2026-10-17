@@ -30,7 +30,10 @@ func renderWorkflowAuditHTML(sb *strings.Builder, db *types.Database) {
 			fmt.Fprintf(sb, "<details><summary>Flow %d: %s</summary><h4>Conditions</h4><ul>", f.Number, htmlEscape(f.Result))
 			for _, d := range f.Conditions {
 				c := conditions[d.ConditionID]
-				expression := c.Expression
+				expression := d.Expression
+				if expression == "" {
+					expression = c.Expression
+				}
 				if expression == "" {
 					expression = workflowSourceText(db, c.Range)
 				}
