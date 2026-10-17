@@ -352,6 +352,19 @@ func TestWorkflowYulFunctionNameRestoredAfterNestedBlock(t *testing.T) {
 	}
 }
 
+func TestWorkflowStorageScalarAliasStaysBoundToCallValue(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {bool flag;uint value;function run() external {bool old=flag;flag=false;if(old)value=1;} }`)
+	r := workflowRoot(t, db, "run")
+	if len(r.Flows) != 2 {
+		t.Fatalf("snapshot alias lost routes: %+v", r)
+	}
+	for _, f := range r.Flows {
+		if len(f.Conditions) != 1 {
+			t.Fatalf("condition missing: %+v", r)
+		}
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")
