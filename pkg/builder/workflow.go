@@ -328,9 +328,21 @@ func (b *workflowBuilder) operation(n *types.ASTNode, next string) string {
 		id := b.addNode("yul-call", n)
 		b.yulReturns = append(b.yulReturns, next)
 		body := next
+		parameters := []string{}
+		for _, child := range fn.Children {
+			if child.Kind == types.KindDeclParameter {
+				parameters = append(parameters, child.Name)
+			}
+		}
+		bindings := map[string]*types.ASTNode{}
+		if len(parameters) == len(n.Children) {
+			for i, name := range parameters {
+				bindings[name] = n.Children[i]
+			}
+		}
 		for _, child := range fn.Children {
 			if child.Kind != types.KindDeclParameter {
-				body = b.statement(child, body)
+				body = b.statement(workflowBindYulAST(child, bindings), body)
 			}
 		}
 		b.yulReturns = b.yulReturns[:len(b.yulReturns)-1]

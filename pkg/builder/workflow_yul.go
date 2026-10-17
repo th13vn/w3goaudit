@@ -2,6 +2,23 @@ package builder
 
 import "github.com/th13vn/w3goaudit/pkg/types"
 
+func workflowBindYulAST(n *types.ASTNode, bindings map[string]*types.ASTNode) *types.ASTNode {
+	if n == nil {
+		return nil
+	}
+	if n.Kind == types.KindExprIdentifier {
+		if value := bindings[n.Name]; value != nil {
+			return value
+		}
+	}
+	copy := *n
+	copy.Children = make([]*types.ASTNode, len(n.Children))
+	for i, c := range n.Children {
+		copy.Children[i] = workflowBindYulAST(c, bindings)
+	}
+	return &copy
+}
+
 func (b *workflowBuilder) assemblyBranch(n *types.ASTNode, next string) string {
 	if len(n.Children) == 0 {
 		return next
