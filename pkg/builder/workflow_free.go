@@ -17,7 +17,7 @@ func (b *Builder) bindWorkflowFreeCalls() {
 			}
 			var candidates []*types.Function
 			for _, free := range b.db.FreeFunctions {
-				if free.SourceFile != fn.SourceFile || free.Name != n.Name || len(free.Parameters) != len(n.Children) {
+				if !workflowFreeVisible(b.db, fn.SourceFile, free, n.Name) || len(free.Parameters) != len(n.Children) {
 					continue
 				}
 				candidates = append(candidates, free)
@@ -30,4 +30,38 @@ func (b *Builder) bindWorkflowFreeCalls() {
 			return true
 		})
 	}
+}
+
+func workflowFreeVisible(db *types.Database, file string, fn *types.Function, name string) bool {
+	if fn.SourceFile == file {
+		return fn.Name == name
+	}
+	sf := db.SourceFiles[file]
+	if sf == nil {
+		return false
+	}
+	for _, binding := range sf.ImportBindings {
+		if binding.ResolvedFile != fn.SourceFile {
+			continue
+		}
+		if binding.UnitAlias != "" {
+			if name == binding.UnitAlias+"."+fn.Name {
+				return true
+			}
+			continue
+		}
+		if len(binding.Symbols) == 0 {
+			return name == fn.Name
+		}
+		for _, symbol := range binding.Symbols {
+			local := symbol.Alias
+			if local == "" {
+				local = symbol.Symbol
+			}
+			if symbol.Symbol == fn.Name && local == name {
+				return true
+			}
+		}
+	}
+	return false
 }
