@@ -86,6 +86,18 @@ func evidenceFlowHasState(f types.WorkflowFlow, id string) bool {
 	}
 	return false
 }
+func evidenceFlowMatchesQuery(q EvidenceQuery, f types.WorkflowFlow, nodes map[string]types.WorkflowNode) bool {
+	if q.FlowID != "" && q.FlowID != f.ID {
+		return false
+	}
+	if q.TargetKind == "state" && !evidenceFlowHasState(f, q.Target) {
+		return false
+	}
+	if q.TargetKind == "finding" || q.TargetKind == "occurrence" {
+		return findingFlowMatches(q, f, nodes)
+	}
+	return true
+}
 func joinEvidenceBoundary(db *types.Database, n types.WorkflowNode, step *EvidenceStep) {
 	if db.Semantics == nil {
 		return
