@@ -3,8 +3,10 @@ package report
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
+	"github.com/th13vn/w3goaudit/pkg/engine"
 	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
@@ -27,6 +29,8 @@ type EvidenceQuery struct {
 	MaxFlows   int
 	MaxDepth   int
 	MaxBytes   int
+	Findings   []*engine.Finding
+	Cursor     string
 }
 
 type EvidencePacket struct {
@@ -39,6 +43,7 @@ type EvidencePacket struct {
 	Citations        []EvidenceCitation `json:"citations"`
 	Limitations      []string           `json:"limitations"`
 	Limits           EvidenceLimits     `json:"limits"`
+	NextCursor       string             `json:"nextCursor,omitempty"`
 }
 
 type EvidenceLimits struct {
@@ -84,6 +89,9 @@ type EvidenceStep struct {
 	CitationID string                    `json:"citationId,omitempty"`
 	Range      types.SemanticSourceRange `json:"range"`
 	TargetID   string                    `json:"targetId,omitempty"`
+	BoundaryID string                    `json:"boundaryId,omitempty"`
+	Sources    []types.BoundaryValue     `json:"sources,omitempty"`
+	SinkKind   string                    `json:"sinkKind,omitempty"`
 }
 
 func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error) {
@@ -111,6 +119,9 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 		return nil, err
 	}
 	q.Target = target
+	if err := resolveTypedEvidenceTarget(db, &q); err != nil {
+		return nil, err
+	}
 	p := &EvidencePacket{SchemaVersion: SchemaVersion, FactsVersion: types.WorkflowFactsVersion, Target: target, Roots: []EvidenceRoot{}, Citations: []EvidenceCitation{}, Limitations: []string{}, Limits: l}
 	w, err := db.WorkflowSnapshot()
 	if err != nil {
@@ -133,20 +144,34 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 	}
 	byKey := map[string]string{}
 	count := 0
+	flowCount := 0
+	offset, err := evidenceCursorOffset(db, q)
+	if err != nil {
+		return nil, err
+	}
+	seen := 0
 	for _, r := range w.Roots {
 		if !evidenceRootMatches(q, r) {
 			continue
 		}
 		er := EvidenceRoot{ID: r.ID, FunctionID: r.FunctionID, Category: r.Category, Count: r.Count, Flows: []EvidenceFlow{}, Omissions: append([]types.WorkflowOmission(nil), r.Omissions...)}
 		for _, f := range r.Flows {
+			if q.TargetKind == "state" && !evidenceFlowHasState(f, q.Target) {
+				continue
+			}
 			if q.FlowID != "" && q.FlowID != f.ID {
 				continue
 			}
-			if len(er.Flows) >= l.MaxFlows {
+			if seen < offset {
+				seen++
+				continue
+			}
+			if flowCount >= l.MaxFlows {
 				p.Limits.Truncated = true
+				p.NextCursor = makeEvidenceCursor(db, q, seen)
 				break
 			}
-			if l.MaxDepth < DefaultEvidenceMaxDepth && flowCallDepth(f, owners) > l.MaxDepth {
+			if f.CallDepth > l.MaxDepth {
 				p.Limits.Truncated = true
 				p.Limitations = append(p.Limitations, "workflow.depth_limit")
 				continue
@@ -159,13 +184,18 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 				break
 			}
 			er.Flows = append(er.Flows, ef)
+			flowCount++
+			seen++
 		}
-		p.Roots = append(p.Roots, er)
+		if len(er.Flows) > 0 || seen == 0 {
+			p.Roots = append(p.Roots, er)
+		}
 	}
 	if len(p.Roots) == 0 {
 		return nil, fmt.Errorf("evidence target %q not found", q.Target)
 	}
 	if p.Limits.Truncated {
+		p.AnalysisComplete = false
 		p.Limitations = append(p.Limitations, "workflow.evidence_limit")
 	}
 	if raw, e := json.Marshal(p); e == nil && len(raw) > l.MaxBytes {
@@ -177,14 +207,25 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 }
 
 func normalizeEvidenceTarget(db *types.Database, q EvidenceQuery) (string, error) {
+	if q.TargetKind == "finding" || q.TargetKind == "occurrence" || q.TargetKind == "state" {
+		return q.Target, nil
+	}
 	if q.TargetKind == "contract" {
 		if c := db.GetContractByID(q.Target); c != nil {
 			return c.ID, nil
 		}
+		var ids []string
 		for _, c := range db.Contracts {
 			if c != nil && c.Name == q.Target {
-				return c.ID, nil
+				ids = append(ids, c.ID)
 			}
+		}
+		sort.Strings(ids)
+		if len(ids) > 1 {
+			return "", fmt.Errorf("ambiguous evidence contract %q: %s", q.Target, strings.Join(ids, ", "))
+		}
+		if len(ids) == 1 {
+			return ids[0], nil
 		}
 		return q.Target, nil
 	}
@@ -206,11 +247,26 @@ func normalizeEvidenceTarget(db *types.Database, q EvidenceQuery) (string, error
 		return ids[0], nil
 	}
 	if len(ids) > 1 {
-		return "", fmt.Errorf("ambiguous evidence target %q", q.Target)
+		sort.Strings(ids)
+		return "", fmt.Errorf("ambiguous evidence target %q: %s", q.Target, strings.Join(ids, ", "))
 	}
 	return q.Target, nil
 }
 func evidenceRootMatches(q EvidenceQuery, r types.WorkflowRoot) bool {
+	if q.TargetKind == "state" {
+		return true
+	}
+	if q.TargetKind == "flow" {
+		for _, f := range r.Flows {
+			if f.ID == q.Target {
+				return true
+			}
+		}
+		return false
+	}
+	if q.TargetKind == "finding" || q.TargetKind == "occurrence" {
+		return findingRootMatches(q, r)
+	}
 	if q.TargetKind == "contract" {
 		return r.RuntimeContractID == q.Target
 	}
@@ -240,7 +296,11 @@ func evidenceFlow(f types.WorkflowFlow, db *types.Database, nodes map[string]typ
 	ef := EvidenceFlow{ID: f.ID, Number: f.Number, Result: f.Result, Status: f.Status, StateReads: append([]string(nil), f.StateReads...), StateWrites: append([]string(nil), f.StateWrites...), Omissions: append([]types.WorkflowOmission(nil), f.Omissions...)}
 	for _, d := range f.Conditions {
 		c := conds[d.ConditionID]
-		ef.Conditions = append(ef.Conditions, EvidenceCondition{ID: c.ID, Expression: c.Expression, Outcome: d.Outcome, Range: c.Range})
+		expression := d.Expression
+		if expression == "" {
+			expression = c.Expression
+		}
+		ef.Conditions = append(ef.Conditions, EvidenceCondition{ID: c.ID, Expression: expression, Outcome: d.Outcome, Range: c.Range})
 	}
 	for _, id := range f.Steps {
 		n := nodes[id]
@@ -251,7 +311,9 @@ func evidenceFlow(f types.WorkflowFlow, db *types.Database, nodes map[string]typ
 			byKey[key] = cid
 			p.Citations = append(p.Citations, EvidenceCitation{ID: cid, Range: n.Range, Text: workflowSourceText(db, n.Range)})
 		}
-		ef.Steps = append(ef.Steps, EvidenceStep{ID: id, Kind: n.Kind, CitationID: cid, Range: n.Range, TargetID: n.TargetID})
+		step := EvidenceStep{ID: id, Kind: n.Kind, CitationID: cid, Range: n.Range, TargetID: n.TargetID}
+		joinEvidenceBoundary(db, n, &step)
+		ef.Steps = append(ef.Steps, step)
 	}
 	return ef
 }

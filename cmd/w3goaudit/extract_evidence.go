@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"github.com/spf13/cobra"
 	"github.com/th13vn/w3goaudit/pkg/report"
 	"github.com/th13vn/w3goaudit/pkg/types"
+	"os"
+	"path/filepath"
 )
 
 var extractEvidenceCmd = &cobra.Command{
@@ -26,6 +29,15 @@ var extractEvidenceCmd = &cobra.Command{
 			}
 			target, targetKind = contractTarget, "contract"
 		}
+		for _, kind := range []string{"finding", "occurrence", "state", "flow"} {
+			value, _ := cmd.Flags().GetString(kind)
+			if value != "" {
+				if target != "" {
+					return fmt.Errorf("evidence target flags are mutually exclusive")
+				}
+				target, targetKind = value, kind
+			}
+		}
 		if len(args) > 0 && target == "" {
 			target = args[0]
 		} else if len(args) > 1 {
@@ -42,7 +54,25 @@ var extractEvidenceCmd = &cobra.Command{
 		maxFlows, _ := cmd.Flags().GetInt("max-flows")
 		maxDepth, _ := cmd.Flags().GetInt("depth")
 		maxBytes, _ := cmd.Flags().GetInt("max-bytes")
-		packet, err := report.QueryEvidence(db, report.EvidenceQuery{Target: target, TargetKind: targetKind, MaxNodes: maxNodes, MaxFlows: maxFlows, MaxDepth: maxDepth, MaxBytes: maxBytes})
+		cursor, _ := cmd.Flags().GetString("cursor")
+		q := report.EvidenceQuery{Target: target, TargetKind: targetKind, MaxNodes: maxNodes, MaxFlows: maxFlows, MaxDepth: maxDepth, MaxBytes: maxBytes, Cursor: cursor}
+		if targetKind == "finding" || targetKind == "occurrence" {
+			dbPath, _ := cmd.Flags().GetString("db")
+			findingsPath, _ := cmd.Flags().GetString("findings")
+			if findingsPath == "" && dbPath != "" {
+				findingsPath = filepath.Join(filepath.Dir(dbPath), "findings.json")
+			}
+			raw, e := os.ReadFile(findingsPath)
+			if e != nil {
+				return fmt.Errorf("read finding evidence: %w", e)
+			}
+			var doc report.FindingsJSON
+			if e = json.Unmarshal(raw, &doc); e != nil {
+				return e
+			}
+			q.Findings = doc.Findings
+		}
+		packet, err := report.QueryEvidence(db, q)
 		if err != nil {
 			return err
 		}
@@ -59,6 +89,11 @@ var extractEvidenceCmd = &cobra.Command{
 }
 
 func init() {
+	for _, kind := range []string{"finding", "occurrence", "state", "flow"} {
+		extractEvidenceCmd.Flags().String(kind, "", "Exact "+kind+" ID target")
+	}
+	extractEvidenceCmd.Flags().String("cursor", "", "Continue an evidence page from the same source snapshot")
+	extractEvidenceCmd.Flags().String("findings", "", "Findings JSON for finding/occurrence targets (default: beside --db)")
 	extractEvidenceCmd.Flags().String("db", "", "Path to a pre-built database JSON (optional; or pass a source path)")
 	extractEvidenceCmd.Flags().StringP("output", "o", "", "Output file path (default: stdout)")
 	extractEvidenceCmd.Flags().String("function", "", "Exact function ID target")
@@ -74,7 +109,12 @@ func resolveEvidenceDB(cmd *cobra.Command, args []string) (*types.Database, erro
 	dbPath, _ := cmd.Flags().GetString("db")
 	functionTarget, _ := cmd.Flags().GetString("function")
 	contractTarget, _ := cmd.Flags().GetString("contract")
-	if functionTarget != "" || contractTarget != "" {
+	flagged := functionTarget != "" || contractTarget != ""
+	for _, kind := range []string{"finding", "occurrence", "state", "flow"} {
+		value, _ := cmd.Flags().GetString(kind)
+		flagged = flagged || value != ""
+	}
+	if flagged {
 		if len(args) > 1 {
 			return nil, fmt.Errorf("too many positional arguments for flagged evidence target")
 		}

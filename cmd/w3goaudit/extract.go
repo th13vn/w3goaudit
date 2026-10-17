@@ -67,6 +67,7 @@ func init() {
 	// Subcommands — registered widest-scope first (project → contract → function
 	// → utility) so `--help` lists them large-to-small.
 	extractCmd.AddCommand(extractMainCmd)
+	extractCmd.AddCommand(extractOverviewCmd)
 	extractCmd.AddCommand(extractEntryCmd)
 	extractCmd.AddCommand(extractInheritanceCmd)
 	extractCmd.AddCommand(extractStatevarCmd)

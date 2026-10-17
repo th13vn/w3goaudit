@@ -1,10 +1,12 @@
 package report
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/th13vn/w3goaudit/pkg/builder"
+	"github.com/th13vn/w3goaudit/pkg/engine"
 	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
@@ -15,6 +17,47 @@ func evidenceFixtureDB(t *testing.T) *types.Database {
 		t.Fatal(err)
 	}
 	return db
+}
+
+func TestEvidenceTypedFindingStateAndPagination(t *testing.T) {
+	db := evidenceFixtureDB(t)
+	finding := &engine.Finding{FindingID: "finding", OccurrenceID: "occurrence", Location: engine.Location{File: "/source.sol", Contract: "Vault", Function: "deposit", Line: 1, StartByte: 181, EndByte: 195}}
+	for _, kind := range []string{"finding", "occurrence", "state"} {
+		target := kind
+		if kind == "state" {
+			target = "/source.sol#Vault.value"
+		}
+		p, e := QueryEvidence(db, EvidenceQuery{Target: target, TargetKind: kind, Findings: []*engine.Finding{finding}})
+		if e != nil || len(p.Roots) == 0 {
+			t.Fatalf("%s: %v %+v", kind, e, p)
+		}
+	}
+	p, e := QueryEvidence(db, EvidenceQuery{Target: "/source.sol#Vault", TargetKind: "contract", MaxFlows: 1})
+	if e != nil || p.NextCursor == "" {
+		t.Fatalf("first page: %v %+v", e, p)
+	}
+	next, e := QueryEvidence(db, EvidenceQuery{Target: "/source.sol#Vault", TargetKind: "contract", MaxFlows: 1, Cursor: p.NextCursor})
+	if e != nil || next.Roots[0].Flows[0].ID == p.Roots[0].Flows[0].ID {
+		t.Fatalf("pagination repeats: %v", e)
+	}
+	if len(p.Roots[0].Flows) > 1 {
+		t.Fatal("global flow limit exceeded")
+	}
+}
+
+func TestEvidenceUsesBoundConditionsAndExternalFacts(t *testing.T) {
+	db, e := builder.New().Build([]*types.SourceFile{{Path: "/C.sol", Content: `pragma solidity ^0.8.20; contract C { function run(bool x,address t) external {helper(!x); t.call("");} function helper(bool chosen) internal {require(chosen);} }`}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	p, e := QueryEvidence(db, EvidenceQuery{Target: "run"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	raw, _ := json.Marshal(p)
+	if !strings.Contains(string(raw), "!x") || !strings.Contains(string(raw), "boundaryId") {
+		t.Fatalf("bound conditions/boundary missing: %s", raw)
+	}
 }
 
 func evidenceHelperDB(t *testing.T) *types.Database {
