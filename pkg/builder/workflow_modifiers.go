@@ -12,6 +12,9 @@ func (w *workflowWalk) helperLayers(target string, f *types.WorkflowFlow) []stri
 		if call.CallType != types.CallTypeModifier {
 			continue
 		}
+		if fn.IsConstructor && call.ResolvedFunction == "" && w.db.GetContract(call.ResolvedContractID) != nil {
+			continue
+		}
 		modID := call.ResolvedContractID + "." + call.ResolvedFunction
 		if _, exists := w.graphs[modID]; !exists {
 			f.Omissions = append(f.Omissions, types.WorkflowOmission{Code: "workflow.modifier_unresolved", Message: modID})
