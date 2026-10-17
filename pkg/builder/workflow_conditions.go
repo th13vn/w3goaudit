@@ -252,6 +252,9 @@ func (b *workflowBuilder) predicate(n *types.ASTNode, yes, no string) string {
 	b.accesses(n, id, false)
 	b.edge(id, yes, "true", cid, "true")
 	b.edge(id, no, "false", cid, "false")
+	if types.IsAnyCall(n.Kind) {
+		return b.statement(n, id)
+	}
 	return b.inputs(n.Children, id)
 }
 
@@ -304,41 +307,41 @@ func (b *workflowBuilder) conditional(n *types.ASTNode, next string) string {
 
 func (b *workflowBuilder) loop(n *types.ASTNode, next string) string {
 	var condition *types.ASTNode
-	for _, child := range n.Children {
-		if child != nil && child.GetAttributeString("cond_role") == "loop" {
-			condition = child
-			break
+	var init, body, post []*types.ASTNode
+	for _, c := range n.Children {
+		if c == nil {
+			continue
 		}
+		switch {
+		case c.GetAttributeString("cond_role") == "loop":
+			condition = c
+		case c.GetAttributeString("workflow_loop_part") == "init":
+			init = append(init, c)
+		case c.GetAttributeString("workflow_loop_part") == "post":
+			post = append(post, c)
+		default:
+			body = append(body, c)
+		}
+	}
+	limit := b.addNode("unknown", n)
+	b.omit("workflow.loop_bound", limit, n, "one iteration is expanded; further iterations require another bounded query")
+	testAgain := limit
+	if condition != nil {
+		testAgain = b.predicate(condition, limit, next)
+	}
+	previousBreak, previousContinue := b.breakTo, b.continueTo
+	b.breakTo = next
+	b.continueTo = testAgain
+	postStart := b.statements(post, testAgain)
+	b.continueTo = postStart
+	bodyStart := b.statements(body, postStart)
+	b.breakTo, b.continueTo = previousBreak, previousContinue
+	start := bodyStart
+	if n.GetAttributeString("loop_type") != "do_while" && condition != nil {
+		start = b.predicate(condition, bodyStart, next)
 	}
 	header := b.addNode("loop", n)
-	b.omit("workflow.loop_summary", header, n, "loop iterations and loop-carried values require bounded expansion")
-	body := b.addNode("unknown", n)
-	b.omit("workflow.loop_body_unexpanded", body, n, "loop body retained in source; break/continue and effects are not expanded")
-	var markLoopControl func(*types.ASTNode)
-	markLoopControl = func(node *types.ASTNode) {
-		if node == nil {
-			return
-		}
-		if node.Kind == "stmt.break" {
-			b.omit("workflow.loop_exit_unresolved", body, node, "break target is represented as an opaque loop exit")
-		}
-		if node.Kind == "stmt.continue" {
-			b.omit("workflow.loop_back_unresolved", body, node, "continue target is represented as an opaque loop backedge")
-		}
-		for _, child := range node.Children {
-			markLoopControl(child)
-		}
-	}
-	markLoopControl(n)
-	b.edge(body, header, "loop_back", "", "")
-	if condition == nil {
-		b.edge(header, body, "next", "", "")
-		return header
-	}
-	test := b.predicate(condition, body, next)
-	b.edge(header, test, "next", "", "")
-	if n.GetAttributeString("loop_type") == "do_while" {
-		return body
-	}
-	return header
+	b.edge(header, start, "next", "", "")
+	b.edge(limit, header, "loop_back", "", "")
+	return b.statements(init, header)
 }

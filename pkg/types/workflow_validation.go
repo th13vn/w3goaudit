@@ -98,7 +98,7 @@ func validateWorkflowFlows(flows []WorkflowFlow, nodes, conditions map[string]bo
 		if err := workflowID(ids, f.ID, "flow"); err != nil {
 			return err
 		}
-		if f.Number != i+1 || !workflowStatus(f.Status) || !slices.Contains([]string{"success", "return", "revert", "unknown", "truncated"}, f.Result) {
+		if f.Number != i+1 || !workflowStatus(f.Status) || !slices.Contains([]string{"success", "return", "revert", "halt", "unknown", "truncated"}, f.Result) {
 			return fmt.Errorf("workflow flow %q has invalid number, status or result", f.ID)
 		}
 		for _, id := range f.Steps {

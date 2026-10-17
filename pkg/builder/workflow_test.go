@@ -260,7 +260,7 @@ func TestWorkflowGraphLoopAndUnknownAreNotSilent(t *testing.T) {
 	}
 	var back bool
 	for _, edge := range g.Edges {
-		if edge.Kind == "loop_back" {
+		if edge.Kind == "loop_back" || edge.Kind == "continue" {
 			back = true
 		}
 	}
@@ -273,9 +273,9 @@ func TestWorkflowGraphLoopBreakContinueAreExplicit(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract C { uint value; function run(uint n) external { for (uint i = 0; i < n; i++) { if (i == 1) continue; if (i == 3) break; value += i; } } }")
 	g := workflowGraph(t, db, "run")
 	var exit, back bool
-	for _, o := range g.Omissions {
-		exit = exit || o.Code == "workflow.loop_exit_unresolved"
-		back = back || o.Code == "workflow.loop_back_unresolved"
+	for _, e := range g.Edges {
+		exit = exit || e.Kind == "break"
+		back = back || e.Kind == "continue"
 	}
 	if !exit || !back {
 		t.Fatalf("loop omissions=%+v", g.Omissions)
@@ -287,7 +287,7 @@ func TestWorkflowAssemblyControlAndTerminalAreNotSilent(t *testing.T) {
 	g := workflowGraph(t, db, "run")
 	var explicit bool
 	for _, o := range g.Omissions {
-		if o.Code == "workflow.control_unsupported" || o.Code == "workflow.assembly_terminal_unknown" {
+		if o.Code == "workflow.yul_function_context_unknown" || o.Code == "workflow.control_unsupported" {
 			explicit = true
 		}
 	}

@@ -220,6 +220,16 @@ func (b *Builder) parseFile(sf *types.SourceFile) error {
 		switch n := child.(type) {
 		case *ast.ContractDefinition:
 			extractor.visitContract(n)
+		case *ast.FunctionDefinition:
+			extractor.currentContract = &types.Contract{Name: "$file", SourceFile: sf.Path}
+			fn := extractor.extractFunction(n)
+			fn.Visibility = types.VisibilityInternal
+			if extractor.functionASTs == nil {
+				extractor.functionASTs = map[*types.Function]*ast.FunctionDefinition{}
+			}
+			extractor.functionASTs[fn] = n
+			b.db.FreeFunctions = append(b.db.FreeFunctions, fn)
+			extractor.currentContract = nil
 		case *ast.ImportDirective:
 			sf.Imports = append(sf.Imports, n.Path)
 			enrichImportBinding(sf, n, importIndex)
@@ -369,6 +379,11 @@ func (b *Builder) buildASTs() error {
 		}
 		if contract == nil {
 			contract = b.db.GetContractByName(fn.ContractName)
+		}
+		if contract == nil {
+			if fn.ContractName == "$file" {
+				contract = &types.Contract{ID: types.MakeContractID(fn.SourceFile, "$file"), Name: "$file", SourceFile: fn.SourceFile}
+			}
 		}
 		if contract == nil {
 			continue // Skip if contract not found

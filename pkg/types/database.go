@@ -106,6 +106,8 @@ type Database struct {
 
 	// Contracts maps contract ID (absPath#Name) to contract definition
 	Contracts map[string]*Contract `json:"contracts"`
+	// FreeFunctions are source-unit functions, never synthetic deployable contracts.
+	FreeFunctions []*Function `json:"freeFunctions,omitempty"`
 
 	// MainContracts maps main contract ID to its entry with resolved functions and linearized inheritance
 	// Keys are deployable contract IDs ranked by inheritance weight

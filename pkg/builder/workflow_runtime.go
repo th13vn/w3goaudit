@@ -12,9 +12,11 @@ import (
 const maxWorkflowFlows = 16
 
 type workflowFrame struct {
-	node  string
-	layer int
-	depth int
+	node      string
+	layer     int
+	depth     int
+	bindings  map[string]string
+	returnKey string
 }
 
 type workflowWalk struct {
@@ -28,11 +30,13 @@ type workflowWalk struct {
 	flows     []types.WorkflowFlow
 	truncated bool
 	work      int
+	asts      map[string]*types.ASTNode
 }
 
-func (b *Builder) composeWorkflowRoots() {
+func (b *Builder) composeWorkflowRoots(asts map[string]*types.ASTNode) {
 	w := b.db.Workflows
 	index := newWorkflowWalk(b.db, types.WorkflowRoot{})
+	index.asts = asts
 	ids := make([]string, 0, len(b.db.MainContracts))
 	for id := range b.db.MainContracts {
 		ids = append(ids, id)
@@ -135,6 +139,7 @@ func newWorkflowWalk(db *types.Database, root types.WorkflowRoot) *workflowWalk 
 }
 
 func cloneWorkflowFlow(f types.WorkflowFlow) types.WorkflowFlow {
+	f.Bindings = cloneWorkflowBindings(f.Bindings)
 	f.Steps = append([]string(nil), f.Steps...)
 	f.Conditions = append([]types.WorkflowDecision(nil), f.Conditions...)
 	f.StateReads = append([]string(nil), f.StateReads...)
@@ -158,6 +163,8 @@ func (w *workflowWalk) finish(f types.WorkflowFlow, result string) {
 		}
 	}
 	f.Status = "limited"
+	f.Bindings = nil
+	f.ReturnValue = ""
 	f.StateReads, f.StateWrites = w.flowState(f.Steps)
 	f.Number = len(w.flows) + 1
 	f.ID = fmt.Sprintf("%s@flow:%x", w.root.ID, sha256.Sum256([]byte(strings.Join(f.Steps, "\x00")+fmt.Sprint(f.Conditions))))
@@ -204,6 +211,13 @@ func (w *workflowWalk) resume(stack []workflowFrame, f types.WorkflowFlow, visit
 		return
 	}
 	frame := stack[len(stack)-1]
+	if frame.bindings != nil {
+		f.Bindings = cloneWorkflowBindings(frame.bindings)
+		if frame.returnKey != "" && f.ReturnValue != "" {
+			f.Bindings[frame.returnKey] = f.ReturnValue
+		}
+		f.ReturnValue = ""
+	}
 	nextVisits := map[string]int{}
 	for id, count := range visiting {
 		if w.owner[id] != w.owner[f.Steps[len(f.Steps)-1]] {
@@ -253,10 +267,20 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 		}
 	}
 	switch n.Kind {
+	case "halt":
+		w.finish(f, "halt")
+		return
 	case "revert":
 		w.finish(f, "revert")
 		return
 	case "return":
+		if n.ASTKind == types.KindAsmReturn {
+			w.finish(f, "return")
+			return
+		}
+		if ast := w.asts[id]; ast != nil && len(ast.Children) == 1 {
+			f.ReturnValue = boundWorkflowExpression(ast.Children[0], w.owner[id], f.Bindings)
+		}
 		if len(stack) == 0 {
 			w.finish(f, "return")
 		} else {
@@ -281,12 +305,16 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 	if n.Kind == "call" && n.TargetID != "" && !types.IsOutgoingCall(n.ASTKind) {
 		if callee, ok := w.graphs[n.TargetID]; ok {
 			for _, e := range edges {
-				frames := append(append([]workflowFrame(nil), stack...), workflowFrame{node: e.To, layer: layer, depth: depth})
-				w.visit(callee.EntryID, -1, frames, f, visiting, depth+1)
+				child := cloneWorkflowFlow(f)
+				key := workflowCallValueKey(w.asts[id], w.owner[id])
+				frames := append(append([]workflowFrame(nil), stack...), workflowFrame{node: e.To, layer: layer, depth: depth, bindings: cloneWorkflowBindings(f.Bindings), returnKey: key})
+				w.bindCall(&child, n, w.asts[id])
+				w.visit(callee.EntryID, -1, frames, child, visiting, depth+1)
 			}
 			return
 		}
 	}
+	w.bindAssignment(&f, w.asts[id], w.owner[id])
 	if len(edges) == 0 {
 		w.finish(f, "unknown")
 		return
@@ -299,8 +327,14 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 				for _, condition := range graph.Conditions {
 					if condition.ID == e.ConditionID {
 						expression = condition.Expression
+						if ast := w.asts[condition.NodeID]; ast != nil {
+							expression = boundWorkflowExpression(ast, w.owner[id], child.Bindings)
+						}
 					}
 				}
+			}
+			if expression == "true" && e.Outcome == "false" || expression == "false" && e.Outcome == "true" {
+				continue
 			}
 			child.Conditions = append(child.Conditions, types.WorkflowDecision{ConditionID: e.ConditionID, Outcome: e.Outcome, Expression: expression})
 		}

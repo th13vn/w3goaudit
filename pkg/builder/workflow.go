@@ -10,18 +10,23 @@ import (
 const maxWorkflowNodes = 4096
 
 type workflowBuilder struct {
-	graph    types.WorkflowGraph
-	file     string
-	source   string
-	sequence int
-	limited  bool
-	depth    int
+	graph      types.WorkflowGraph
+	file       string
+	source     string
+	sequence   int
+	limited    bool
+	depth      int
+	asts       map[string]*types.ASTNode
+	breakTo    string
+	continueTo string
 }
 
 // buildWorkflowFacts adds shared source-body graphs only. Runtime flow pages
 // are composed separately so a base body is not copied for each deployment.
 func (b *Builder) buildWorkflowFacts() {
 	w := &types.WorkflowInventory{Version: types.WorkflowFactsVersion}
+	asts := map[string]*types.ASTNode{}
+	b.bindWorkflowFreeCalls()
 	ids := make([]string, 0, len(b.db.Contracts))
 	for id := range b.db.Contracts {
 		ids = append(ids, id)
@@ -42,6 +47,7 @@ func (b *Builder) buildWorkflowFacts() {
 				source = sf.Content
 			}
 			g := newWorkflowBuilder(types.MakeFunctionID(c.SourceFile, c.Name, selector), c.SourceFile, fn.AST, source)
+			g.asts = asts
 			w.Graphs = append(w.Graphs, g.build(fn.AST))
 		}
 		for _, mod := range c.Modifiers {
@@ -53,11 +59,47 @@ func (b *Builder) buildWorkflowFacts() {
 				source = sf.Content
 			}
 			g := newWorkflowBuilder(c.ID+"."+mod.Name, c.SourceFile, mod.AST, source)
+			g.asts = asts
 			w.Graphs = append(w.Graphs, g.build(mod.AST))
 		}
 	}
+	for _, fn := range b.db.FreeFunctions {
+		if fn.AST == nil {
+			continue
+		}
+		source := ""
+		if sf := b.db.SourceFiles[fn.SourceFile]; sf != nil {
+			source = sf.Content
+		}
+		g := newWorkflowBuilder(types.MakeFunctionID(fn.SourceFile, "$file", fn.Selector), fn.SourceFile, fn.AST, source)
+		g.asts = asts
+		w.Graphs = append(w.Graphs, g.build(fn.AST))
+	}
 	b.db.Workflows = types.NormalizeWorkflowInventory(w)
-	b.composeWorkflowRoots()
+	b.composeWorkflowRoots(asts)
+	for _, fn := range b.db.FreeFunctions {
+		fid := types.MakeFunctionID(fn.SourceFile, "$file", fn.Selector)
+		walk := newWorkflowWalk(b.db, types.WorkflowRoot{ID: fid + "@root", FunctionID: fid, GraphID: fid, Category: "free-function", Status: "limited"})
+		walk.asts = asts
+		graph, ok := walk.graphs[fid]
+		if !ok {
+			continue
+		}
+		walk.root.Range = graph.Range
+		walk.visit(graph.EntryID, -1, nil, types.WorkflowFlow{}, map[string]int{}, 0)
+		walk.root.Flows = walk.flows
+		kind := "exact"
+		if walk.truncated {
+			kind = "bounded"
+		}
+		for _, f := range walk.flows {
+			if f.Result == "unknown" && kind != "bounded" {
+				kind = "unknown"
+			}
+		}
+		walk.root.Count = types.WorkflowCount{Kind: kind, Value: len(walk.flows)}
+		b.db.Workflows.Roots = append(b.db.Workflows.Roots, walk.root)
+	}
 	b.db.Workflows = types.NormalizeWorkflowInventory(b.db.Workflows)
 }
 
@@ -164,6 +206,9 @@ func (b *workflowBuilder) addNode(kind string, n *types.ASTNode) string {
 		node.CallType = types.CallType(n.GetAttributeString("call_type"))
 	}
 	b.graph.Nodes = append(b.graph.Nodes, node)
+	if b.asts != nil {
+		b.asts[id] = n
+	}
 	return id
 }
 
@@ -201,9 +246,12 @@ func (b *workflowBuilder) statement(n *types.ASTNode, next string) string {
 		return id
 	}
 	switch n.Kind {
-	case types.KindDeclFunction, types.KindDeclModifier, types.KindStmtBlock, types.KindStmtUnchecked:
+	case types.KindDeclFunction, types.KindDeclModifier, types.KindStmtBlock, types.KindStmtUnchecked, types.KindAsmBlock:
 		return b.statements(n.Children, next)
 	case types.KindStmtIf:
+		if n.GetAttributeBool("assembly") {
+			return b.assemblyBranch(n, next)
+		}
 		return b.branch(n, next)
 	case types.KindCheckRequire, types.KindCheckAssert:
 		failure := b.addNode("revert", n)
@@ -216,10 +264,18 @@ func (b *workflowBuilder) statement(n *types.ASTNode, next string) string {
 		return b.loop(n, next)
 	case "stmt.break":
 		id := b.addNode("break", n)
+		if b.breakTo != "" {
+			b.edge(id, b.breakTo, "break", "", "")
+			return id
+		}
 		b.omit("workflow.loop_exit_unresolved", id, n, "break target is represented as an opaque loop exit")
 		return id
 	case "stmt.continue":
 		id := b.addNode("continue", n)
+		if b.continueTo != "" {
+			b.edge(id, b.continueTo, "continue", "", "")
+			return id
+		}
 		b.omit("workflow.loop_back_unresolved", id, n, "continue target is represented as an opaque loop backedge")
 		return id
 	case types.KindCallInternal, types.KindCallExternal, types.KindCallLowlevelCall, types.KindCallLowlevelDelegate, types.KindCallLowlevelStatic, types.KindCallCreate, types.KindCallBuiltinTransfer, types.KindCallBuiltinSend, types.KindAsmCall, types.KindAsmDelegatecall, types.KindAsmStaticcall, types.KindAsmCreate, types.KindAsmCreate2:
@@ -234,10 +290,6 @@ func (b *workflowBuilder) statement(n *types.ASTNode, next string) string {
 		return b.inputs(n.Children, id)
 	case types.KindStmtTryCatch:
 		return b.tryCatch(n, next)
-	case types.KindAsmBlock:
-		id := b.addNode("unknown", n)
-		b.omit("workflow.control_unsupported", id, n, "control body is not yet modeled; source remains available")
-		return id
 	case "statement":
 		id := b.addNode("unknown", n)
 		b.omit("workflow.statement_unsupported", id, n, "statement control role unavailable")
@@ -248,6 +300,19 @@ func (b *workflowBuilder) statement(n *types.ASTNode, next string) string {
 }
 
 func (b *workflowBuilder) operation(n *types.ASTNode, next string) string {
+	if n.Kind == types.KindAsmSelfdestruct || n.Kind == types.KindCallBuiltinSelfdestruct || n.Name == "stop" && n.Kind == types.KindAsmOperation {
+		return b.addNode("halt", n)
+	}
+	if n.Kind == "stmt.leave" || n.Kind == types.KindAsmOperation && n.Name == "leave" {
+		id := b.addNode("unknown", n)
+		b.omit("workflow.yul_function_context_unknown", id, n, "leave requires the enclosing Yul function call frame")
+		return id
+	}
+	if n.Kind == "assembly_operation" {
+		id := b.addNode("unknown", n)
+		b.omit("workflow.control_unsupported", id, n, "assembly operation control is not modeled")
+		return id
+	}
 	kind := "statement"
 	if n.Kind == types.KindExprIdentifier && n.Name == "_" {
 		kind = "continuation"
@@ -302,6 +367,13 @@ func (b *workflowBuilder) inputs(children []*types.ASTNode, next string) string 
 func (b *workflowBuilder) accesses(n *types.ASTNode, id string, write bool) {
 	if n == nil {
 		return
+	}
+	if (n.Kind == types.KindAsmSload || n.Kind == types.KindAsmSstore) && len(n.Children) > 0 {
+		kind := "read"
+		if n.Kind == types.KindAsmSstore {
+			kind = "write"
+		}
+		b.graph.Accesses = append(b.graph.Accesses, types.WorkflowAccess{NodeID: id, RefID: "storage-slot:" + workflowExpression(n.Children[0]), Kind: kind, Range: b.span(n)})
 	}
 	b.depth++
 	defer func() { b.depth-- }()

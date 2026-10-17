@@ -102,6 +102,9 @@ type WorkflowFlow struct {
 	StateReads  []string           `json:"stateReads,omitempty"`
 	StateWrites []string           `json:"stateWrites,omitempty"`
 	Omissions   []WorkflowOmission `json:"omissions"`
+	// Bindings is transient traversal state. Serialized decisions carry the bound text.
+	Bindings    map[string]string `json:"-"`
+	ReturnValue string            `json:"-"`
 }
 
 // Decisions stay in execution order, including previously passed guards.

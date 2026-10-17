@@ -1,6 +1,7 @@
 package builder
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/th13vn/w3goaudit/pkg/types"
@@ -24,6 +25,63 @@ func workflowRoot(t *testing.T, db *types.Database, name string) types.WorkflowR
 	}
 	t.Fatalf("workflow root %s missing", id)
 	return types.WorkflowRoot{}
+}
+
+func TestWorkflowScalarCallsiteAndReturnBinding(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C { uint value; function run(bool x) external { bool ok = helper(!x); if(ok) value=1; } function helper(bool chosen) internal pure returns(bool) { if(chosen) return true; return false; } }`)
+	r := workflowRoot(t, db, "run")
+	var bound, returned bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			bound = bound || strings.Contains(d.Expression, "!x")
+			returned = returned || d.Expression == "true" || d.Expression == "false"
+		}
+	}
+	if !bound || !returned {
+		t.Fatalf("missing callsite/return bindings: %+v", r.Flows)
+	}
+}
+
+func TestWorkflowLoopRoutesIncludeBodyPostBreakContinue(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C { uint value; function run(uint n,bool stop,bool skip) external {for(uint i=0;i<n;i++){if(stop) break; if(skip) continue; value++;} value=9;} }`)
+	r := workflowRoot(t, db, "run")
+	var zero, body, back bool
+	for _, f := range r.Flows {
+		zero = zero || len(f.Conditions) == 1 && f.Conditions[0].Outcome == "false"
+		body = body || len(f.Conditions) > 1
+		for _, o := range f.Omissions {
+			back = back || o.Code == "workflow.loop_bound"
+		}
+	}
+	if !zero || !body || !back {
+		t.Fatalf("missing bounded loop routes: %+v", r)
+	}
+}
+
+func TestWorkflowYulBranchesSlotsAndTerminal(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {function run(uint x) external {assembly {if x {sstore(0,1)} switch x case 1 {sstore(1,sload(0))} default {revert(0,0)} return(0,0)}}}`)
+	r := workflowRoot(t, db, "run")
+	var reads, writes, reverted bool
+	for _, f := range r.Flows {
+		reads = reads || len(f.StateReads) > 0
+		writes = writes || len(f.StateWrites) > 0
+		reverted = reverted || f.Result == "revert"
+	}
+	if len(r.Flows) < 3 || !reads || !writes || !reverted {
+		t.Fatalf("Yul routes unavailable: %+v", r)
+	}
+}
+
+func TestWorkflowFreeFunctionsHaveOwnInventoryAndCallRoutes(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; function choose(bool x) pure returns(bool){if(x) return true;return false;} contract C {uint value;function run(bool x) external {if(choose(x))value=1;}}`)
+	r := workflowRoot(t, db, "run")
+	var free bool
+	for _, root := range db.Workflows.Roots {
+		free = free || root.Category == "free-function"
+	}
+	if !free || len(r.Flows) != 2 || len(db.Contracts) != 1 {
+		t.Fatalf("free function missing or fake contract: roots=%+v", db.Workflows.Roots)
+	}
 }
 
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {

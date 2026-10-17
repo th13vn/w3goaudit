@@ -1,0 +1,132 @@
+package builder
+
+import (
+	"github.com/th13vn/w3goaudit/pkg/types"
+	"strings"
+)
+
+func cloneWorkflowBindings(src map[string]string) map[string]string {
+	out := make(map[string]string, len(src))
+	for k, v := range src {
+		out[k] = v
+	}
+	return out
+}
+func workflowValueKey(n *types.ASTNode, owner string) string {
+	if n == nil {
+		return ""
+	}
+	if n.RefID != "" {
+		return n.RefID
+	}
+	return owner + "::" + n.Name
+}
+func workflowCallValueKey(n *types.ASTNode, owner string) string {
+	if n == nil {
+		return ""
+	}
+	return owner + "::call:" + workflowExpression(n)
+}
+func boundWorkflowExpression(n *types.ASTNode, owner string, env map[string]string) string {
+	if n == nil {
+		return ""
+	}
+	if n.Kind == types.KindExprIdentifier {
+		if v, ok := env[workflowValueKey(n, owner)]; ok {
+			return v
+		}
+	}
+	if types.IsAnyCall(n.Kind) {
+		if v, ok := env[workflowCallValueKey(n, owner)]; ok {
+			return v
+		}
+	}
+	copy := *n
+	copy.Children = make([]*types.ASTNode, len(n.Children))
+	for i, c := range n.Children {
+		if c == nil {
+			continue
+		}
+		text := boundWorkflowExpression(c, owner, env)
+		child := *c
+		if text != workflowExpression(c) {
+			child = types.ASTNode{Kind: types.KindExprIdentifier, Name: text}
+		}
+		copy.Children[i] = &child
+	}
+	return workflowExpression(&copy)
+}
+func (w *workflowWalk) bindCall(f *types.WorkflowFlow, n types.WorkflowNode, ast *types.ASTNode) {
+	if ast == nil {
+		return
+	}
+	var fn *types.Function
+	for _, candidate := range w.db.FreeFunctions {
+		if types.MakeFunctionID(candidate.SourceFile, "$file", candidate.Selector) == n.TargetID {
+			fn = candidate
+		}
+	}
+	for _, c := range w.db.Contracts {
+		for _, candidate := range c.Functions {
+			if types.MakeFunctionID(c.SourceFile, c.Name, candidate.Selector) == n.TargetID {
+				fn = candidate
+			}
+		}
+	}
+	if fn == nil {
+		return
+	}
+	args := ast.Children
+	if len(args) > 0 && args[0].GetAttributeBool("call_receiver") && len(args) != len(fn.Parameters) {
+		args = args[1:]
+	}
+	if len(args) != len(fn.Parameters) {
+		f.Omissions = append(f.Omissions, types.WorkflowOmission{Code: "workflow.argument_binding_unavailable", NodeID: n.ID, Range: n.Range})
+		return
+	}
+	env := cloneWorkflowBindings(f.Bindings)
+	for i, p := range fn.Parameters {
+		if p == nil || p.Name == "" {
+			continue
+		}
+		value := boundWorkflowExpression(args[i], w.owner[n.ID], f.Bindings)
+		if strings.Contains(p.TypeName, "[") || strings.Contains(p.TypeName, "mapping") {
+			f.Omissions = append(f.Omissions, types.WorkflowOmission{Code: "workflow.alias_binding_unknown", NodeID: n.ID, Range: n.Range})
+			continue
+		}
+		env[n.TargetID+"."+p.Name] = value
+		env[n.TargetID+"::"+p.Name] = value
+		// Parameter IDs are declaration-owned, including overloaded selectors.
+		if fn.AST != nil {
+			fn.AST.WalkDescendants(func(x *types.ASTNode) bool {
+				if x.RefKind == "parameter" && x.Name == p.Name {
+					env[x.RefID] = value
+				}
+				return true
+			})
+		}
+	}
+	f.Bindings = env
+}
+func (w *workflowWalk) bindAssignment(f *types.WorkflowFlow, n *types.ASTNode, owner string) {
+	if n == nil || n.Kind != types.KindStmtAssign || len(n.Children) != 2 {
+		return
+	}
+	lhs, rhs := n.Children[0], n.Children[1]
+	if lhs == nil || lhs.Kind != types.KindExprIdentifier || lhs.RefKind == "state_var" {
+		return
+	}
+	if n.GetAttributeString("operator") != "" && n.GetAttributeString("operator") != "=" {
+		delete(f.Bindings, workflowValueKey(lhs, owner))
+		return
+	}
+	value := boundWorkflowExpression(rhs, owner, f.Bindings)
+	if types.IsAnyCall(rhs.Kind) && value == workflowExpression(rhs) {
+		delete(f.Bindings, workflowValueKey(lhs, owner))
+		return
+	}
+	if f.Bindings == nil {
+		f.Bindings = map[string]string{}
+	}
+	f.Bindings[workflowValueKey(lhs, owner)] = value
+}

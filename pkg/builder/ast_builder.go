@@ -602,6 +602,9 @@ func (b *ASTBuilder) buildAssemblyOperationInner(op ast.Node) *types.ASTNode {
 	case *ast.AssemblyCall:
 		return b.buildAssemblyCall(o)
 	case *ast.AssemblyIdentifier:
+		if o.Name == "break" || o.Name == "continue" || o.Name == "leave" {
+			return types.NewASTNode("stmt." + o.Name)
+		}
 		return b.buildAssemblyIdentifier(o.Name)
 	case *ast.AssemblyLiteral:
 		return buildAssemblyLiteral(o)
@@ -773,6 +776,14 @@ func (b *ASTBuilder) buildAssemblySwitchCases(node *types.ASTNode, statement *as
 		b.restoreAssemblyFlowState(inputState)
 		caseStart := len(node.Children)
 		b.buildAssemblyBlock(node, currentCase.Body)
+		for _, child := range node.Children[caseStart:] {
+			child.SetAttribute("workflow_case", strconv.Itoa(len(caseNodes)))
+			if currentCase.Default {
+				child.SetAttribute("workflow_case_value", "default")
+			} else if currentCase.Value != nil {
+				child.SetAttribute("workflow_case_value", workflowExpression(b.buildAssemblyOperation(currentCase.Value)))
+			}
+		}
 		caseNodes = append(caseNodes, assemblyChildSlice(node, caseStart))
 		pathStates = append(pathStates, b.snapshotAssemblyFlowState())
 	}
@@ -815,6 +826,15 @@ func (b *ASTBuilder) buildAssemblyFor(loop *ast.AssemblyFor) *types.ASTNode {
 		post:      assemblyChildSlice(node, postStart),
 	}
 	b.setAssemblyControlFlow(node, flow)
+	for _, child := range preNodes {
+		child.SetAttribute("workflow_loop_part", "init")
+	}
+	for _, child := range bodyNodes {
+		child.SetAttribute("workflow_loop_part", "body")
+	}
+	for _, child := range flow.post {
+		child.SetAttribute("workflow_loop_part", "post")
+	}
 	b.restoreAssemblyFlowState(b.runAssemblyLoopFixpoint(loopInputState, flow))
 	return node
 }
@@ -1103,6 +1123,7 @@ func (b *ASTBuilder) buildForStatement(stmt *ast.ForStatement) *types.ASTNode {
 	if stmt.InitExpression != nil {
 		initNode := b.buildStatement(stmt.InitExpression)
 		if initNode != nil {
+			initNode.SetAttribute("workflow_loop_part", "init")
 			node.AddChild(initNode)
 		}
 	}
@@ -1120,6 +1141,7 @@ func (b *ASTBuilder) buildForStatement(stmt *ast.ForStatement) *types.ASTNode {
 	if stmt.Body != nil {
 		bodyNode := b.buildStatement(stmt.Body)
 		if bodyNode != nil {
+			bodyNode.SetAttribute("workflow_loop_part", "body")
 			node.AddChild(bodyNode)
 		}
 	}
@@ -1129,6 +1151,7 @@ func (b *ASTBuilder) buildForStatement(stmt *ast.ForStatement) *types.ASTNode {
 	if stmt.LoopExpression != nil {
 		loopNode := b.buildExpression(stmt.LoopExpression)
 		if loopNode != nil {
+			loopNode.SetAttribute("workflow_loop_part", "post")
 			node.AddChild(loopNode)
 		}
 	}
