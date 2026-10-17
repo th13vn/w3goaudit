@@ -337,6 +337,21 @@ func TestWorkflowCastsAndBuiltinsDoNotStopFlow(t *testing.T) {
 	}
 }
 
+func TestWorkflowYulFunctionNameRestoredAfterNestedBlock(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {function run(uint x) external {assembly {function work(v){if v {sstore(0,1)}} {function work(v){if iszero(v){sstore(1,2)}} work(x)} work(x)}}}`)
+	r := workflowRoot(t, db, "run")
+	var outer, inner bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			outer = outer || d.Expression == "x"
+			inner = inner || strings.Contains(d.Expression, "iszero(x)")
+		}
+	}
+	if !outer || !inner {
+		t.Fatalf("function scopes overwritten: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")
