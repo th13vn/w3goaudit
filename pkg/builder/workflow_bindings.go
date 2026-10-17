@@ -149,3 +149,27 @@ func (w *workflowWalk) bindAssignment(f *types.WorkflowFlow, n *types.ASTNode, o
 	}
 	f.Bindings[workflowValueKey(lhs, owner)] = value
 }
+
+func (w *workflowWalk) bindNamedReturn(f *types.WorkflowFlow, owner string) {
+	file, contract, selector := types.ParseFunctionID(owner)
+	c := w.db.GetContract(types.MakeContractID(file, contract))
+	if c == nil {
+		return
+	}
+	for _, fn := range c.Functions {
+		if fn.Selector != selector || len(fn.Returns) != 1 || fn.Returns[0].Name == "" {
+			continue
+		}
+		name := fn.Returns[0].Name
+		if fn.AST != nil {
+			fn.AST.WalkDescendants(func(n *types.ASTNode) bool {
+				if n.Kind == types.KindExprIdentifier && n.Name == name {
+					if v, ok := f.Bindings[workflowValueKey(n, owner)]; ok {
+						f.ReturnValue = v
+					}
+				}
+				return true
+			})
+		}
+	}
+}

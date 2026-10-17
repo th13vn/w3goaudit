@@ -128,6 +128,20 @@ func TestWorkflowVirtualCallUsesRuntimeOverride(t *testing.T) {
 	}
 }
 
+func TestWorkflowNamedReturnBinding(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {uint value;function run(bool x) external {bool ok=helper(x);if(ok)value=1;} function helper(bool x) internal returns(bool answer){answer=x;} }`)
+	r := workflowRoot(t, db, "run")
+	var named bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			named = named || d.Expression == "x"
+		}
+	}
+	if !named {
+		t.Fatalf("named return missing: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")

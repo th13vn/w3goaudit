@@ -274,6 +274,7 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 		}
 		return
 	case "exit":
+		w.bindNamedReturn(&f, w.owner[id])
 		w.resume(stack, f, visiting, depth)
 		return
 	case "unknown":
