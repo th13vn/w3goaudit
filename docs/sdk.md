@@ -2268,3 +2268,6 @@ func analyzeProject(path string) error {
 - [Workflows](./workflows.md) - Internal workflow details
 - [WQL Syntax](./wql-syntax.md) - Template writing guide
 - [Project Overview](./project-overview.md) - Architecture details
+## Bounded evidence and baselines
+
+`report.QueryEvidence(db, report.EvidenceQuery{Target: id, TargetKind: "function"})` returns numbered structural routes. Use `MaxNodes`, `MaxFlows`, `MaxDepth`, `MaxBytes` and `Cursor` to bound output. Typed finding/occurrence queries also supply `Findings` from the matching result bundle. `report.BuildScanProvenance` and `CompareFindingBaseline` distinguish new, unchanged, resolved and unverified occurrences. Missing provenance does not prove that a disappeared finding is fixed.

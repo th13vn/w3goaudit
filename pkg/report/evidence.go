@@ -243,6 +243,11 @@ func normalizeEvidenceTarget(db *types.Database, q EvidenceQuery) (string, error
 			}
 		}
 	}
+	for _, f := range db.FreeFunctions {
+		if f != nil && (f.Name == q.Target || f.Selector == q.Target) {
+			ids = append(ids, types.MakeFunctionID(f.SourceFile, "$file", f.Selector))
+		}
+	}
 	if len(ids) == 1 {
 		return ids[0], nil
 	}

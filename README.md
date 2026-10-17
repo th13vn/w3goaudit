@@ -639,3 +639,8 @@ To report a vulnerability **in the tool itself**, see
 - **Templates**: [templates/](./templates)
 - **Test Data**: [test-data/](./test-data)
 - **AST Parser**: [solast-go](https://github.com/th13vn/solast-go)
+## Extract commands
+
+The short command set is `extract overview`, `extract source`, `extract evidence`, and `extract diff`. The evidence command is the shared record for manual audit, AI and W3Solidity. It lists numbered flows with the conditions that lead to each route, source citations, state reads and writes, and known external boundaries. Use `--max-flows`, `--max-nodes`, `--depth`, `--max-bytes`, and `--cursor` for bounded pages.
+
+The older `main`, `entry`, `inheritance`, `statevar`, `selector`, `involve`, `workflow`, `bundle`, and `context` commands remain callable as compatibility commands. They are hidden from the default help and are not new integration formats.

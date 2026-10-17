@@ -565,3 +565,8 @@ schema negotiation beyond checking `schemaVersion`. A consumer:
 Because all three are regenerated on every `WriteBundle` call, re-scanning after
 an edit simply produces a fresh, self-consistent set of files; there is no
 incremental-update protocol to implement on the consumer side.
+### Evidence and continuous scanning
+
+Evidence steps may carry `boundaryId`, `sinkKind` and `sources`, joined from external-boundary facts by exact source file and byte range. This is value provenance, not an exploit verdict. A decision's `expression` is the runtime-bound expression and takes precedence over its shared graph condition text. `nextCursor` continues the current stored flow page and rejects source/query changes.
+
+`findings.json.provenance` records identity/core/parser versions, rule and filter digests, source-scope and content digests, and diagnostic/workflow-loss counters. CI comparison leaves disappeared occurrences `unverified` when versions, rules, scope or coverage are not comparable. Legacy findings files remain readable but cannot prove resolution.

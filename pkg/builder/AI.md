@@ -48,7 +48,8 @@ and record transaction-context and external-boundary evidence.
   tuple, reassigned, unresolved, and observational flows stay unknown.
 - External-boundary facts are evidence, not vulnerability verdicts.
 - Workflow predicates prefer exact source bytes; fallback text preserves unary, member/index/call and binary grouping. Missing spans remain explicit. Per-flow state IDs are observed reads/writes, not committed effects.
-- Loop workflow summaries now detect nested `break` and `continue` constructs and emit explicit exit/backedge omissions even when the loop body remains opaque.
+- Workflow loops expand zero/one-iteration structural routes, ordered init/body/post, break/continue targets, and an explicit bound for later iterations. Direct scalar helper arguments and returns bind into route conditions.
+- Yul if/switch/for and storage-slot accesses are represented. Unknown parser operations remain explicit. Source-unit free functions live in Database.FreeFunctions and use `$file` identity, never fake deployable contracts.
 - Scan-local builders use injected logging and diagnostics.
 
 ## Change checklist

@@ -49,6 +49,8 @@ Reader -> Builder -> Database -> Engine -> Report
 - A normal scan writes README.md, audit.md, results.sarif, run.log, data JSON, and one Markdown deep dive per main contract. --html adds audit.html.
 - Versioned fact surfaces include authorization, transaction context, and external boundaries. See docs/extension-output.md and docs/internals.md.
 - Workflow audit facts are versioned and include numbered per-function flow pages with conditions, steps and observed state reads/writes. Current runtime coverage remains limited. Human call graphs stay in Markdown/HTML; AI and extension consumers use structured workflow records.
+- Workflows bind direct scalar calls/returns and expand zero/one loop iterations, Yul branches and source-unit functions. Bounded routes are structural evidence, not an exhaustive EVM feasibility proof. Evidence joins external boundaries by exact source spans.
+- CI baseline comparisons record rule/filter/source-scope/version provenance. Coverage regression or missing metadata cannot imply a resolved finding.
 
 ## Documentation map
 

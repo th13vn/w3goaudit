@@ -23,19 +23,14 @@ source path, or load a pre-built one with --db. Output defaults to markdown
 machine-readable shape. The format is also inferred from the -o extension
 (.md → markdown, .json → json).
 
-Subcommands, ordered from widest to narrowest scope:
-  main        — Main (deployable) contracts in a project
-  entry       — Entry point functions for a contract
-  inheritance — C3 linearization for a main contract (derived → base)
-  statevar    — State variables in storage order (including inherited)
-  selector    — Function selectors for a contract
-  involve     — All entry-point workflows that involve a given function (Mermaid charts)
-  workflow    — Full transitive source for an entry function (report-ready)
-  bundle      — One LLM-ready document: source + callers + callees + state + inheritance + selectors
-  context     — Combined context package for a function
-  source      — Raw Solidity source for a function
-  evidence    — Bounded structured workflow evidence for AI and review
-  diff        — Compare two pre-built databases`,
+Primary commands:
+  overview  Contracts, functions, state and coverage
+  source    Raw Solidity source for one function
+  evidence  Numbered flows, conditions, citations and source/sink facts
+  diff      Compare two databases
+
+Older main, entry, inheritance, statevar, selector, involve, workflow, bundle
+and context commands remain callable for compatibility, but are deprecated.`,
 	// Without an explicit RunE, cobra silently prints help (exit 0) for an
 	// unknown subcommand like `extract entryy`. Take over so a typo gets a
 	// clear error plus a near-miss suggestion, while a bare `extract` still
@@ -79,6 +74,10 @@ func init() {
 	extractCmd.AddCommand(extractSourceCmd)
 	extractCmd.AddCommand(extractEvidenceCmd)
 	extractCmd.AddCommand(extractDiffCmd)
+	for _, cmd := range []*cobra.Command{extractMainCmd, extractEntryCmd, extractInheritanceCmd, extractStatevarCmd, extractSelectorCmd, extractInvolveCmd, extractWorkflowCmd, extractBundleCmd, extractContextCmd} {
+		cmd.Hidden = true
+		cmd.Deprecated = "use extract overview, source or evidence; legacy output is retained for compatibility"
+	}
 }
 
 // ── Helper ──────────────────────────────────────────────────────────────────

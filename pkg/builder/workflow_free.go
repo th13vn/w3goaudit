@@ -3,9 +3,6 @@ package builder
 import "github.com/th13vn/w3goaudit/pkg/types"
 
 func (b *Builder) bindWorkflowFreeCalls() {
-	for _, fn := range b.functionASTs {
-		_ = fn
-	}
 	functions := append([]*types.Function{}, b.db.FreeFunctions...)
 	for _, c := range b.db.Contracts {
 		functions = append(functions, c.Functions...)

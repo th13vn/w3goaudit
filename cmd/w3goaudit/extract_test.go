@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"github.com/spf13/cobra"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,6 +14,25 @@ import (
 	"github.com/th13vn/w3goaudit/pkg/reader"
 	"github.com/th13vn/w3goaudit/pkg/types"
 )
+
+func TestExtractHelpHasFourCanonicalCommandsAndLegacyCompatibility(t *testing.T) {
+	var out bytes.Buffer
+	extractCmd.SetOut(&out)
+	defer extractCmd.SetOut(nil)
+	if err := extractCmd.Help(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"overview", "source", "evidence", "diff"} {
+		if !strings.Contains(out.String(), name) {
+			t.Fatal(name)
+		}
+	}
+	for _, cmd := range []*cobra.Command{extractMainCmd, extractEntryCmd, extractInheritanceCmd, extractStatevarCmd, extractSelectorCmd, extractWorkflowCmd, extractBundleCmd, extractContextCmd, extractInvolveCmd} {
+		if !cmd.Hidden || cmd.Deprecated == "" {
+			t.Fatalf("legacy %s is still primary", cmd.Name())
+		}
+	}
+}
 
 func duplicateExtractDB() *types.Database {
 	db := types.NewDatabase()

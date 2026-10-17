@@ -797,3 +797,10 @@ w3goaudit ./contracts/ \
 - [WQL Syntax](./wql-syntax.md) - WQL template writing guide
 - [Extension Output](./extension-output.md) - `data/nav.json` + `data/explorer.json` schema
 - [Project Overview](./project-overview.md) - Architecture and design
+### Workflow and evidence queries
+
+Every normal scan writes `data/workflows.json`, even when findings are empty. The file contains shared body graphs and numbered route pages. Loops include init, condition, one body iteration, post, break and continue edges. Routes requiring another iteration stop with `workflow.loop_bound`. They are not a count of all feasible executions.
+
+Direct scalar calls and single return values bind into conditions. Yul `if`, `switch`, `for`, `return`, `revert`, `sstore` and `sload` have structured records. File-level functions have `$file` identities and separate roots. Unknown parser nodes, reference aliasing and external behavior retain explicit limitations.
+
+Use `extract overview`, `source`, `evidence` and `diff`. Evidence supports `--function`, `--contract`, `--state`, `--flow`, `--finding` and `--occurrence`. Finding targets read the result bundle's `findings.json` beside `--db`, or an explicit `--findings` file. `--cursor` continues a page only for the same query and source snapshot. Machine records never depend on human diagrams.
