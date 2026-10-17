@@ -177,6 +177,20 @@ func TestWorkflowImportedFreeFunctionAlias(t *testing.T) {
 	}
 }
 
+func TestWorkflowScalarBindingDoesNotReuseOldCallResult(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {uint value; function run(bool x) external {bool a=helper(x); x=!x; bool b=helper(x); if(b)value=1;} function helper(bool chosen) internal pure returns(bool){return chosen;} }`)
+	r := workflowRoot(t, db, "run")
+	var updated bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			updated = updated || strings.Contains(d.Expression, "!x")
+		}
+	}
+	if !updated {
+		t.Fatalf("second helper reused stale result: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")
