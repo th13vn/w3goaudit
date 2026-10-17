@@ -320,6 +320,23 @@ func TestWorkflowYulFunctionDefinitionsDoNotLeakSiblingScope(t *testing.T) {
 	}
 }
 
+func TestWorkflowCastsAndBuiltinsDoNotStopFlow(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {uint value;function run(address who,bytes calldata data) external {require(who!=address(0));bytes32 hash=keccak256(data);value=uint256(hash);}}`)
+	r := workflowRoot(t, db, "run")
+	var completed bool
+	for _, f := range r.Flows {
+		completed = completed || f.Result == "success"
+		for _, o := range f.Omissions {
+			if o.Code == "workflow.call_unresolved" {
+				t.Fatalf("builtin became unresolved helper: %+v", r)
+			}
+		}
+	}
+	if !completed {
+		t.Fatalf("builtin stopped flow: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")

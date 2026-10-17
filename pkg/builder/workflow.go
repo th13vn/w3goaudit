@@ -374,7 +374,7 @@ func (b *workflowBuilder) operation(n *types.ASTNode, next string) string {
 	if types.IsOutgoingCall(n.Kind) || n.Kind == types.KindCallCreate {
 		b.omit("workflow.external_effects_unknown", id, n, "external target behavior and callbacks are not proven")
 	}
-	if n.Kind == types.KindCallInternal && n.RefID == "" {
+	if n.Kind == types.KindCallInternal && n.RefID == "" && !workflowLanguageCall(n) {
 		b.omit("workflow.call_unresolved", id, n, "call target is not resolved")
 		return id
 	}
@@ -383,6 +383,17 @@ func (b *workflowBuilder) operation(n *types.ASTNode, next string) string {
 	}
 	b.edge(id, next, "next", "", "")
 	return b.inputs(n.Children, id)
+}
+
+func workflowLanguageCall(n *types.ASTNode) bool {
+	if n.GetAttributeString("type_source") == "type_cast" || isPrimitiveTypeName(n.Name) {
+		return true
+	}
+	switch n.Name {
+	case "keccak256", "sha256", "ripemd160", "ecrecover", "addmod", "mulmod", "gasleft", "blockhash", "blobhash", "type", "assert":
+		return true
+	}
+	return false
 }
 
 // inputs expands only control/call-bearing expression children. Ordinary value
