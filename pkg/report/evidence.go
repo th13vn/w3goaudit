@@ -283,20 +283,6 @@ func shortEvidenceFunctionID(id string) string {
 	}
 	return id
 }
-func flowCallDepth(f types.WorkflowFlow, owners map[string]string) int {
-	seen, depth := "", 0
-	for _, id := range f.Steps {
-		owner := owners[id]
-		if owner == "" || owner == seen {
-			continue
-		}
-		if seen != "" {
-			depth++
-		}
-		seen = owner
-	}
-	return depth
-}
 func evidenceFlow(f types.WorkflowFlow, db *types.Database, nodes map[string]types.WorkflowNode, conds map[string]types.WorkflowCondition, byKey map[string]string, p *EvidencePacket) EvidenceFlow {
 	ef := EvidenceFlow{ID: f.ID, Number: f.Number, Result: f.Result, Status: f.Status, StateReads: append([]string(nil), f.StateReads...), StateWrites: append([]string(nil), f.StateWrites...), Omissions: append([]types.WorkflowOmission(nil), f.Omissions...)}
 	for _, d := range f.Conditions {

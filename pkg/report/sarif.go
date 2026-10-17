@@ -181,6 +181,18 @@ func sarifRegion(loc engine.Location) map[string]interface{} {
 	return region
 }
 
+func attachSarifFingerprints(result map[string]interface{}, f *engine.Finding) {
+	partial := map[string]string{}
+	for key, value := range map[string]string{"findingId": f.FindingID, "occurrenceId": f.OccurrenceID, "fingerprint": f.Fingerprint} {
+		if value != "" {
+			partial[key] = value
+		}
+	}
+	if len(partial) > 0 {
+		result["partialFingerprints"] = partial
+	}
+}
+
 func buildSarifResults(findings []*engine.Finding, projectRoot string) []map[string]interface{} {
 	results := make([]map[string]interface{}, 0, len(findings))
 	for _, f := range findings {
@@ -205,19 +217,7 @@ func buildSarifResults(findings []*engine.Finding, projectRoot string) []map[str
 				},
 			},
 		}
-		if f.FindingID != "" || f.OccurrenceID != "" || f.Fingerprint != "" {
-			partial := map[string]string{}
-			if f.FindingID != "" {
-				partial["findingId"] = f.FindingID
-			}
-			if f.OccurrenceID != "" {
-				partial["occurrenceId"] = f.OccurrenceID
-			}
-			if f.Fingerprint != "" {
-				partial["fingerprint"] = f.Fingerprint
-			}
-			result["partialFingerprints"] = partial
-		}
+		attachSarifFingerprints(result, f)
 
 		// Logical location (contract/function) — useful for grouping in dashboards.
 		// Only join with a dot when BOTH parts are non-empty, so a contract-
