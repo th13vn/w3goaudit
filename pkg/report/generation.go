@@ -29,6 +29,9 @@ func publishBundleGeneration(stage, target string) error {
 	}
 	if err := os.Rename(stage, target); err != nil {
 		if hadPrevious {
+			if _, logErr := os.Lstat(filepath.Join(stage, "run.log")); logErr == nil {
+				_ = os.Rename(filepath.Join(stage, "run.log"), filepath.Join(backup, "run.log"))
+			}
 			_ = os.Rename(backup, target)
 		}
 		return err

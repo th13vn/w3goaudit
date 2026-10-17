@@ -466,6 +466,28 @@ func TestWriteBundlePublishPreservesUnmanagedFiles(t *testing.T) {
 	}
 }
 
+func TestBundlePublishFailureRestoresCallerRunLog(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "result")
+	stage := filepath.Join(root, "stage")
+	if err := os.MkdirAll(target, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(stage, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "run.log"), []byte("good log"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := publishBundleGeneration(filepath.Join(root, "missing-stage"), target); err == nil {
+		t.Fatal("expected publish failure")
+	}
+	raw, err := os.ReadFile(filepath.Join(target, "run.log"))
+	if err != nil || string(raw) != "good log" {
+		t.Fatalf("run log lost: %s %v", raw, err)
+	}
+}
+
 func TestWriteBundleDoesNotFollowManagedArtifactSymlinks(t *testing.T) {
 	db := navFixtureDB()
 	summary := NewGeneratorWithOptions(db, GeneratorOptions{Now: func() time.Time { return time.Unix(0, 0) }}).GenerateSummary()
