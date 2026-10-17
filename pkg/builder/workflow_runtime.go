@@ -104,7 +104,9 @@ func (b *Builder) composeWorkflowRoots(asts map[string]*types.ASTNode) {
 				if len(walk.root.Omissions) > 0 {
 					walk.finish(types.WorkflowFlow{Steps: []string{walk.graphs[fid].EntryID}, Omissions: append([]types.WorkflowOmission(nil), walk.root.Omissions...)}, "unknown")
 				} else {
-					walk.visit(walk.graphs[walk.layers[0]].EntryID, 0, nil, types.WorkflowFlow{}, map[string]int{}, 0)
+					initial := types.WorkflowFlow{Bindings: map[string]string{}}
+					walk.helperLayers(fid, &initial)
+					walk.visit(walk.graphs[walk.layers[0]].EntryID, 0, nil, initial, map[string]int{}, 0)
 				}
 				walk.root.Flows = walk.flows
 				kind := "exact"

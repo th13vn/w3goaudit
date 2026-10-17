@@ -191,6 +191,16 @@ func TestWorkflowScalarBindingDoesNotReuseOldCallResult(t *testing.T) {
 	}
 }
 
+func TestWorkflowRootModifierUsesItsCallsiteArgument(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {modifier check(bool allowed){require(allowed);_;} function run(bool x) external check(!x) {}}`)
+	r := workflowRoot(t, db, "run")
+	for _, f := range r.Flows {
+		if len(f.Conditions) != 1 || !strings.Contains(f.Conditions[0].Expression, "!x") {
+			t.Fatalf("root modifier argument unbound: %+v", r)
+		}
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")
