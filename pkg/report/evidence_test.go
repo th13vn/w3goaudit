@@ -79,6 +79,17 @@ func TestEvidenceByteBudgetKeepsSchemaCitationsAndContinuation(t *testing.T) {
 	}
 }
 
+func TestEvidenceFindingOnlyReturnsRoutesThroughMatchedOperation(t *testing.T) {
+	db := evidenceFixtureDB(t)
+	source := db.SourceFiles["/source.sol"].Content
+	start := strings.Index(source, "value = amount;")
+	f := &engine.Finding{FindingID: "matched", OccurrenceID: "site", Location: engine.Location{File: "/source.sol", Contract: "Vault", Function: "deposit", Line: 1, StartByte: start, EndByte: start + len("value = amount")}}
+	p, e := QueryEvidence(db, EvidenceQuery{Target: "site", TargetKind: "occurrence", Findings: []*engine.Finding{f}})
+	if e != nil || len(p.Roots) != 1 || len(p.Roots[0].Flows) != 1 {
+		t.Fatalf("finding includes unrelated routes: %v %+v", e, p)
+	}
+}
+
 func evidenceHelperDB(t *testing.T) *types.Database {
 	t.Helper()
 	db, err := builder.New().Build([]*types.SourceFile{{Path: "/helper.sol", Content: "pragma solidity ^0.8.20; contract C { uint value; function run() external { _step(); } function _step() internal { value = 1; } }"}})

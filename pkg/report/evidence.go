@@ -160,6 +160,9 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 		}
 		er := EvidenceRoot{ID: r.ID, FunctionID: r.FunctionID, Category: r.Category, Count: r.Count, Flows: []EvidenceFlow{}, Omissions: append([]types.WorkflowOmission(nil), r.Omissions...)}
 		for _, f := range r.Flows {
+			if (q.TargetKind == "finding" || q.TargetKind == "occurrence") && !findingFlowMatches(q, f, nodes) {
+				continue
+			}
 			if q.TargetKind == "state" && !evidenceFlowHasState(f, q.Target) {
 				continue
 			}

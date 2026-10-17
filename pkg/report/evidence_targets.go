@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/th13vn/w3goaudit/pkg/engine"
 	"github.com/th13vn/w3goaudit/pkg/types"
 	"sort"
 	"strings"
@@ -40,8 +41,42 @@ func findingRootMatches(q EvidenceQuery, r types.WorkflowRoot) bool {
 		if file == f.Location.File && contract == f.Location.Contract && findingFunctionMatches(selector, f.Location.Function) {
 			return true
 		}
+		if f.Reachability != nil {
+			for _, hop := range f.Reachability.Steps {
+				if hop.File == file && hop.Contract == contract && findingFunctionMatches(selector, hop.Function) {
+					return true
+				}
+			}
+		}
 	}
 	return false
+}
+
+func findingFlowMatches(q EvidenceQuery, flow types.WorkflowFlow, nodes map[string]types.WorkflowNode) bool {
+	for _, f := range q.Findings {
+		if f == nil || !(q.TargetKind == "finding" && f.FindingID == q.Target || q.TargetKind == "occurrence" && f.OccurrenceID == q.Target) {
+			continue
+		}
+		for _, id := range flow.Steps {
+			n := nodes[id]
+			if n.Kind == "entry" || n.Kind == "exit" {
+				continue
+			}
+			if findingNodeRangeMatches(f.Location, n.Range) {
+				return true
+			}
+		}
+	}
+	return false
+}
+func findingNodeRangeMatches(l engine.Location, r types.SemanticSourceRange) bool {
+	if l.File != r.File {
+		return false
+	}
+	if l.EndByte > l.StartByte && r.EndByte > r.StartByte {
+		return l.StartByte >= r.StartByte && l.EndByte <= r.EndByte
+	}
+	return l.Line > 0 && l.Line == r.StartLine && (l.Col == 0 || l.Col == r.StartCol)
 }
 func evidenceFlowHasState(f types.WorkflowFlow, id string) bool {
 	for _, ref := range append(append([]string{}, f.StateReads...), f.StateWrites...) {
