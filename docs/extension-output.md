@@ -567,6 +567,8 @@ an edit simply produces a fresh, self-consistent set of files; there is no
 incremental-update protocol to implement on the consumer side.
 ### Evidence and continuous scanning
 
+Workflow roots include `flowFindings`, a map from exact flow ID to indexes in the accompanying findings array. These links use the matched source range on each route. Consumers must not infer that every root-level finding appears on every branch. State-access IDs can resolve through xref declarations for source jumps.
+
 Evidence steps may carry `boundaryId`, `sinkKind` and `sources`, joined from external-boundary facts by exact source file and byte range. This is value provenance, not an exploit verdict. A decision's `expression` is the runtime-bound expression and takes precedence over its shared graph condition text. `nextCursor` continues the current stored flow page and rejects source/query changes.
 
 `findings.json.provenance` records identity/core/parser versions, rule and filter digests, source-scope and content digests, and diagnostic/workflow-loss counters. CI comparison leaves disappeared occurrences `unverified` when versions, rules, scope or coverage are not comparable. Legacy findings files remain readable but cannot prove resolution.
