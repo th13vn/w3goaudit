@@ -291,6 +291,20 @@ func TestWorkflowFreeFunctionOverloadUsesKnownArgumentType(t *testing.T) {
 	}
 }
 
+func TestWorkflowVirtualDispatchDoesNotTreatArgumentMemberAsReceiver(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract B {function run() external {step(msg.sender);} function step(address who) internal virtual {require(who!=address(0));}} contract D is B {function step(address who) internal override {require(who==msg.sender);}}`)
+	r := workflowRoot(t, db, "run")
+	var override bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			override = override || strings.Contains(d.Expression, "==")
+		}
+	}
+	if !override {
+		t.Fatalf("member argument blocked runtime dispatch: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")

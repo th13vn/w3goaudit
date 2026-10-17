@@ -1,18 +1,16 @@
 package builder
 
-import (
-	"github.com/th13vn/w3goaudit/pkg/types"
-	"strings"
-)
+import "github.com/th13vn/w3goaudit/pkg/types"
 
 func (w *workflowWalk) runtimeCallTarget(target string, ast *types.ASTNode) string {
 	if target == "" || w.root.RuntimeContractID == "" {
 		return target
 	}
 	if ast != nil {
-		text := workflowExpression(ast)
-		if strings.HasPrefix(text, "super.") || strings.Contains(text, ".") {
-			return target
+		for _, child := range ast.Children {
+			if child.GetAttributeBool("call_receiver") {
+				return target
+			}
 		}
 	}
 	file, declaring, selector := types.ParseFunctionID(target)
