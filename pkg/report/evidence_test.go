@@ -88,6 +88,9 @@ func TestEvidenceFindingOnlyReturnsRoutesThroughMatchedOperation(t *testing.T) {
 	if e != nil || len(p.Roots) != 1 || len(p.Roots[0].Flows) != 1 {
 		t.Fatalf("finding includes unrelated routes: %v %+v", e, p)
 	}
+	if len(p.Findings) != 1 || p.Findings[0].OccurrenceID != "site" {
+		t.Fatalf("finding evidence payload missing: %+v", p)
+	}
 }
 
 func evidenceHelperDB(t *testing.T) *types.Database {

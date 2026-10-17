@@ -29,6 +29,16 @@ func resolveTypedEvidenceTarget(db *types.Database, q *EvidenceQuery) error {
 		return fmt.Errorf("unsupported evidence target kind %q", q.TargetKind)
 	}
 }
+
+func selectedEvidenceFindings(q EvidenceQuery) []*engine.Finding {
+	out := []*engine.Finding{}
+	for _, f := range q.Findings {
+		if f != nil && (q.TargetKind == "finding" && f.FindingID == q.Target || q.TargetKind == "occurrence" && f.OccurrenceID == q.Target) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
 func findingRootMatches(q EvidenceQuery, r types.WorkflowRoot) bool {
 	for _, f := range q.Findings {
 		if f == nil || !(q.TargetKind == "finding" && f.FindingID == q.Target || q.TargetKind == "occurrence" && f.OccurrenceID == q.Target) {

@@ -44,6 +44,7 @@ type EvidencePacket struct {
 	Limitations      []string           `json:"limitations"`
 	Limits           EvidenceLimits     `json:"limits"`
 	NextCursor       string             `json:"nextCursor,omitempty"`
+	Findings         []*engine.Finding  `json:"findings,omitempty"`
 	cursorForOffset  func(int) string
 	pageOffset       int
 }
@@ -125,6 +126,7 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 		return nil, err
 	}
 	p := &EvidencePacket{SchemaVersion: SchemaVersion, FactsVersion: types.WorkflowFactsVersion, Target: target, Roots: []EvidenceRoot{}, Citations: []EvidenceCitation{}, Limitations: []string{}, Limits: l}
+	p.Findings = selectedEvidenceFindings(q)
 	w, err := db.WorkflowSnapshot()
 	if err != nil {
 		p.Limitations = append(p.Limitations, err.Error())
@@ -365,6 +367,9 @@ func RenderEvidenceJSON(p *EvidencePacket) string {
 func RenderEvidenceMarkdown(p *EvidencePacket) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Evidence %s\n\n", p.Target)
+	for _, f := range p.Findings {
+		fmt.Fprintf(&b, "## Finding %s\n\n%s\n\n%s\n\n", f.TemplateID, f.Message, f.Recommendation)
+	}
 	for _, r := range p.Roots {
 		fmt.Fprintf(&b, "## %s\n\n", shortEvidenceFunctionID(r.FunctionID))
 		for _, f := range r.Flows {
