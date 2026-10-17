@@ -271,9 +271,7 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 			w.finish(f, "return")
 			return
 		}
-		if ast := w.asts[id]; ast != nil && len(ast.Children) == 1 {
-			f.ReturnValue = boundWorkflowExpression(ast.Children[0], w.owner[id], f.Bindings)
-		}
+		w.bindReturn(&f, id)
 		if len(stack) == 0 {
 			w.finish(f, "return")
 		} else {

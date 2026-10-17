@@ -1,8 +1,10 @@
 package builder
 
 import (
+	"encoding/json"
 	"github.com/th13vn/w3goaudit/pkg/types"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -115,6 +117,9 @@ func (w *workflowWalk) bindCall(f *types.WorkflowFlow, n types.WorkflowNode, ast
 	f.Bindings = env
 }
 func (w *workflowWalk) bindAssignment(f *types.WorkflowFlow, n *types.ASTNode, owner string) {
+	if w.bindTupleAssignment(f, n, owner) {
+		return
+	}
 	if n != nil && n.Kind == types.KindExprUnaryOp && len(n.Children) == 1 {
 		op := n.GetAttributeString("operator")
 		lhs := n.Children[0]
@@ -150,6 +155,30 @@ func (w *workflowWalk) bindAssignment(f *types.WorkflowFlow, n *types.ASTNode, o
 	f.Bindings[workflowValueKey(lhs, owner)] = value
 }
 
+func (w *workflowWalk) bindTupleAssignment(f *types.WorkflowFlow, n *types.ASTNode, owner string) bool {
+	if n == nil || n.Kind != types.KindStmtAssign || len(n.Children) < 3 {
+		return false
+	}
+	count, e := strconv.Atoi(n.GetAttributeString("assignment_lhs_count"))
+	if e != nil || count < 2 || count >= len(n.Children) {
+		return false
+	}
+	rhs := n.Children[len(n.Children)-1]
+	value := f.Bindings[workflowCallValueKey(rhs, owner)]
+	var values []string
+	if !strings.HasPrefix(value, "@tuple:") || json.Unmarshal([]byte(strings.TrimPrefix(value, "@tuple:")), &values) != nil {
+		return false
+	}
+	for _, lhs := range n.Children[:count] {
+		index, e := strconv.Atoi(lhs.GetAttributeString("tuple_index"))
+		if e != nil || index >= len(values) || lhs.RefKind == "state_var" {
+			continue
+		}
+		f.Bindings[workflowValueKey(lhs, owner)] = values[index]
+	}
+	return true
+}
+
 func (w *workflowWalk) bindNamedReturn(f *types.WorkflowFlow, owner string) {
 	file, contract, selector := types.ParseFunctionID(owner)
 	c := w.db.GetContract(types.MakeContractID(file, contract))
@@ -171,5 +200,22 @@ func (w *workflowWalk) bindNamedReturn(f *types.WorkflowFlow, owner string) {
 				return true
 			})
 		}
+	}
+}
+
+func (w *workflowWalk) bindReturn(f *types.WorkflowFlow, id string) {
+	ast := w.asts[id]
+	if ast == nil || len(ast.Children) != 1 {
+		return
+	}
+	value := ast.Children[0]
+	f.ReturnValue = boundWorkflowExpression(value, w.owner[id], f.Bindings)
+	if value.Kind == types.KindExprTuple {
+		values := []string{}
+		for _, v := range value.Children {
+			values = append(values, boundWorkflowExpression(v, w.owner[id], f.Bindings))
+		}
+		raw, _ := json.Marshal(values)
+		f.ReturnValue = "@tuple:" + string(raw)
 	}
 }

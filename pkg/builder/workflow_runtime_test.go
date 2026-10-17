@@ -215,6 +215,21 @@ func TestWorkflowYulFunctionParametersAndLexicalScope(t *testing.T) {
 	}
 }
 
+func TestWorkflowTupleReturnBindsEachCallerSlot(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {uint value;function run(bool x) external {(bool a,bool b)=helper(x);if(a)value=1;if(b)value=2;}function helper(bool chosen) internal pure returns(bool,bool){return(chosen,!chosen);}}`)
+	r := workflowRoot(t, db, "run")
+	var first, second bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			first = first || d.Expression == "x"
+			second = second || strings.Contains(d.Expression, "!x")
+		}
+	}
+	if !first || !second {
+		t.Fatalf("tuple binding lost: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")
