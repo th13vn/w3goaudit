@@ -114,6 +114,9 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 	if l.MaxBytes <= 0 {
 		l.MaxBytes = DefaultEvidenceMaxBytes
 	}
+	if l.MaxBytes < 256 {
+		return nil, fmt.Errorf("max-bytes must be at least 256")
+	}
 	if l.MaxNodes > HardEvidenceMaxNodes || l.MaxFlows > HardEvidenceMaxFlows || l.MaxDepth > HardEvidenceMaxDepth || l.MaxBytes > HardEvidenceMaxBytes {
 		return nil, fmt.Errorf("evidence limits exceed hard ceiling")
 	}
@@ -156,6 +159,7 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 	p.pageOffset = offset
 	p.cursorForOffset = func(n int) string { return makeEvidenceCursor(db, q, n) }
 	seen := 0
+	matched := 0
 	for _, r := range w.Roots {
 		if !evidenceRootMatches(q, r) {
 			continue
@@ -165,6 +169,7 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 			if !evidenceFlowMatchesQuery(q, f, nodes) {
 				continue
 			}
+			matched++
 			if seen < offset {
 				seen++
 				continue
@@ -182,7 +187,11 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 			ef := evidenceFlow(f, db, nodes, conds, byKey, p)
 			count += len(ef.Steps)
 			if count > l.MaxNodes {
+				if flowCount == 0 {
+					return nil, fmt.Errorf("max-nodes cannot fit the next complete flow; increase the node budget")
+				}
 				p.Limits.Truncated = true
+				p.NextCursor = makeEvidenceCursor(db, q, seen)
 				p.Limitations = append(p.Limitations, "workflow.node_limit")
 				break
 			}
@@ -193,6 +202,10 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 		if len(er.Flows) > 0 || seen == 0 {
 			p.Roots = append(p.Roots, er)
 		}
+	}
+	pruneEvidenceCitations(p)
+	if matched == 0 {
+		return nil, fmt.Errorf("evidence target %q has no matching flow", q.Target)
 	}
 	if len(p.Roots) == 0 {
 		return nil, fmt.Errorf("evidence target %q not found", q.Target)
@@ -205,6 +218,9 @@ func QueryEvidence(db *types.Database, q EvidenceQuery) (*EvidencePacket, error)
 		p.Limits.Truncated = true
 		p.Limitations = append(p.Limitations, "workflow.byte_limit")
 		trimEvidence(p, l.MaxBytes)
+	}
+	if raw, _ := json.Marshal(p); len(raw) > l.MaxBytes {
+		return nil, fmt.Errorf("max-bytes cannot fit evidence metadata; increase the byte budget")
 	}
 	return p, nil
 }
@@ -331,6 +347,9 @@ func trimEvidence(p *EvidencePacket, max int) {
 				p.NextCursor = p.cursorForOffset(p.pageOffset + count)
 			}
 		} else {
+			if len(p.Roots) == 1 {
+				return
+			}
 			p.Roots = p.Roots[:len(p.Roots)-1]
 		}
 	}
@@ -393,7 +412,12 @@ func RenderEvidenceMarkdown(p *EvidencePacket) string {
 		fmt.Fprintf(&b, "Next cursor: %s\n", p.NextCursor)
 	}
 	if p.Limits.MaxBytes > 0 && b.Len() > p.Limits.MaxBytes {
-		return "# Evidence\n\nOutput exceeds the byte budget. Request fewer flows or use JSON.\n"
+		trimEvidence(p, p.Limits.MaxBytes/2)
+		metadata := fmt.Sprintf("# Evidence %s\n\nTruncated at byte budget %d. Request fewer flows or use JSON.\nNext cursor: %s\n", p.Target, p.Limits.MaxBytes, p.NextCursor)
+		if len(metadata) <= p.Limits.MaxBytes {
+			return metadata
+		}
+		return RenderEvidenceJSON(p)
 	}
 	return b.String()
 }

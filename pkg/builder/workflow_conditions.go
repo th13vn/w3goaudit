@@ -252,7 +252,7 @@ func (b *workflowBuilder) predicate(n *types.ASTNode, yes, no string) string {
 	b.accesses(n, id, false)
 	b.edge(id, yes, "true", cid, "true")
 	b.edge(id, no, "false", cid, "false")
-	if types.IsAnyCall(n.Kind) {
+	if types.IsAnyCall(n.Kind) || n.Kind == types.KindAsmOperation && b.yulFunctions[n.Name] != nil {
 		return b.statement(n, id)
 	}
 	return b.inputs(n.Children, id)

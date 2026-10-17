@@ -50,6 +50,7 @@ parse Mermaid, images or diagram layout.
 `data/workflows.json`. Source text is deduplicated into citations; flow steps
 reference citation IDs instead of copying source. The query enforces node, flow,
 depth and final encoded-byte limits.
+- Evidence rejects invalid targets and budgets that cannot fit a whole flow or metadata. Node truncation retains a source-bound continuation cursor and prunes unused citations. Baseline provenance includes graph and runtime omissions/truncation.
 
 The optional audit HTML also renders a human-only contract call-graph section;
 machine `data/workflows.json` remains diagram-free. Workflow flow sections show

@@ -64,6 +64,13 @@ func (b *Builder) buildWorkflowFacts() {
 			g.asts = asts
 			w.Graphs = append(w.Graphs, g.build(mod.AST))
 		}
+		if len(c.Initializers) > 0 {
+			root := types.NewASTNode(types.KindStmtBlock)
+			root.Children = c.Initializers
+			g := newWorkflowBuilder(c.ID+"@initializers", c.SourceFile, root, b.db.SourceFiles[c.SourceFile].Content)
+			g.asts = asts
+			w.Graphs = append(w.Graphs, g.build(root))
+		}
 	}
 	for _, fn := range b.db.FreeFunctions {
 		if fn.AST == nil {
@@ -413,7 +420,7 @@ func (b *workflowBuilder) inputs(children []*types.ASTNode, next string) string 
 		}
 		if n.Kind == types.KindExprConditional {
 			next = b.conditional(n, next)
-		} else if types.IsAnyCall(n.Kind) || types.IsCheck(n.Kind) {
+		} else if types.IsAnyCall(n.Kind) || types.IsCheck(n.Kind) || n.Kind == types.KindAsmOperation && b.yulFunctions[n.Name] != nil {
 			next = b.statement(n, next)
 		} else if n.Kind == types.KindExprBinaryOp && (n.GetAttributeString("operator") == "&&" || n.GetAttributeString("operator") == "||") {
 			next = b.predicate(n, next, next)

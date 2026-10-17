@@ -180,31 +180,55 @@ func (w *workflowWalk) bindTupleAssignment(f *types.WorkflowFlow, n *types.ASTNo
 }
 
 func (w *workflowWalk) bindNamedReturn(f *types.WorkflowFlow, owner string) {
-	file, contract, selector := types.ParseFunctionID(owner)
-	c := w.db.GetContract(types.MakeContractID(file, contract))
-	if c == nil {
+	fn, ok := w.db.GetFunctionByID(owner)
+	if !ok {
+		for _, candidate := range w.db.FreeFunctions {
+			if types.MakeFunctionID(candidate.SourceFile, "$file", candidate.Selector) == owner {
+				fn = candidate
+			}
+		}
+	}
+	if fn == nil || len(fn.Returns) == 0 {
 		return
 	}
-	for _, fn := range c.Functions {
-		if fn.Selector != selector || len(fn.Returns) != 1 || fn.Returns[0].Name == "" {
-			continue
+	values := []string{}
+	for _, result := range fn.Returns {
+		if result.Name == "" {
+			return
 		}
-		name := fn.Returns[0].Name
+		value := "0"
+		if result.TypeName == "bool" {
+			value = "false"
+		}
+		if result.TypeName == "string" {
+			value = "\"\""
+		}
 		if fn.AST != nil {
 			fn.AST.WalkDescendants(func(n *types.ASTNode) bool {
-				if n.Kind == types.KindExprIdentifier && n.Name == name {
-					if v, ok := f.Bindings[workflowValueKey(n, owner)]; ok {
-						f.ReturnValue = v
+				if n.Kind == types.KindExprIdentifier && n.Name == result.Name {
+					if v, exists := f.Bindings[workflowValueKey(n, owner)]; exists {
+						value = v
 					}
 				}
 				return true
 			})
 		}
+		values = append(values, value)
+	}
+	if len(values) == 1 {
+		f.ReturnValue = values[0]
+	} else {
+		raw, _ := json.Marshal(values)
+		f.ReturnValue = "@tuple:" + string(raw)
 	}
 }
 
 func (w *workflowWalk) bindReturn(f *types.WorkflowFlow, id string) {
 	ast := w.asts[id]
+	if ast != nil && len(ast.Children) == 0 {
+		w.bindNamedReturn(f, w.owner[id])
+		return
+	}
 	if ast == nil || len(ast.Children) != 1 {
 		return
 	}

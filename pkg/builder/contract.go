@@ -61,6 +61,13 @@ func (ce *ContractExtractor) visitContract(node *ast.ContractDefinition) {
 			for _, decl := range n.Variables {
 				sv := ce.extractStateVariable(decl)
 				contract.StateVariables = append(contract.StateVariables, sv)
+				if decl.Expression != nil {
+					contract.Initializers = append(contract.Initializers, ce.stateInitializer(contract, decl))
+				} else if n.InitialValue != nil {
+					copy := *decl
+					copy.Expression = n.InitialValue
+					contract.Initializers = append(contract.Initializers, ce.stateInitializer(contract, &copy))
+				}
 			}
 
 		case *ast.VariableDeclaration:
@@ -105,6 +112,21 @@ func (ce *ContractExtractor) visitContract(node *ast.ContractDefinition) {
 
 	ce.contracts = append(ce.contracts, contract)
 	ce.currentContract = nil
+}
+
+func (ce *ContractExtractor) stateInitializer(c *types.Contract, decl *ast.VariableDeclaration) *types.ASTNode {
+	fn := &types.Function{Name: "constructor", Selector: "constructor", ContractName: c.Name, SourceFile: c.SourceFile}
+	value := buildDetachedExpressionAST(decl.Expression, fn, c, ce.db, ce.locator, nil)
+	assignment := types.NewASTNode(types.KindStmtAssign)
+	assignment.SetAttribute("operator", "=")
+	ce.locator.apply(assignment, decl)
+	lhs := types.NewASTNode(types.KindExprIdentifier)
+	lhs.Name = decl.Name
+	lhs.RefKind = "state_var"
+	lhs.RefID = types.MakeContractID(c.SourceFile, c.Name) + "." + decl.Name
+	assignment.AddChild(lhs)
+	assignment.AddChild(value)
+	return assignment
 }
 
 // getContractKind determines the contract kind

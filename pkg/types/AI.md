@@ -35,6 +35,7 @@ reporter, SDK, and extension.
 - Workflow facts keep body graph references separate from runtime flow pages. Legacy caches report workflow unavailable instead of an empty complete result.
 - Runtime flows carry ordered `stateReads` and `stateWrites` reference IDs. These are observed accesses on the listed route, not a proof of commit; revert and unknown routes retain their status and omissions.
 - `FreeFunctions` inventories source-unit declarations separately from contracts. Workflow binding scratch state is not serialized; bound conditions and stored flow IDs survive cache round-trips.
+- `Contract.Initializers` retains deployment-time state assignments independently of runtime function bodies.
 
 ## Change checklist
 

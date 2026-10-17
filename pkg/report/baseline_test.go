@@ -1,11 +1,24 @@
 package report
 
 import (
+	"github.com/th13vn/w3goaudit/pkg/builder"
 	"github.com/th13vn/w3goaudit/pkg/engine"
+	"github.com/th13vn/w3goaudit/pkg/types"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestBaselineProvenanceCountsRuntimeTruncation(t *testing.T) {
+	db, e := builder.New().Build([]*types.SourceFile{{Path: "/C.sol", Content: `pragma solidity ^0.8.20; contract C {function run(uint a,uint b,uint c,uint d,uint e,uint f) external pure {if(a>0){} if(b>0){} if(c>0){} if(d>0){} if(e>0){} if(f>0){} }}`}})
+	if e != nil {
+		t.Fatal(e)
+	}
+	p := BuildScanProvenance(db, ToolMeta{Version: "test"}, "rules", "filters")
+	if p.WorkflowLoss == 0 {
+		t.Fatalf("runtime truncation invisible: %+v", p)
+	}
+}
 
 func TestFindingBaselineCountsNewOccurrences(t *testing.T) {
 	findings := []*engine.Finding{{FindingID: "group", OccurrenceID: "old"}, {FindingID: "group", OccurrenceID: "new"}}

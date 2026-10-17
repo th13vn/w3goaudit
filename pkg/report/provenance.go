@@ -49,6 +49,18 @@ func BuildScanProvenance(db *types.Database, tool ToolMeta, rules, filters strin
 		for _, g := range db.Workflows.Graphs {
 			p.WorkflowLoss += len(g.Omissions)
 		}
+		for _, root := range db.Workflows.Roots {
+			p.WorkflowLoss += len(root.Omissions)
+			if root.Count.Kind == "bounded" || root.Count.Kind == "unknown" {
+				p.WorkflowLoss++
+			}
+			for _, flow := range root.Flows {
+				p.WorkflowLoss += len(flow.Omissions)
+				if flow.Result == "unknown" || flow.Result == "truncated" {
+					p.WorkflowLoss++
+				}
+			}
+		}
 	}
 	return p
 }

@@ -48,6 +48,8 @@ type Contract struct {
 
 	// StateVariables defined in this contract
 	StateVariables []*StateVariable `json:"stateVariables,omitempty"`
+	// Initializers are deployment-time state assignments, separate from runtime bodies.
+	Initializers []*ASTNode `json:"initializers,omitempty"`
 
 	// Events defined in this contract
 	Events []*Event `json:"events,omitempty"`

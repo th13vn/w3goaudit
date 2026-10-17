@@ -50,6 +50,7 @@ and record transaction-context and external-boundary evidence.
 - Workflow predicates prefer exact source bytes; fallback text preserves unary, member/index/call and binary grouping. Missing spans remain explicit. Per-flow state IDs are observed reads/writes, not committed effects.
 - Workflow loops expand zero/one-iteration structural routes, ordered init/body/post, break/continue targets, and an explicit bound for later iterations. Direct scalar helper arguments and returns bind into route conditions.
 - Yul if/switch/for and storage-slot accesses are represented. Unknown parser operations remain explicit. Source-unit free functions live in Database.FreeFunctions and use `$file` identity, never fake deployable contracts.
+- Named scalar/tuple returns include bare return, fallthrough and primitive defaults. Yul value-call effects expand before their predicate. Deployment workflows include base constructor bodies and state declaration initializers; unresolved constructor arguments retain omissions.
 - Scan-local builders use injected logging and diagnostics.
 
 ## Change checklist

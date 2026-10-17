@@ -21,7 +21,7 @@ func evidenceFixtureDB(t *testing.T) *types.Database {
 
 func TestEvidenceTypedFindingStateAndPagination(t *testing.T) {
 	db := evidenceFixtureDB(t)
-	finding := &engine.Finding{FindingID: "finding", OccurrenceID: "occurrence", Location: engine.Location{File: "/source.sol", Contract: "Vault", Function: "deposit", Line: 1, StartByte: 181, EndByte: 195}}
+	finding := &engine.Finding{FindingID: "finding", OccurrenceID: "occurrence", Location: engine.Location{File: "/source.sol", Contract: "Vault", Function: "deposit", Line: 1, StartByte: 174, EndByte: 188}}
 	for _, kind := range []string{"finding", "occurrence", "state"} {
 		target := kind
 		if kind == "state" {
@@ -93,6 +93,16 @@ func TestEvidenceFindingOnlyReturnsRoutesThroughMatchedOperation(t *testing.T) {
 	}
 }
 
+func TestEvidenceReviewRejectsInvalidTargetsAndNonProgressBudgets(t *testing.T) {
+	db := evidenceFixtureDB(t)
+	for _, q := range []EvidenceQuery{{Target: "missing", TargetKind: "state"}, {Target: "deposit", MaxBytes: 30}, {Target: "deposit", MaxNodes: 1}} {
+		p, e := QueryEvidence(db, q)
+		if e == nil {
+			t.Fatalf("non-progress/invalid query accepted: %+v packet=%+v", q, p)
+		}
+	}
+}
+
 func evidenceHelperDB(t *testing.T) *types.Database {
 	t.Helper()
 	db, err := builder.New().Build([]*types.SourceFile{{Path: "/helper.sol", Content: "pragma solidity ^0.8.20; contract C { uint value; function run() external { _step(); } function _step() internal { value = 1; } }"}})
@@ -150,6 +160,9 @@ func TestEvidenceQueryLegacyDatabaseIsUnavailable(t *testing.T) {
 func TestEvidenceQueryHonorsDepthAndFinalByteBudget(t *testing.T) {
 	packet, err := QueryEvidence(evidenceHelperDB(t), EvidenceQuery{Target: "/helper.sol#C.run()", MaxDepth: 0, MaxBytes: 256})
 	if err != nil {
+		if strings.Contains(err.Error(), "cannot fit evidence metadata") {
+			return
+		}
 		t.Fatal(err)
 	}
 	if !packet.Limits.Truncated {

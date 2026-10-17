@@ -87,6 +87,11 @@ func (b *Builder) composeWorkflowRoots(asts map[string]*types.ASTNode) {
 				}
 				for _, name := range fn.Modifiers {
 					name = strings.SplitN(name, "(", 2)[0]
+					if fn.IsConstructor {
+						if baseConstructor := b.db.ResolveContractName(name, c.SourceFile); baseConstructor != nil {
+							continue
+						}
+					}
 					found := false
 					for _, owner := range b.db.LinearizedContracts(c) {
 						gid := owner.ID + "." + name
@@ -106,7 +111,11 @@ func (b *Builder) composeWorkflowRoots(asts map[string]*types.ASTNode) {
 				} else {
 					initial := types.WorkflowFlow{Bindings: map[string]string{}}
 					walk.helperLayers(fid, &initial)
-					walk.visit(walk.graphs[walk.layers[0]].EntryID, 0, nil, initial, map[string]int{}, 0)
+					if fn.IsConstructor {
+						walk.visitDeployment(c, fn, initial)
+					} else {
+						walk.visit(walk.graphs[walk.layers[0]].EntryID, 0, nil, initial, map[string]int{}, 0)
+					}
 				}
 				walk.root.Flows = walk.flows
 				kind := "exact"

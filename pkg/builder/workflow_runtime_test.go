@@ -365,6 +365,62 @@ func TestWorkflowStorageScalarAliasStaysBoundToCallValue(t *testing.T) {
 	}
 }
 
+func TestWorkflowReviewNamedReturnForms(t *testing.T) {
+	for _, src := range []string{
+		`pragma solidity ^0.8.20; contract C {uint v;function run(bool x) external {if(choose(x))v=1;} function choose(bool x) internal pure returns(bool result){result=x;return;}}`,
+		`pragma solidity ^0.8.20; function choose(bool x) pure returns(bool result){result=x;} contract C {uint v;function run(bool x) external {if(choose(x))v=1;}}`,
+		`pragma solidity ^0.8.20; contract C {uint v;function run() external {if(choose())v=1;} function choose() internal pure returns(bool result){}}`,
+		`pragma solidity ^0.8.20; contract C {uint v;function run(bool x) external {(bool a,bool b)=choose(x);if(a)v=1;if(b)v=2;} function choose(bool x) internal pure returns(bool a,bool b){a=x;b=!x;}}`,
+	} {
+		db := buildFromSource(t, src)
+		r := workflowRoot(t, db, "run")
+		var bound bool
+		for _, f := range r.Flows {
+			for _, d := range f.Conditions {
+				bound = bound || d.Expression == "x" || d.Expression == "false"
+			}
+		}
+		if !bound {
+			t.Fatalf("named return lost: %s %+v", src, r)
+		}
+	}
+}
+
+func TestWorkflowReviewYulValueCallKeepsEffects(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {function run(uint x) external {assembly {function f(v) -> r {sstore(1,v) r:=v} if f(x) {sstore(0,1)}}}}`)
+	r := workflowRoot(t, db, "run")
+	for _, f := range r.Flows {
+		found := false
+		for _, id := range f.StateWrites {
+			found = found || id == "storage-slot:1"
+		}
+		if !found {
+			t.Fatalf("Yul callee effects dropped: %+v", r)
+		}
+	}
+}
+
+func TestWorkflowReviewDeploymentEffects(t *testing.T) {
+	for _, src := range []string{
+		`pragma solidity ^0.8.20; contract B {uint v;constructor(){v=1;}} contract D is B {constructor(){}}`,
+		`pragma solidity ^0.8.20; contract B {uint v;constructor(uint x){v=x;}} contract D is B {constructor() B(1){}}`,
+		`pragma solidity ^0.8.20; contract C {uint v=1;constructor(){}}`,
+	} {
+		db := buildFromSource(t, src)
+		found := false
+		for _, r := range db.Workflows.Roots {
+			if r.Category == "constructor" {
+				for _, f := range r.Flows {
+					found = found || len(f.StateWrites) > 0
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("deployment write missing: %s %+v", src, db.Workflows.Roots)
+		}
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")
