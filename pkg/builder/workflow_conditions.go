@@ -143,7 +143,7 @@ func workflowTupleText(n *types.ASTNode) string {
 }
 
 func workflowOtherText(n *types.ASTNode) string {
-	if strings.HasPrefix(n.Kind, "call.") {
+	if strings.HasPrefix(n.Kind, "call.") || strings.HasPrefix(n.Kind, "asm.") && n.Kind != types.KindAsmBlock {
 		args := append([]*types.ASTNode(nil), n.Children...)
 		receiver := ""
 		if len(args) > 0 && args[0].GetAttributeBool("call_receiver") {

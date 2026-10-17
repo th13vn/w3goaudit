@@ -305,6 +305,21 @@ func TestWorkflowVirtualDispatchDoesNotTreatArgumentMemberAsReceiver(t *testing.
 	}
 }
 
+func TestWorkflowYulFunctionDefinitionsDoNotLeakSiblingScope(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {function run(uint x) external {assembly {{function work(v){if v {sstore(0,1)}} work(x)} {function work(v){if iszero(v) {sstore(1,2)}} work(x)}}}}`)
+	r := workflowRoot(t, db, "run")
+	var first, second bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			first = first || d.Expression == "x"
+			second = second || strings.Contains(d.Expression, "iszero(x)")
+		}
+	}
+	if !first || !second {
+		t.Fatalf("Yul function scope crossed siblings: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")
