@@ -251,14 +251,20 @@ func executeScan(raw scanOptions) error {
 		return err
 	}
 	report.AssignFindingFingerprints(findings, db.ProjectRoot)
+	tool := report.ToolMeta{Name: "w3goaudit", Version: Version}
+	provenance := report.BuildScanProvenance(db, tool, report.RuleSetDigest(templates), strings.Join([]string{opts.Severity, opts.MinSeverity, opts.Include, opts.Exclude, opts.LocationSource}, "|"))
+	var policyErr error
 	if opts.BaselinePath != "" {
-		baseline, err := report.LoadFindingBaseline(opts.BaselinePath)
+		baseline, err := report.LoadBaselineDocument(opts.BaselinePath)
 		if err != nil {
 			return err
 		}
-		newCount := report.CountNewFindings(findings, baseline)
-		if opts.FailOnNew && newCount > 0 {
-			return fmt.Errorf("baseline policy: %d new finding(s)", newCount)
+		comparison := report.CompareFindingBaseline(findings, provenance, baseline)
+		fmt.Fprintf(opts.Stderr, "Baseline: comparable=%t new=%d unchanged=%d resolved=%d unverified=%d\n", comparison.Comparable, len(comparison.New), len(comparison.Unchanged), len(comparison.Resolved), len(comparison.Unverified))
+		if opts.FailOnNew && !comparison.Comparable {
+			policyErr = fmt.Errorf("baseline incomparable: %s", strings.Join(comparison.Reasons, ", "))
+		} else if opts.FailOnNew && len(comparison.New) > 0 {
+			policyErr = fmt.Errorf("baseline policy: %d new finding(s)", len(comparison.New))
 		}
 	}
 
@@ -274,12 +280,11 @@ func executeScan(raw scanOptions) error {
 		printCombinedConsoleTo(opts.Stdout, stats, summary, findings, plain, opts.Verbose)
 		printParseLossTo(opts.Stdout, db, plain)
 		printUnresolvedTo(opts.Stdout, db, plain)
-		return nil
+		return policyErr
 	}
 
 	progressTo(opts.Stdout, "Writing report", outDir, "")
-	tool := report.ToolMeta{Name: "w3goaudit", Version: Version}
-	if err := report.WriteBundle(outDir, db, summary, findings, tool, report.BundleOptions{HTML: opts.HTML, Now: fixedNow}); err != nil {
+	if err := report.WriteBundle(outDir, db, summary, findings, tool, report.BundleOptions{HTML: opts.HTML, Now: fixedNow, Provenance: provenance}); err != nil {
 		return err
 	}
 
@@ -290,5 +295,5 @@ func executeScan(raw scanOptions) error {
 	printParseLossTo(opts.Stdout, db, plain)
 	printUnresolvedTo(opts.Stdout, db, plain)
 	printResultLocationTo(opts.Stdout, outDir, opts.HTML, plain)
-	return nil
+	return policyErr
 }

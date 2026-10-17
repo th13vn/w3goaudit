@@ -30,6 +30,7 @@ type OverviewJSON struct {
 // FindingsJSON is the schema-stable shape of the findings half of the report.
 // Includes per-severity counts and an enriched finding list (refs/fix).
 type FindingsJSON struct {
+	Provenance    *ScanProvenance   `json:"provenance,omitempty"`
 	SchemaVersion string            `json:"schemaVersion"`
 	Tool          ToolMeta          `json:"tool"`
 	GeneratedAt   time.Time         `json:"generatedAt"`

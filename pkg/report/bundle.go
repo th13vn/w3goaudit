@@ -16,6 +16,7 @@ import (
 
 // BundleOptions controls optional artifacts in a result folder.
 type BundleOptions struct {
+	Provenance *ScanProvenance
 	// HTML additionally emits the consolidated audit.html report.
 	HTML bool
 	// Now supplies the one UTC timestamp shared by every generated artifact in
@@ -162,7 +163,9 @@ func writeBundleData(dir string, db *types.Database, summary *SummaryReport, fin
 	if err := writeJSONFile(filepath.Join(dataDir, "overview.json"), BuildOverviewJSONAt(now, tool, summary, summary.Stats), "overview"); err != nil {
 		return err
 	}
-	if err := writeJSONFile(filepath.Join(dataDir, "findings.json"), BuildFindingsJSONAt(now, tool, findings), "findings"); err != nil {
+	findingsDoc := BuildFindingsJSONAt(now, tool, findings)
+	findingsDoc.Provenance = opts.Provenance
+	if err := writeJSONFile(filepath.Join(dataDir, "findings.json"), findingsDoc, "findings"); err != nil {
 		return err
 	}
 	if err := writeJSONFile(filepath.Join(dataDir, "diagnostics.json"), BuildDiagnosticsJSONAt(now, db), "diagnostics"); err != nil {

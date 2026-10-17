@@ -22,8 +22,13 @@ func TestAssignFindingFingerprintsUsesRelocatableIdentity(t *testing.T) {
 	if findings[0].FindingID != first.FindingID || findings[0].Fingerprint != first.Fingerprint {
 		t.Fatal("line movement changed relocatable fingerprints")
 	}
-	if findings[0].OccurrenceID == first.OccurrenceID {
-		t.Fatal("occurrence identity did not include a precise site")
+	if findings[0].OccurrenceID != first.OccurrenceID {
+		t.Fatal("line movement changed occurrence identity")
+	}
+	findings[0].Location.File = "/other/src/Vault.sol"
+	AssignFindingFingerprints(findings, "/other")
+	if findings[0].OccurrenceID != first.OccurrenceID {
+		t.Fatal("checkout relocation changed occurrence identity")
 	}
 }
 

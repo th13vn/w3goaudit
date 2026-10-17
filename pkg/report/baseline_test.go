@@ -14,6 +14,30 @@ func TestFindingBaselineCountsNewOccurrences(t *testing.T) {
 	}
 }
 
+func TestBaselineRejectsChangedRulesScopeAndCoverage(t *testing.T) {
+	base := &ScanProvenance{IdentityVersion: "2", CoreVersion: "core", ParserVersion: "parser", RulesDigest: "rules", FilterDigest: "filters", ScopeDigest: "scope"}
+	old := &BaselineDocument{Provenance: base, Findings: []*engine.Finding{{OccurrenceID: "old"}}}
+	for _, kind := range []string{"rules", "scope", "core", "coverage", "legacy"} {
+		next := *base
+		switch kind {
+		case "rules":
+			next.RulesDigest = "changed"
+		case "scope":
+			next.ScopeDigest = "changed"
+		case "core":
+			next.CoreVersion = "changed"
+		case "coverage":
+			next.DiagnosticLoss++
+		case "legacy":
+			next.IdentityVersion = ""
+		}
+		result := CompareFindingBaseline(nil, &next, old)
+		if result.Comparable || len(result.Resolved) > 0 || len(result.Unverified) != 1 {
+			t.Fatalf("%s false resolved: %+v", kind, result)
+		}
+	}
+}
+
 func TestLoadFindingBaselineReadsFindingsJSON(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "findings.json")
