@@ -99,6 +99,21 @@ func TestWorkflowYulFunctionLeaveAndEmptySwitchCase(t *testing.T) {
 	}
 }
 
+func TestWorkflowBindingKeepsGroupingAndLoopUpdates(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {uint value;function run(uint x) external {helper(x+1);for(uint i=0;i<x;i++){value=i;}} function helper(uint y) internal {require(y*2>3);} }`)
+	r := workflowRoot(t, db, "run")
+	var grouped, updated bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			grouped = grouped || strings.Contains(d.Expression, "(x + 1) * 2")
+			updated = updated || strings.Contains(d.Expression, "0 + 1")
+		}
+	}
+	if !grouped || !updated {
+		t.Fatalf("grouping/update lost: %+v", r.Flows)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")

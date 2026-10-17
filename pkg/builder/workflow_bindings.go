@@ -2,8 +2,11 @@ package builder
 
 import (
 	"github.com/th13vn/w3goaudit/pkg/types"
+	"regexp"
 	"strings"
 )
+
+var workflowAtomicValue = regexp.MustCompile(`^[a-zA-Z_$][a-zA-Z0-9_$]*$|^[0-9]+$|^(true|false)$`)
 
 func cloneWorkflowBindings(src map[string]string) map[string]string {
 	out := make(map[string]string, len(src))
@@ -50,6 +53,9 @@ func boundWorkflowExpression(n *types.ASTNode, owner string, env map[string]stri
 		text := boundWorkflowExpression(c, owner, env)
 		child := *c
 		if text != workflowExpression(c) {
+			if !workflowAtomicValue.MatchString(text) {
+				text = "(" + text + ")"
+			}
 			child = types.ASTNode{Kind: types.KindExprIdentifier, Name: text}
 		}
 		copy.Children[i] = &child
@@ -109,6 +115,19 @@ func (w *workflowWalk) bindCall(f *types.WorkflowFlow, n types.WorkflowNode, ast
 	f.Bindings = env
 }
 func (w *workflowWalk) bindAssignment(f *types.WorkflowFlow, n *types.ASTNode, owner string) {
+	if n != nil && n.Kind == types.KindExprUnaryOp && len(n.Children) == 1 {
+		op := n.GetAttributeString("operator")
+		lhs := n.Children[0]
+		if lhs.Kind == types.KindExprIdentifier && lhs.RefKind != "state_var" && (op == "++" || op == "--") {
+			old := boundWorkflowExpression(lhs, owner, f.Bindings)
+			symbol := "+"
+			if op == "--" {
+				symbol = "-"
+			}
+			f.Bindings[workflowValueKey(lhs, owner)] = "(" + old + " " + symbol + " 1)"
+		}
+		return
+	}
 	if n == nil || n.Kind != types.KindStmtAssign || len(n.Children) != 2 {
 		return
 	}
