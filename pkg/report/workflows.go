@@ -21,7 +21,8 @@ type WorkflowsJSON struct {
 
 type WorkflowRootJSON struct {
 	types.WorkflowRoot
-	FindingIndexes []int `json:"findingIndexes"`
+	FindingIndexes []int            `json:"findingIndexes"`
+	FlowFindings   map[string][]int `json:"flowFindings"`
 }
 
 func BuildWorkflowsJSON(db *types.Database, findings []*engine.Finding) *WorkflowsJSON {
@@ -34,12 +35,29 @@ func BuildWorkflowsJSON(db *types.Database, findings []*engine.Finding) *Workflo
 	doc.Available = true
 	doc.AnalysisComplete = db.AnalysisComplete() && workflowComplete(w)
 	doc.Graphs = w.Graphs
+	nodes := map[string]types.WorkflowNode{}
+	for _, g := range w.Graphs {
+		for _, n := range g.Nodes {
+			nodes[n.ID] = n
+		}
+	}
 	for _, root := range w.Roots {
-		r := WorkflowRootJSON{WorkflowRoot: root, FindingIndexes: []int{}}
+		r := WorkflowRootJSON{WorkflowRoot: root, FindingIndexes: []int{}, FlowFindings: map[string][]int{}}
 		file, contract, selector := types.ParseFunctionID(root.FunctionID)
 		for i, f := range findings {
 			if f != nil && f.Location.File == file && f.Location.Contract == contract && findingFunctionMatches(selector, f.Location.Function) {
 				r.FindingIndexes = append(r.FindingIndexes, i)
+			}
+			if f != nil {
+				for _, flow := range root.Flows {
+					for _, id := range flow.Steps {
+						n := nodes[id]
+						if n.Kind != "entry" && n.Kind != "exit" && findingNodeRangeMatches(f.Location, n.Range) {
+							r.FlowFindings[flow.ID] = append(r.FlowFindings[flow.ID], i)
+							break
+						}
+					}
+				}
 			}
 		}
 		doc.Roots = append(doc.Roots, r)

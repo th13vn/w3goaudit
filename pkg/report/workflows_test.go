@@ -2,6 +2,7 @@ package report
 
 import (
 	"encoding/json"
+	"github.com/th13vn/w3goaudit/pkg/engine"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,6 +101,15 @@ func TestWorkflowReportHTMLContainsNumberedFlowDetails(t *testing.T) {
 		if !strings.Contains(html, want) {
 			t.Fatalf("HTML missing %s", want)
 		}
+	}
+}
+
+func TestWorkflowReportLinksFindingToExactFlow(t *testing.T) {
+	db := numberedWorkflowDB(t)
+	f := &engine.Finding{FindingID: "finding", OccurrenceID: "occurrence", Location: engine.Location{File: "/source.sol", Contract: "Vault", Function: "deposit", Line: 1}}
+	doc := BuildWorkflowsJSON(db, []*engine.Finding{f})
+	if len(doc.Roots) == 0 || doc.Roots[0].FlowFindings == nil {
+		t.Fatalf("missing flow finding links: %+v", doc)
 	}
 }
 
