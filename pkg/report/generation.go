@@ -34,6 +34,19 @@ func publishBundleGeneration(stage, target string) error {
 		return err
 	}
 	if hadPrevious {
+		entries, _ := os.ReadDir(backup)
+		managed := map[string]bool{"README.md": true, "audit.md": true, "audit.html": true, "results.sarif": true, "data": true, "contracts": true, "summary.md": true, "overview.md": true, "findings.md": true, "overview.html": true, "findings.html": true, "corpus": true}
+		for _, entry := range entries {
+			if managed[entry.Name()] {
+				continue
+			}
+			destination := filepath.Join(target, entry.Name())
+			if _, err := os.Lstat(destination); os.IsNotExist(err) {
+				if err = os.Rename(filepath.Join(backup, entry.Name()), destination); err != nil {
+					return fmt.Errorf("published report but retained backup %s: %w", backup, err)
+				}
+			}
+		}
 		_ = os.RemoveAll(backup)
 	}
 	return nil

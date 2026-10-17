@@ -449,6 +449,23 @@ func TestWriteBundleWritesManifestOnlyAfterIndexedArtifacts(t *testing.T) {
 	}
 }
 
+func TestWriteBundlePublishPreservesUnmanagedFiles(t *testing.T) {
+	db := navFixtureDB()
+	summary := NewGenerator(db).GenerateSummary()
+	out := t.TempDir()
+	path := filepath.Join(out, "review-notes.txt")
+	if err := os.WriteFile(path, []byte("owner notes"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteBundle(out, db, summary, nil, ToolMeta{Name: "w3goaudit"}, BundleOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || string(raw) != "owner notes" {
+		t.Fatalf("unmanaged evidence lost: %s %v", raw, err)
+	}
+}
+
 func TestWriteBundleDoesNotFollowManagedArtifactSymlinks(t *testing.T) {
 	db := navFixtureDB()
 	summary := NewGeneratorWithOptions(db, GeneratorOptions{Now: func() time.Time { return time.Unix(0, 0) }}).GenerateSummary()
