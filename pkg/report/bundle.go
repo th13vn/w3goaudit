@@ -44,6 +44,25 @@ func bundleNow(opts BundleOptions) time.Time {
 // run.log is written separately because it is open for the whole CLI scan. The
 // canonical database lives only under data/ and remains reusable via --db.
 func WriteBundle(dir string, db *types.Database, summary *SummaryReport, findings []*engine.Finding, tool ToolMeta, opts BundleOptions) error {
+	parent := filepath.Dir(filepath.Clean(dir))
+	if err := os.MkdirAll(parent, 0755); err != nil {
+		return err
+	}
+	stage, err := os.MkdirTemp(parent, ".w3goaudit-stage-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	if err := writeBundleInPlace(stage, db, summary, findings, tool, opts); err != nil {
+		return err
+	}
+	if err := publishBundleGeneration(stage, dir); err != nil {
+		return err
+	}
+	return nil
+}
+
+func writeBundleInPlace(dir string, db *types.Database, summary *SummaryReport, findings []*engine.Finding, tool ToolMeta, opts BundleOptions) error {
 	if db == nil {
 		return fmt.Errorf("writing report bundle: nil database")
 	}

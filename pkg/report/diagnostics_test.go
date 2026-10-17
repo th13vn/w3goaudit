@@ -444,8 +444,8 @@ func TestWriteBundleWritesManifestOnlyAfterIndexedArtifacts(t *testing.T) {
 	if err := WriteBundle(out, db, summary, nil, ToolMeta{Name: "w3goaudit"}, BundleOptions{}); err == nil {
 		t.Fatal("expected overlong contract report write failure")
 	}
-	if _, err := os.Stat(manifestPath); !os.IsNotExist(err) {
-		t.Fatalf("manifest survived a failed rewrite and may index a partial bundle: %v", err)
+	if raw, err := os.ReadFile(manifestPath); err != nil || string(raw) != "stale manifest" {
+		t.Fatalf("last-good manifest was not preserved: %s %v", raw, err)
 	}
 }
 

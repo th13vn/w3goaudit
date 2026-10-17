@@ -42,7 +42,7 @@ Reader -> Builder -> Database -> Engine -> Report
 - Source columns are one-based Unicode code points. Byte offsets are zero-based UTF-8 ranges. Both end positions are half-open and neither is an LSP position.
 - Exact contract identity is absPath#Contract; function identity includes the canonical selector. Never resolve duplicate names by map order.
 - Parse loss is loud. parse.recovered and parse.skipped diagnostics appear in stderr and report output. --strict-parse fails before report generation.
-- Output cannot overlap the selected source scope, including symlink aliases. Managed report paths are reset before exclusive creation.
+- Output cannot overlap the selected source scope, including symlink aliases. Reports render into a sibling stage before publishing with a rollback backup; managed paths are created exclusively inside that stage.
 - WQL is canonical select/from/where, or one-level and/or composition. Unknown keys, merge keys, malformed required values, and unsupported aliases fail closed.
 - Template loading is fail-closed unless lenient loading is explicitly enabled.
 - The scanner has no model transport, credentials, AI callback, or AI review artifact. It emits deterministic evidence for external consumers.

@@ -10,6 +10,7 @@ contract deep dives, extraction bundles, and manifest indexing.
 |---|---|
 | generator.go | Top-level report orchestration |
 | bundle.go | Result-folder creation and managed paths |
+| generation.go | Staged report publication and rollback while retaining the caller-owned run log |
 | manifest.go | Artifact index, counts, versions, references |
 | folder_docs.go, project_docs.go, contract_docs.go, workflow_render.go | Markdown reports and numbered workflow audit sections |
 | markdown.go, html.go, audit_html.go, workflow_html.go | Human-readable Markdown/HTML rendering; call graphs are human-only |
@@ -38,7 +39,7 @@ to srcRoot; absolute checkout paths do not belong in portable artifacts.
 
 Finding locations identify the matched statement by default. Entry hops travel
 in entryPoint and reachability. SARIF declares columnKind unicodeCodePoints.
-Managed paths are reset before exclusive creation. The output folder cannot
+Managed paths are created in a sibling stage and published with rollback. The output folder cannot
 overlap the source scope.
 
 Markdown and optional HTML retain Mermaid call graphs for human viewing.
