@@ -28,6 +28,25 @@ func (b *Builder) bindWorkflowFreeCalls() {
 				}
 				candidates = append(candidates, free)
 			}
+			if len(candidates) > 1 {
+				typed := []*types.Function{}
+				for _, candidate := range candidates {
+					matches := true
+					for i, arg := range args {
+						actual := arg.GetAttributeString("type")
+						if actual == "" || types.NormalizeType(actual, nil) != types.NormalizeType(candidate.Parameters[i].TypeName, nil) {
+							matches = false
+							break
+						}
+					}
+					if matches {
+						typed = append(typed, candidate)
+					}
+				}
+				if len(typed) == 1 {
+					candidates = typed
+				}
+			}
 			if len(candidates) == 1 {
 				target := candidates[0]
 				n.RefID = types.MakeFunctionID(target.SourceFile, "$file", target.Selector)

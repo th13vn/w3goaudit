@@ -277,6 +277,20 @@ func TestWorkflowNamespaceFreeFunctionImport(t *testing.T) {
 	}
 }
 
+func TestWorkflowFreeFunctionOverloadUsesKnownArgumentType(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; function choose(bool x) pure returns(bool){return x;} function choose(uint x) pure returns(bool){return x>0;} contract C {uint value;function run(bool x) external {if(choose(x))value=1;}}`)
+	r := workflowRoot(t, db, "run")
+	var bound bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			bound = bound || d.Expression == "x"
+		}
+	}
+	if !bound {
+		t.Fatalf("typed overload unresolved: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")
