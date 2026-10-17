@@ -289,12 +289,15 @@ func (w *workflowWalk) visit(id string, layer int, stack []workflowFrame, f type
 		return
 	}
 	if n.Kind == "call" && n.TargetID != "" && !types.IsOutgoingCall(n.ASTKind) {
-		if callee, ok := w.graphs[n.TargetID]; ok {
+		targetID := w.runtimeCallTarget(n.TargetID, w.asts[id])
+		if callee, ok := w.graphs[targetID]; ok {
 			for _, e := range edges {
 				child := cloneWorkflowFlow(f)
 				key := workflowCallValueKey(w.asts[id], w.owner[id])
 				frames := append(append([]workflowFrame(nil), stack...), workflowFrame{node: e.To, layer: layer, depth: depth, bindings: cloneWorkflowBindings(f.Bindings), returnKey: key})
-				w.bindCall(&child, n, w.asts[id])
+				callNode := n
+				callNode.TargetID = targetID
+				w.bindCall(&child, callNode, w.asts[id])
 				w.visit(callee.EntryID, -1, frames, child, visiting, depth+1)
 			}
 			return
