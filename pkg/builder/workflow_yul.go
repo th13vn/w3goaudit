@@ -7,7 +7,7 @@ func workflowBindYulAST(n *types.ASTNode, bindings map[string]*types.ASTNode) *t
 		return nil
 	}
 	if n.Kind == types.KindExprIdentifier {
-		if value := bindings[n.Name]; value != nil {
+		if value := bindings[n.Name]; value != nil && n.RefKind != "local_var" {
 			return value
 		}
 	}

@@ -133,7 +133,7 @@ func (w *workflowWalk) bindAssignment(f *types.WorkflowFlow, n *types.ASTNode, o
 		}
 		return
 	}
-	if n == nil || n.Kind != types.KindStmtAssign || len(n.Children) != 2 {
+	if n == nil || (n.Kind != types.KindStmtAssign && !(n.Kind == types.KindDeclVariable && n.GetAttributeBool("assembly"))) || len(n.Children) != 2 {
 		return
 	}
 	lhs, rhs := n.Children[0], n.Children[1]

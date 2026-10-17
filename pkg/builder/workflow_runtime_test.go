@@ -242,6 +242,21 @@ func TestWorkflowYulParameterMutationDoesNotRewriteCaller(t *testing.T) {
 	}
 }
 
+func TestWorkflowYulLocalShadowDoesNotReplaceCallerInput(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C {function run(uint x) external {assembly {function work(v){ {let v:=0 if v {sstore(0,1)}} if v {sstore(1,2)}} work(x)}}}`)
+	r := workflowRoot(t, db, "run")
+	var inner, outer bool
+	for _, f := range r.Flows {
+		for _, d := range f.Conditions {
+			inner = inner || d.Expression == "0"
+			outer = outer || d.Expression == "x"
+		}
+	}
+	if !inner || !outer {
+		t.Fatalf("Yul lexical binding lost: %+v", r)
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")
