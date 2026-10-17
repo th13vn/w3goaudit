@@ -10,15 +10,17 @@ import (
 const maxWorkflowNodes = 4096
 
 type workflowBuilder struct {
-	graph      types.WorkflowGraph
-	file       string
-	source     string
-	sequence   int
-	limited    bool
-	depth      int
-	asts       map[string]*types.ASTNode
-	breakTo    string
-	continueTo string
+	graph        types.WorkflowGraph
+	file         string
+	source       string
+	sequence     int
+	limited      bool
+	depth        int
+	asts         map[string]*types.ASTNode
+	breakTo      string
+	continueTo   string
+	yulFunctions map[string]*types.ASTNode
+	yulReturns   []string
 }
 
 // buildWorkflowFacts adds shared source-body graphs only. Runtime flow pages
@@ -247,7 +249,24 @@ func (b *workflowBuilder) statement(n *types.ASTNode, next string) string {
 	}
 	switch n.Kind {
 	case types.KindDeclFunction, types.KindDeclModifier, types.KindStmtBlock, types.KindStmtUnchecked, types.KindAsmBlock:
+		if b.yulFunctions == nil {
+			b.yulFunctions = map[string]*types.ASTNode{}
+		}
+		for _, child := range n.Children {
+			if child != nil && child.Kind == "decl.yul_function" {
+				b.yulFunctions[child.Name] = child
+			}
+		}
 		return b.statements(n.Children, next)
+	case "decl.yul_function":
+		return next
+	case "stmt.leave":
+		if len(b.yulReturns) > 0 {
+			id := b.addNode("leave", n)
+			b.edge(id, b.yulReturns[len(b.yulReturns)-1], "return", "", "")
+			return id
+		}
+		return b.operation(n, next)
 	case types.KindStmtIf:
 		if n.GetAttributeBool("assembly") {
 			return b.assemblyBranch(n, next)
@@ -300,6 +319,24 @@ func (b *workflowBuilder) statement(n *types.ASTNode, next string) string {
 }
 
 func (b *workflowBuilder) operation(n *types.ASTNode, next string) string {
+	if fn := b.yulFunctions[n.Name]; n.Kind == types.KindAsmOperation && fn != nil {
+		if len(b.yulReturns) >= 12 {
+			id := b.addNode("unknown", n)
+			b.omit("workflow.yul_call_depth", id, n, "Yul call expansion limit")
+			return id
+		}
+		id := b.addNode("yul-call", n)
+		b.yulReturns = append(b.yulReturns, next)
+		body := next
+		for _, child := range fn.Children {
+			if child.Kind != types.KindDeclParameter {
+				body = b.statement(child, body)
+			}
+		}
+		b.yulReturns = b.yulReturns[:len(b.yulReturns)-1]
+		b.edge(id, body, "call", "", "")
+		return b.inputs(n.Children, id)
+	}
 	if n.Kind == types.KindAsmSelfdestruct || n.Kind == types.KindCallBuiltinSelfdestruct || n.Name == "stop" && n.Kind == types.KindAsmOperation {
 		return b.addNode("halt", n)
 	}

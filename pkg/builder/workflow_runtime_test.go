@@ -84,6 +84,21 @@ func TestWorkflowFreeFunctionsHaveOwnInventoryAndCallRoutes(t *testing.T) {
 	}
 }
 
+func TestWorkflowYulFunctionLeaveAndEmptySwitchCase(t *testing.T) {
+	db := buildFromSource(t, `pragma solidity ^0.8.20; contract C { function run(uint x) external {assembly {function work(v) {if v {leave} sstore(0,1)} work(x) switch x case 0 {} default {sstore(1,2)} }}}`)
+	r := workflowRoot(t, db, "run")
+	if len(r.Flows) < 4 {
+		t.Fatalf("missing Yul function/empty case routes: %+v", r)
+	}
+	for _, f := range r.Flows {
+		for _, o := range f.Omissions {
+			if o.Code == "workflow.yul_function_context_unknown" || o.Code == "workflow.control_unsupported" {
+				t.Fatalf("Yul function unresolved: %+v", f)
+			}
+		}
+	}
+}
+
 func TestWorkflowRuntimeNumbersDistinctAccumulatedRoutes(t *testing.T) {
 	db := buildFromSource(t, "pragma solidity ^0.8.20; contract Routes { bool paused; uint balance; function deposit(uint amount, bool stake) external { if (paused) revert(); if (amount == 0) return; if (stake) balance += amount; else balance += amount / 2; } }")
 	r := workflowRoot(t, db, "deposit")

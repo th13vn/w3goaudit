@@ -606,6 +606,24 @@ func (b *ASTBuilder) buildAssemblyOperationInner(op ast.Node) *types.ASTNode {
 			return types.NewASTNode("stmt." + o.Name)
 		}
 		return b.buildAssemblyIdentifier(o.Name)
+	case *ast.Identifier:
+		if o.Name == "break" || o.Name == "continue" || o.Name == "leave" {
+			return types.NewASTNode("stmt." + o.Name)
+		}
+		return b.buildAssemblyIdentifier(o.Name)
+	case *ast.AssemblyFunctionDefinition:
+		node := types.NewASTNode("decl.yul_function")
+		node.Name = o.Name
+		for _, arg := range o.Arguments {
+			p := types.NewASTNode(types.KindDeclParameter)
+			p.Name = arg.Name
+			node.AddChild(p)
+		}
+		if o.Body != nil {
+			body := b.buildAssemblyBlockNode(o.Body)
+			node.AddChild(body)
+		}
+		return node
 	case *ast.AssemblyLiteral:
 		return buildAssemblyLiteral(o)
 	case *ast.AssemblyLocalDefinition:
@@ -776,6 +794,11 @@ func (b *ASTBuilder) buildAssemblySwitchCases(node *types.ASTNode, statement *as
 		b.restoreAssemblyFlowState(inputState)
 		caseStart := len(node.Children)
 		b.buildAssemblyBlock(node, currentCase.Body)
+		if len(node.Children) == caseStart {
+			empty := types.NewASTNode(types.KindStmtBlock)
+			b.locator.apply(empty, currentCase.Body)
+			node.AddChild(empty)
+		}
 		for _, child := range node.Children[caseStart:] {
 			child.SetAttribute("workflow_case", strconv.Itoa(len(caseNodes)))
 			if currentCase.Default {
