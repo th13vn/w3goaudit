@@ -3,22 +3,20 @@ package engine
 import (
 	"path/filepath"
 	"testing"
-
-	"github.com/th13vn/w3goaudit/pkg/builder"
-	"github.com/th13vn/w3goaudit/pkg/reader"
 )
 
 func TestOfficialDelegatecallFindsUserControlledStructFieldForwardedThroughHelper(t *testing.T) {
-	root := repoRoot(t)
-	sources, err := reader.New().Read(filepath.Join(root, "scripts/benchmark/fixtures/decurity-semgrep-inspired/delegatecall-struct-forward.sol"))
-	if err != nil {
-		t.Fatalf("read fixture: %v", err)
-	}
-	b := builder.New()
-	if _, err := b.Build(sources); err != nil {
-		t.Fatalf("build database: %v", err)
-	}
-	tmpl, err := LoadTemplate(filepath.Join(root, "templates/official/critical/delegatecall-user-input.yaml"))
+	b := buildDBFromSource(t, `pragma solidity ^0.8.20;
+struct DelegatecallReq { address target; bytes data; }
+contract VulnerableDelegatecallStruct {
+ function exec(DelegatecallReq calldata req) external { _run(req); }
+ function _run(DelegatecallReq calldata req) internal { (bool ok, ) = req.target.delegatecall(req.data); require(ok); }
+}
+contract SafeDelegatecallStruct {
+ address public immutable plugin; constructor(address p) { plugin=p; }
+ function exec(bytes calldata data) external { (bool ok, ) = plugin.delegatecall(data); require(ok); }
+}`)
+	tmpl, err := LoadTemplate(filepath.Join(repoRoot(t), "templates/official/critical/delegatecall-user-input.yaml"))
 	if err != nil {
 		t.Fatalf("load official template: %v", err)
 	}

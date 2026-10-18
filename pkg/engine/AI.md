@@ -56,6 +56,8 @@ SARIF uses Unicode-code-point columns and exact hop files.
 ## Change checklist
 
 Add vulnerable, safe, ambiguous, and unresolved fixtures for detector behavior.
+Official detector regressions must not require the ignored maintainer benchmark
+harness. Keep their minimal source fixtures inline or in tracked fixture lanes.
 Run focused WQL tests, official-pack parity, source/cache parity, and full gates.
 Update docs/wql-syntax.md, templates/AI.md, and output docs when language or
 evidence changes.
