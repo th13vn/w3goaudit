@@ -5,10 +5,11 @@
 
 A Go-based CLI & SDK for auditing Solidity smart contracts using rule-based templates with WQL query language.
 
-Current release: W3GoAudit `v0.7.0` with the 20-detector official template
-pack `v3.0.1`. Pack `v3.0.1` requires W3GoAudit `v0.7.0` or newer. The
-paired v0.7.0 engine is recommended for the latest parser, reader, and evidence
-fixes.
+Next release candidate: W3GoAudit `v0.8.0` with the unchanged 20-detector
+official template pack `v3.0.1` and W3Solidity `v0.2.0`. Pack `v3.0.1` still
+requires core `v0.7.0` or newer. Numbered workflows, bounded evidence and CI
+baselines need the new binary, not `--update-templates`. See the
+[upgrade notes](docs/upgrade-0.8.md) before reusing cached results.
 
 ---
 
@@ -545,8 +546,7 @@ The contract database contains:
 
 ## Testing
 
-Development uses the exact Go version declared by `go.mod` (currently
-Go 1.26.5). This security-driven floor includes the standard-library fixes
+Development uses the Go security floor declared by `go.mod`. This includes the standard-library fixes
 required by govulncheck. Before release, run formatting, `go mod tidy -diff`,
 vet, staticcheck, cyclomatic complexity, Markdown links,
 normal/race/shuffled tests, host and Linux ARM64 builds, govulncheck, a full

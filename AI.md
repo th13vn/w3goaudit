@@ -34,7 +34,7 @@ Reader -> Builder -> Database -> Engine -> Report
 
 ## Current invariants
 
-- Core v0.7.0 pairs with official pack v3.0.1. Private candidate and incident lanes are ignored, not embedded, and excluded from published history and release archives.
+- Core v0.8.0 pairs with unchanged official pack v3.0.1 and W3Solidity v0.2.0. Output schema remains 2.0.0. Private candidate and incident lanes are ignored, not embedded, and excluded from published history and release archives.
 
 - The root command is the scan: w3goaudit path. There is no scan subcommand.
 - Use the Go version declared in go.mod. Do not duplicate it in scripts or docs.
@@ -51,6 +51,7 @@ Reader -> Builder -> Database -> Engine -> Report
 - Workflow audit facts are versioned and include numbered per-function flow pages with conditions, steps and observed state reads/writes. Current runtime coverage remains limited. Human call graphs stay in Markdown/HTML; AI and extension consumers use structured workflow records.
 - Workflows bind direct scalar calls/returns and expand zero/one loop iterations, Yul branches and source-unit functions. Bounded routes are structural evidence, not an exhaustive EVM feasibility proof. Evidence joins external boundaries by exact source spans.
 - CI baseline comparisons record rule/filter/source-scope/version provenance. Coverage regression or missing metadata cannot imply a resolved finding.
+- Contract function sequences follow exact resolved internal helpers. Contract joins do not prove guard dominance, same-pool identity or economic exploitability.
 
 ## Documentation map
 

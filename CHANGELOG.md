@@ -4,6 +4,59 @@ All notable changes to w3goaudit are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/). Output changes note the `data/*.json`
 `schemaVersion`.
 
+## v0.8.0 - 2026-10-18
+
+Release candidate. Output schema 2.0.0 and existing CLI/SDK signatures remain
+compatible. This release adds numbered workflows, bounded evidence queries and
+opt-in CI baseline policy. It pairs with unchanged official template pack
+v3.0.1 and W3Solidity v0.2.0. Install the new binary for these changes;
+--update-templates cannot deliver engine or editor changes. The competitive
+regression gate remains 109 TP / 40 FP / 0 FN with no failed cases; the official
+fixture gate remains 81. The prior real-corpus 416 to 208 result was not rerun
+for this release and is not a new measurement.
+
+### Added
+
+- Versioned workflow facts and data/workflows.json with numbered function
+  routes, conditions, ordered source steps, state accesses, results and explicit
+  omissions. Markdown and optional offline HTML retain contract/function call
+  graphs and display flow audits. Machine consumers use typed records.
+- Bounded extract evidence packets for function, contract, state, flow, finding
+  and occurrence targets, with deduplicated source citations, exact external
+  boundary references and source/query-bound continuation cursors.
+- Relocatable finding/occurrence fingerprints and SARIF partial identities.
+  --baseline and --fail-on-new compare provenance and coverage before calling
+  disappeared occurrences resolved. Incomplete analysis fails closed for the
+  opt-in CI policy. Default scan exit behavior is unchanged.
+- W3Solidity's Workflow Audit view uses stored flow IDs and source navigation.
+  Exact per-flow finding links do not assign every root finding to all routes.
+
+### Changed
+
+- Direct scalar/helper bindings, named/tuple returns, exact runtime overrides,
+  source-unit functions, bounded loops and Yul control contribute structural
+  workflow evidence. These are not exhaustive EVM path or exploit proofs.
+- Primary extract help focuses on overview, source, evidence and diff. Legacy
+  extract commands remain callable but hidden/deprecated. Old caches without
+  workflow facts report unavailable capability. Rebuild from source for the
+  new facts. See [upgrade notes](docs/upgrade-0.8.md).
+- The Go security build floor is raised in go.mod to the patched release
+  toolchain. User-facing docs refer to go.mod rather than copying the version.
+
+### Fixed
+
+- Staged report publication preserves the previous generation and caller-owned
+  run.log if replacement fails.
+- Workflow evidence retains Yul call effects, deployment initializers/base
+  constructors, runtime truncation provenance and bounded paging metadata.
+- Contract-scope sequences on exact function declarations now follow resolved
+  internal helpers with the correct owning file, spans and argument taint.
+- W3Solidity rejects exit-zero scans without a new manifest or required data,
+  malformed/incompatible output, missing declared files and data paths outside
+  the new generation. Cancellation and spawn failures retain old output; an
+  already-cancelled request never spawns. Restricted Mode is explicitly
+  unsupported. These fixes require the new VSIX.
+
 ## v0.7.0 - 2026-10-13
 
 This release keeps output schema 2.0.0 and the existing CLI and SDK contracts.

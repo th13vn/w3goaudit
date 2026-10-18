@@ -29,7 +29,7 @@ The command composes Reader, Builder, Database, Engine, and Report.
 - Matched-node location is the default; verifier is the compatibility alternative.
 - Extract help lists overview/source/evidence/diff. Older commands remain hidden and deprecated for compatibility. Evidence supports function, contract, state, flow, finding and occurrence targets, plus source-bound pagination cursors.
 - `--baseline` and `--fail-on-new` are opt-in DevSecOps policy controls. Default scans retain existing exit behavior.
-- Version in root.go is the single version source; current release is v0.7.0, paired with template pack v3.0.1.
+- Version in root.go is the single version source; next release is v0.8.0, paired with unchanged template pack v3.0.1 and W3Solidity v0.2.0.
 
 ## Change checklist
 

@@ -1010,9 +1010,8 @@ lockfile.
 
 ## Dependencies
 
-Build with the exact toolchain declared by `go.mod` (currently Go 1.26.5).
-This is a security-driven floor: govulncheck's reachable standard-library
-advisories require fixes available in Go >=1.25.12.
+Build with the security floor declared by `go.mod` or a newer patched toolchain.
+Run govulncheck against the toolchain used for the release binary.
 
 ### Direct Dependencies
 

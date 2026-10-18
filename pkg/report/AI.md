@@ -58,7 +58,7 @@ conditions, ordered steps, result, state reads/writes, and explicit limits.
 
 ## Change checklist
 
-The release documentation gate in docs_layout_test.go pins the current v0.7.0
+The release documentation gate in docs_layout_test.go pins the v0.8.0 candidate
 CLI version and changelog heading alongside result-layout promises.
 workflow_baseline_test.go keeps the safe workflow fixture finding-free and
 checks write/view overview roots before numbered workflow output is added.

@@ -13,7 +13,7 @@ the matching ignored test-data/ folders.
 - test/: engine feature and language fixtures.
 - embed.go: embeds the official pack for offline fallback.
 
-Core v0.7.0 embeds the same 20-detector official tree published as pack v3.0.1.
+Core v0.8.0 embeds the same 20-detector official tree published as pack v3.0.1.
 The pack requires v0.7.0 for the intentional_divide_rounding semantic matcher.
 
 ## Authoring contract

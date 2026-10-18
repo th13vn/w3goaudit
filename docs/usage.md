@@ -27,9 +27,8 @@ Complete guide for using W3GoAudit as a CLI tool and Go SDK.
 
 ### Prerequisites
 
-- The exact Go version declared by `go.mod` (currently **Go 1.26.5**; also
-  required for `--update`). This is a security-driven toolchain floor: the
-  standard-library advisory fixes required by govulncheck need Go >=1.25.12.
+- The Go security floor declared by `go.mod`, also required for `--update`.
+  Use that version or a newer security-patched toolchain.
 - **Git** only if building from a clone
 
 ### Install via Go (recommended)

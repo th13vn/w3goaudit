@@ -16,10 +16,9 @@ with a YAML-based detection language (WQL). The most valuable contributions are
 
 ## Dev setup
 
-Use the Go version declared by `go.mod` (currently Go 1.26.5); local and
+Use the Go security floor declared by `go.mod`; local and
 external automation should read the same file rather than maintaining a second
-version string. This is a security-driven minimum: the standard-library fixes
-required by govulncheck need Go >=1.25.12.
+version string. Use that version or a newer patched toolchain and rerun govulncheck.
 
 ```bash
 git clone https://github.com/th13vn/w3goaudit
