@@ -36,6 +36,8 @@ vulnerable shape.
 Official pack loading is fail-closed. Every detector needs vulnerable, safe,
 structural, ambiguous, and unresolved controls where relevant. Validate source-
 built and cached-database scans and inspect deterministic evidence.
+Contract function sequences expand exact internal helper bodies; broad contract
+joins still do not prove guard dominance, pool identity or economic exploitability.
 
 Transaction-context templates match only proven loop-scoped msg.value effects;
 unknown or conditional provenance stays silent. External-boundary templates

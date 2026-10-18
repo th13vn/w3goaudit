@@ -203,10 +203,34 @@ func (e *Engine) verifySeq(node *types.ASTNode, rules []Rule) bool {
 		e.verifyInterproceduralSequence(fn, e.currentContract, e.currentTaintEnv, rules) {
 		return true
 	}
+	if e.currentFunction == nil && node.Kind == types.KindDeclFunction {
+		if fn, owner := e.contractSequenceFunction(node); fn != nil {
+			return e.verifyInterproceduralSequence(fn, owner, e.buildFunctionTaintEnv(fn, nil), rules)
+		}
+	}
 	plan := newSequencePlan()
 	builder := sequencePlanBuilder{engine: e, plan: plan}
 	builder.buildChildren(node, nil, nil, nil, 0, ipPath{}, nil, builder.newASTOccurrence())
 	return e.findSequenceInEvents(plan, rules, nil, make(map[int]bool))
+}
+
+// Contract queries use cloned declaration trees. Resolve a function clone by
+// exact owner file and complete declaration span, not its possibly overloaded
+// or inherited display name, before following its real internal call edges.
+func (e *Engine) contractSequenceFunction(node *types.ASTNode) (*types.Function, *types.Contract) {
+	if e.currentContract == nil || node == nil {
+		return nil, nil
+	}
+	for _, owned := range e.activeContractFunctions(e.currentContract) {
+		fn := owned.fn
+		if node.Name == fn.Name && node.GetAttributeString("source_file") == owned.owner.SourceFile &&
+			node.StartByte == fn.StartByte && node.EndByte == fn.EndByte &&
+			node.StartLine == fn.StartLine && node.EndLine == fn.EndLine &&
+			node.StartCol == fn.StartCol && node.EndCol == fn.EndCol {
+			return fn, owned.owner
+		}
+	}
+	return nil, nil
 }
 
 type sequenceEvent struct {

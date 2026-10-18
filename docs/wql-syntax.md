@@ -390,6 +390,13 @@ its body. A modifier name by itself is descriptive only and does not
 automatically imply access control; access-control presets require their own
 authorization proof.
 
+At contract scope, a `sequence` attached to one exact function declaration
+follows that function's resolved internal helpers with argument taint, as at
+function scope. It resolves cloned declarations by their owning file and full
+source span. A contract-wide `has` still does not establish execution order,
+and a sequence match is structural evidence, not a proof that a guard dominates
+every route or that all call arguments are equal.
+
 ### Semantic presets
 
 Semantic checks use the same `preset:` matcher as the built-in scalar presets.

@@ -29,6 +29,9 @@ and match are internal evaluator concepts.
 and joins labeled branches at one scope and requires a positive reportable anchor.
 or executes branches as a union and deduplicates only the same precise site.
 Contract scopes match a synthetic contract declaration with resolved functions.
+Sequences on an exact contract function declaration use that declaration's real
+function, owner, call edges and taint environment to expand internal helpers.
+Contract-wide descendant searches do not imply same-path execution or dominance.
 Regex can refine AST evidence but cannot be its only provenance.
 
 ## Finding contract
