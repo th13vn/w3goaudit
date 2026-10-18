@@ -2,9 +2,10 @@ package engine
 
 import (
 	"encoding/json"
-	"github.com/th13vn/w3goaudit/pkg/types"
 	"sort"
 	"testing"
+
+	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
 func TestContractFunctionSequencesFollowExactHelpers(t *testing.T) {
@@ -22,6 +23,15 @@ contract ChecksAfter is Base {
 }
 contract DoesNotCheck is Base {
  function execute(address target) external { target.call(""); }
+}
+abstract contract DispatchBase {
+ IRegistry public registry;
+ function check(address target) internal view virtual { require(registry.accepts(target)); }
+ function execute(address target) external { check(target); target.call(""); }
+}
+contract InheritsCheck is DispatchBase {}
+contract OverridesCheck is DispatchBase {
+ function check(address) internal view override {}
 }`).GetDatabase()
 	tmpl, err := ParseTemplate(`meta: {id: HELPER-ORDER, severity: LOW}
 query:
@@ -41,13 +51,18 @@ query:
 		t.Fatal(err)
 	}
 	check := func(db *types.Database) {
+		for name, want := range map[string]bool{"UsesHelper": true, "ChecksAfter": false, "DoesNotCheck": false, "InheritsCheck": true, "OverridesCheck": false} {
+			if got := New(db).VerifyAtContract(db.GetContractByName(name), tmpl.Query.Match); got != want {
+				t.Fatalf("contract %s match=%v, want %v", name, got, want)
+			}
+		}
 		var got []string
 		for _, f := range New(db).Execute(tmpl) {
 			got = append(got, f.Location.Contract)
 		}
 		sort.Strings(got)
-		if len(got) != 1 || got[0] != "UsesHelper" {
-			t.Fatalf("findings=%v, want UsesHelper only", got)
+		if len(got) != 2 || got[0] != "DispatchBase" || got[1] != "UsesHelper" {
+			t.Fatalf("findings=%v, want inherited DispatchBase and UsesHelper only", got)
 		}
 	}
 	check(db)

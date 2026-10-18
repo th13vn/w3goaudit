@@ -204,8 +204,8 @@ func (e *Engine) verifySeq(node *types.ASTNode, rules []Rule) bool {
 		return true
 	}
 	if e.currentFunction == nil && node.Kind == types.KindDeclFunction {
-		if fn, owner := e.contractSequenceFunction(node); fn != nil {
-			return e.verifyInterproceduralSequence(fn, owner, e.buildFunctionTaintEnv(fn, nil), rules)
+		if fn, _ := e.contractSequenceFunction(node); fn != nil {
+			return e.verifyInterproceduralSequence(fn, e.currentContract, e.buildFunctionTaintEnv(fn, nil), rules)
 		}
 	}
 	plan := newSequencePlan()
