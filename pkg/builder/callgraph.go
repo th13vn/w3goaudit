@@ -1042,27 +1042,35 @@ func (cgb *CallGraphBuilder) resolveLibraryCall(funcName string, receiverType ty
 	matched := make(map[string]*types.Contract)
 	for _, scope := range cgb.db.LinearizedContracts(cgb.currentContract) {
 		for _, directive := range scope.UsingDirectives {
-			libraryName := directive.Library
-			if libraryName == "" && len(directive.Functions) > 0 {
-				libraryName = directive.Functions[0]
-				if dot := strings.LastIndex(libraryName, "."); dot > 0 {
-					libraryName = libraryName[:dot]
-				}
-			}
 			if !usingDirectiveMatches(directive.ForType, receiverType) {
 				continue
 			}
-			library, exact := cgb.db.ResolveContractNameExact(libraryName, scope.SourceFile)
-			if !exact {
-				for _, candidate := range cgb.db.FindContractsByName(libraryName) {
-					if cgb.libraryHasExtensionCandidate(candidate, funcName, receiverType, argCount) {
-						return libraryResolution{identityAmbiguous: libraryName}
+			names := []string{directive.Library}
+			if len(directive.Functions) > 0 {
+				names = nil
+				for _, function := range directive.Functions {
+					dot := strings.LastIndex(function, ".")
+					if dot > 0 && function[dot+1:] == funcName {
+						names = append(names, function[:dot])
 					}
 				}
-				continue
 			}
-			if cgb.libraryHasExtensionCandidate(library, funcName, receiverType, argCount) {
-				matched[library.ID] = library
+			for _, libraryName := range names {
+				if libraryName == "" {
+					continue
+				}
+				library, exact := cgb.db.ResolveContractNameExact(libraryName, scope.SourceFile)
+				if !exact {
+					for _, candidate := range cgb.db.FindContractsByName(libraryName) {
+						if cgb.libraryHasExtensionCandidate(candidate, funcName, receiverType, argCount) {
+							return libraryResolution{identityAmbiguous: libraryName}
+						}
+					}
+					continue
+				}
+				if cgb.libraryHasExtensionCandidate(library, funcName, receiverType, argCount) {
+					matched[library.ID] = library
+				}
 			}
 		}
 	}

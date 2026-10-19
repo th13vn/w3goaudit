@@ -2,6 +2,7 @@ package builder
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -9,33 +10,72 @@ import (
 	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
-func TestMezoStorageStructUsingCallsResolveExactContextLibrary(t *testing.T) {
-	root := filepath.Join("..", "..", "test-data", "incidents", "mezo-vebtc-library-erc2771.sol")
-	root, _ = filepath.Abs(root)
-	sources, err := reader.New().Read(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := New().Build(sources)
-	if err != nil {
-		t.Fatal(err)
-	}
-	libID := types.MakeContractID(root, "MezoVeERC2771Context")
-	for _, name := range []string{"Vuln_MezoNFT", "Vuln_UsingListNFT"} {
-		c := db.GetContractByID(types.MakeContractID(root, name))
+func TestStorageStructSelfAndFunctionListExactCalls(t *testing.T) {
+	db, file := buildSourceText(t, `pragma solidity ^0.8.20;
+library State { struct Store { uint256 x; } }
+library Context { function sender(State.Store storage self) internal view returns(address) { self; return msg.sender; } function unlisted(State.Store storage self) internal { self.x++; } }
+library Other { function update(State.Store storage self) internal { self.x++; } }
+library Logic { using Context for State.Store; function run(State.Store storage self) external {self.sender();} }
+library Listed { using {Other.update, Context.sender} for State.Store; function run(State.Store storage self) external {self.sender();} function missing(State.Store storage self) external {self.unlisted();} }
+`)
+	libID := types.MakeContractID(file, "Context")
+	for _, name := range []string{"Logic", "Listed"} {
+		c := db.GetContractByID(types.MakeContractID(file, name))
 		if c == nil {
 			t.Fatalf("missing %s", name)
 		}
-		fn := findFunction(t, c, "safeTransferFrom")
+		fn := findFunction(t, c, "run")
 		found := false
 		for _, call := range fn.Calls {
-			if call.Target == "_msgSender" && call.Resolved && call.CallType == types.CallTypeLibrary && call.ResolvedContractID == libID {
+			if call.Target == "sender" && call.Resolved && call.CallType == types.CallTypeLibrary && call.ResolvedContractID == libID {
 				found = true
 			}
 		}
 		if !found {
 			t.Fatalf("%s calls=%+v, want exact context library", name, fn.Calls)
 		}
+	}
+	for _, call := range findFunction(t, db.GetContractByID(types.MakeContractID(file, "Listed")), "missing").Calls {
+		if call.Resolved {
+			t.Fatalf("unlisted function resolved: %+v", call)
+		}
+	}
+}
+
+func TestStorageStructUsingImportedAliases(t *testing.T) {
+	for _, tc := range []struct{ name, imp, typ, lib string }{
+		{"named", `import {State as S, Ops as O} from "./Vendor.sol";`, "S.Data", "O"},
+		{"namespace", `import * as V from "./Vendor.sol";`, "V.State.Data", "V.Ops"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			vendor, other, entry := filepath.Join(root, "Vendor.sol"), filepath.Join(root, "Other.sol"), filepath.Join(root, "Entry.sol")
+			v := `pragma solidity ^0.8.20; library State { struct Data {uint256 n;} } library Ops { function bump(State.Data storage self) internal { self.n++; } }`
+			for _, p := range []string{vendor, other} {
+				if err := os.WriteFile(p, []byte(v), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			src := "pragma solidity ^0.8.20;\n" + tc.imp + "\ncontract Entry {using " + tc.lib + " for " + tc.typ + "; " + tc.typ + " state; function run() external {state.bump();}}"
+			if err := os.WriteFile(entry, []byte(src), 0600); err != nil {
+				t.Fatal(err)
+			}
+			r := reader.New()
+			if _, err := r.Read(root); err != nil {
+				t.Fatal(err)
+			}
+			if err := r.ResolveImports(root); err != nil {
+				t.Fatal(err)
+			}
+			db, err := New().Build(r.GetAllSources())
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertStorageStructEdge(t, db, types.MakeFunctionID(entry, "Entry", "run()"), types.MakeFunctionID(vendor, "Ops", "bump((uint256))"))
+		})
 	}
 }
 
