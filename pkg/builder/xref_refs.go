@@ -72,6 +72,8 @@ func bindCallReferencesOnAST(root *types.ASTNode, calls []*types.FunctionCall) {
 				for refID, refKind := range refs {
 					n.RefID = refID
 					n.RefKind = refKind
+					n.SetAttribute("call_resolved", true)
+					n.SetAttribute("resolved_function_id", refID)
 				}
 			}
 		}

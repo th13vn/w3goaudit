@@ -496,9 +496,10 @@ func (ce *ContractExtractor) extractUsingDirective(node *ast.UsingForDeclaration
 	}
 
 	return &types.UsingDirective{
-		Library:  node.LibraryName,
-		ForType:  forType,
-		IsGlobal: node.IsGlobal,
+		Library:   node.LibraryName,
+		Functions: append([]string(nil), node.Functions...),
+		ForType:   forType,
+		IsGlobal:  node.IsGlobal,
 	}
 }
 

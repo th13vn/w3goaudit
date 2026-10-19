@@ -635,6 +635,12 @@ func (cgb *CallGraphBuilder) classifyMemberCall(call *ast.FunctionCall, member *
 	case *ast.FunctionCall:
 		descriptor = cgb.classifyCallReceiver(receiver, descriptor)
 	}
+	if descriptor.receiverType.Kind == types.TypeKindStruct {
+		descriptor.targetContract = nil
+		descriptor.targetContractName = ""
+		descriptor.identityRequired = false
+		descriptor = cgb.classifyLibraryExtension(call, descriptor)
+	}
 	if descriptor.targetContract == nil && !descriptor.identityRequired {
 		descriptor = cgb.classifyLibraryExtension(call, descriptor)
 	} else if descriptor.targetContract != nil && descriptor.targetContract.Kind != types.ContractKindLibrary &&
@@ -1036,19 +1042,26 @@ func (cgb *CallGraphBuilder) resolveLibraryCall(funcName string, receiverType ty
 	matched := make(map[string]*types.Contract)
 	for _, scope := range cgb.db.LinearizedContracts(cgb.currentContract) {
 		for _, directive := range scope.UsingDirectives {
+			libraryName := directive.Library
+			if libraryName == "" && len(directive.Functions) > 0 {
+				libraryName = directive.Functions[0]
+				if dot := strings.LastIndex(libraryName, "."); dot > 0 {
+					libraryName = libraryName[:dot]
+				}
+			}
 			if !usingDirectiveMatches(directive.ForType, receiverType) {
 				continue
 			}
-			library, exact := cgb.db.ResolveContractNameExact(directive.Library, scope.SourceFile)
+			library, exact := cgb.db.ResolveContractNameExact(libraryName, scope.SourceFile)
 			if !exact {
-				for _, candidate := range cgb.db.FindContractsByName(directive.Library) {
-					if libraryHasExtensionCandidate(candidate, funcName, receiverType, argCount) {
-						return libraryResolution{identityAmbiguous: directive.Library}
+				for _, candidate := range cgb.db.FindContractsByName(libraryName) {
+					if cgb.libraryHasExtensionCandidate(candidate, funcName, receiverType, argCount) {
+						return libraryResolution{identityAmbiguous: libraryName}
 					}
 				}
 				continue
 			}
-			if libraryHasExtensionCandidate(library, funcName, receiverType, argCount) {
+			if cgb.libraryHasExtensionCandidate(library, funcName, receiverType, argCount) {
 				matched[library.ID] = library
 			}
 		}
@@ -1066,10 +1079,13 @@ func usingDirectiveMatches(forType string, receiverType types.TypeInfo) bool {
 	if forType == "" || forType == "*" {
 		return true
 	}
+	if receiverType.StructID != "" {
+		return forType == receiverType.Name || forType == receiverType.BaseName || strings.HasSuffix(receiverType.StructID, "."+forType)
+	}
 	return receiverType.IsKnown() && typeInfoMatchesParameter(receiverType, forType)
 }
 
-func libraryHasExtensionCandidate(library *types.Contract, funcName string, receiverType types.TypeInfo, argCount int) bool {
+func (cgb *CallGraphBuilder) libraryHasExtensionCandidate(library *types.Contract, funcName string, receiverType types.TypeInfo, argCount int) bool {
 	if library == nil || library.Kind != types.ContractKindLibrary {
 		return false
 	}
@@ -1077,7 +1093,12 @@ func libraryHasExtensionCandidate(library *types.Contract, funcName string, rece
 		if fn.Name != funcName || len(fn.Parameters) != argCount+1 {
 			continue
 		}
-		if !receiverType.IsKnown() || typeInfoMatchesParameter(receiverType, fn.Parameters[0].TypeName) {
+		if receiverType.StructID != "" {
+			parameterType := resolveTypeInfo(fn.Parameters[0].TypeName, "library_parameter", cgb.db, library)
+			if parameterType.StructID == receiverType.StructID {
+				return true
+			}
+		} else if !receiverType.IsKnown() || typeInfoMatchesParameter(receiverType, fn.Parameters[0].TypeName) {
 			return true
 		}
 	}

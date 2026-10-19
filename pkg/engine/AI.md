@@ -34,6 +34,7 @@ function, owner, call edges and taint environment to expand internal helpers.
 Inherited bodies retain the runtime main-contract MRO for virtual dispatch,
 separately from the exact declaration owner used to identify the clone.
 Contract-wide descendant searches do not imply same-path execution or dominance.
+Resolved storage-library calls are static dispatch evidence. They do not prove storage alias equivalence, callback order or exploitability.
 Regex can refine AST evidence but cannot be its only provenance.
 
 ## Finding contract

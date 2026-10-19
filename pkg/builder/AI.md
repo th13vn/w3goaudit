@@ -37,6 +37,7 @@ and record transaction-context and external-boundary evidence.
 ## Invariants
 
 - Exact identities include source paths. Duplicate names never cross-wire.
+- `TypeInfo.StructID` records exact `absPath#Owner.Struct` identities for storage structs. Mapping and array receivers retain the type so `using L for Struct` calls resolve to exact library functions. Ambiguous or unimported structs stay unresolved.
 - Columns are one-based Unicode code points. Byte ranges are zero-based,
   half-open UTF-8 offsets. Invalid conversion keeps lines and bytes and records
   one location.invalid diagnostic.

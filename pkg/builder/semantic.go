@@ -108,6 +108,12 @@ func resolveTypeInfo(typeName, source string, db *types.Database, contract *type
 		ti.Kind = types.TypeKindMapping
 		ti.KeyType = keyType
 		ti.ValueType = valueType
+		if contract != nil {
+			ti.TypeScopeID = contract.ID
+		}
+		if contract != nil {
+			ti.TypeScopeID = contract.ID
+		}
 		ti.Confidence = "medium"
 		return ti
 	}
@@ -115,6 +121,12 @@ func resolveTypeInfo(typeName, source string, db *types.Database, contract *type
 	if element := parseArrayElementType(clean); element != "" {
 		ti.Kind = types.TypeKindArray
 		ti.ElementType = element
+		if contract != nil {
+			ti.TypeScopeID = contract.ID
+		}
+		if contract != nil {
+			ti.TypeScopeID = contract.ID
+		}
 		ti.Confidence = "medium"
 		return ti
 	}
@@ -127,6 +139,18 @@ func resolveTypeInfo(typeName, source string, db *types.Database, contract *type
 	}
 
 	if db != nil {
+		if dot := strings.LastIndex(baseName, "."); dot > 0 && contract != nil {
+			if owner, exact := db.ResolveContractNameExact(baseName[:dot], contract.SourceFile); exact && owner != nil {
+				for _, st := range owner.Structs {
+					if st != nil && st.Name == baseName[dot+1:] {
+						ti.Kind = types.TypeKindStruct
+						ti.StructID = owner.ID + "." + st.Name
+						ti.Confidence = "high"
+						return ti
+					}
+				}
+			}
+		}
 		var resolved *types.Contract
 		if contract != nil {
 			resolved, _ = db.ResolveContractNameExact(baseName, contract.SourceFile)
@@ -144,7 +168,7 @@ func resolveTypeInfo(typeName, source string, db *types.Database, contract *type
 			for _, st := range contract.Structs {
 				if st.Name == baseName {
 					ti.Kind = types.TypeKindStruct
-					ti.ContractID = contract.ID
+					ti.StructID = contract.ID + "." + st.Name
 					ti.Confidence = "high"
 					return ti
 				}
@@ -210,10 +234,18 @@ func (b *ASTBuilder) expressionType(expr ast.Node) types.TypeInfo {
 	case *ast.IndexAccess:
 		base := b.expressionType(e.Base)
 		if base.ValueType != "" {
-			return b.typeInfoFromTypeName(base.ValueType, "mapping_value")
+			ti := b.typeInfoFromTypeName(base.ValueType, "mapping_value")
+			if base.TypeScopeID != "" {
+				ti.TypeScopeID = base.TypeScopeID
+			}
+			return ti
 		}
 		if base.ElementType != "" {
-			return b.typeInfoFromTypeName(base.ElementType, "array_element")
+			ti := b.typeInfoFromTypeName(base.ElementType, "array_element")
+			if base.TypeScopeID != "" {
+				ti.TypeScopeID = base.TypeScopeID
+			}
+			return ti
 		}
 	}
 
@@ -272,10 +304,18 @@ func (cgb *CallGraphBuilder) expressionType(expr ast.Node) types.TypeInfo {
 	case *ast.IndexAccess:
 		base := cgb.expressionType(e.Base)
 		if base.ValueType != "" {
-			return cgb.typeInfoFromTypeName(base.ValueType, "mapping_value")
+			ti := cgb.typeInfoFromTypeName(base.ValueType, "mapping_value")
+			if base.TypeScopeID != "" {
+				ti.TypeScopeID = base.TypeScopeID
+			}
+			return ti
 		}
 		if base.ElementType != "" {
-			return cgb.typeInfoFromTypeName(base.ElementType, "array_element")
+			ti := cgb.typeInfoFromTypeName(base.ElementType, "array_element")
+			if base.TypeScopeID != "" {
+				ti.TypeScopeID = base.TypeScopeID
+			}
+			return ti
 		}
 	}
 
@@ -296,6 +336,8 @@ func (b *ASTBuilder) typeFromNode(node *types.ASTNode) types.TypeInfo {
 		BaseName:    node.GetAttributeString("type_base"),
 		Kind:        kind,
 		ContractID:  node.GetAttributeString("type_contract_id"),
+		StructID:    node.GetAttributeString("type_struct_id"),
+		TypeScopeID: node.GetAttributeString("type_scope_id"),
 		IsAddress:   node.GetAttributeBool("type_is_address"),
 		IsPayable:   node.GetAttributeBool("type_is_payable"),
 		Confidence:  node.GetAttributeString("type_confidence"),
@@ -317,6 +359,12 @@ func (b *ASTBuilder) applyTypeAttributes(node *types.ASTNode, ti types.TypeInfo)
 	node.SetAttribute("type_source", ti.Source)
 	if ti.ContractID != "" {
 		node.SetAttribute("type_contract_id", ti.ContractID)
+	}
+	if ti.StructID != "" {
+		node.SetAttribute("type_struct_id", ti.StructID)
+	}
+	if ti.TypeScopeID != "" {
+		node.SetAttribute("type_scope_id", ti.TypeScopeID)
 	}
 	if ti.IsAddress {
 		node.SetAttribute("type_is_address", true)

@@ -52,6 +52,7 @@ Reader -> Builder -> Database -> Engine -> Report
 - Workflows bind direct scalar calls/returns and expand zero/one loop iterations, Yul branches and source-unit functions. Bounded routes are structural evidence, not an exhaustive EVM feasibility proof. Evidence joins external boundaries by exact source spans.
 - CI baseline comparisons record rule/filter/source-scope/version provenance. Coverage regression or missing metadata cannot imply a resolved finding.
 - Contract function sequences follow exact resolved internal helpers. Contract joins do not prove guard dominance, same-pool identity or economic exploitability.
+- Builder call graphs resolve exact storage-struct `using` library receivers and preserve library function IDs through JSON caches. Ambiguous imports remain unresolved.
 
 ## Documentation map
 

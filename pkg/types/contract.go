@@ -204,7 +204,8 @@ type Enum struct {
 // UsingDirective represents a 'using Library for Type' directive
 type UsingDirective struct {
 	// Library is the library name (e.g., "SafeMath")
-	Library string `json:"library"`
+	Library   string   `json:"library"`
+	Functions []string `json:"functions,omitempty"`
 
 	// ForType is the type the library is applied to (e.g., "uint256", "*" for all)
 	ForType string `json:"forType"`

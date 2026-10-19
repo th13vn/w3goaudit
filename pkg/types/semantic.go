@@ -181,6 +181,8 @@ type TypeInfo struct {
 	BaseName    string `json:"baseName,omitempty"`
 	Kind        string `json:"kind,omitempty"`
 	ContractID  string `json:"contractId,omitempty"`
+	StructID    string `json:"structId,omitempty"`
+	TypeScopeID string `json:"typeScopeId,omitempty"`
 	IsAddress   bool   `json:"isAddress,omitempty"`
 	IsPayable   bool   `json:"isPayable,omitempty"`
 	Confidence  string `json:"confidence,omitempty"`

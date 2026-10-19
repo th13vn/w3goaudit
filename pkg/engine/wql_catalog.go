@@ -127,6 +127,8 @@ var attrNameToIRTable = map[string]string{
 	"type_kind":     "type_kind",
 	"literal_kind":  "subtype",
 	"is_state_var":  "is_state_var",
+	"call_resolved": "call_resolved",
+	"resolved_function_id": "resolved_function_id",
 
 	// Advanced (§7)
 	"has_salt":                 "has_salt",
