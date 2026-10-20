@@ -142,6 +142,16 @@ func TestStorageStructExternalHelperFailsClosed(t *testing.T) {
 	}
 }
 
+func TestStorageStructMemoryHelperFailsClosed(t *testing.T) {
+	db, file := buildSourceText(t, "pragma solidity ^0.8.20; library StoreLib { struct Store { uint256 value; } function bump(Store storage self, uint256 n) internal { self.value += n; } } contract Uses { using StoreLib for StoreLib.Store; mapping(uint256 => StoreLib.Store) internal stores; function helper(uint256 id) internal view returns (StoreLib.Store memory item) { item = stores[id]; } function run(uint256 id, uint256 n) external { helper(id).bump(n); } }")
+	from := types.MakeFunctionID(file, "Uses", "run(uint256,uint256)")
+	for _, edge := range db.CallGraph.GetCallees(from) {
+		if edge.CalledName == "bump" && edge.Resolved {
+			t.Fatalf("memory helper resolved library edge: %+v", edge)
+		}
+	}
+}
+
 func assertStorageStructEdgePresent(t *testing.T, db *types.Database, from, want string) {
 	t.Helper()
 	for _, edge := range db.CallGraph.GetCallees(from) {

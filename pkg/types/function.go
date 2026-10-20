@@ -156,9 +156,10 @@ type ModifierUsage struct {
 
 // Parameter represents a function parameter or return value
 type Parameter struct {
-	Name     string `json:"name,omitempty"`
-	TypeName string `json:"typeName"`
-	Indexed  bool   `json:"indexed,omitempty"` // For event parameters
+	Name            string `json:"name,omitempty"`
+	TypeName        string `json:"typeName"`
+	StorageLocation string `json:"storageLocation,omitempty"`
+	Indexed         bool   `json:"indexed,omitempty"` // For event parameters
 
 	// SourceLocation for debugging / click-to-jump
 	StartLine int `json:"startLine,omitempty"`

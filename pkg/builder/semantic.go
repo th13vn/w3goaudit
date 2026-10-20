@@ -260,7 +260,7 @@ func resolveDirectFunctionResultType(db *types.Database, contract *types.Contrac
 		}
 		candidates = filtered
 	}
-	if len(candidates) != 1 || len(candidates[0].Returns) != 1 {
+	if len(candidates) != 1 || len(candidates[0].Returns) != 1 || candidates[0].Returns[0].StorageLocation != "storage" {
 		return types.TypeInfo{}
 	}
 	return resolveTypeInfo(candidates[0].Returns[0].TypeName, "call_return", db, contract)

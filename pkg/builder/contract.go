@@ -365,8 +365,9 @@ func (ce *ContractExtractor) extractParameter(node *ast.VariableDeclaration) *ty
 	typeName := getTypeName(node.TypeName)
 
 	p := &types.Parameter{
-		Name:     node.Name,
-		TypeName: typeName,
+		Name:            node.Name,
+		TypeName:        typeName,
+		StorageLocation: node.StorageLocation,
 	}
 	span := ce.locator.span(node)
 	p.StartLine, p.EndLine, p.StartCol, p.EndCol, p.StartByte, p.EndByte = span.startLine, span.endLine, span.startCol, span.endCol, span.startByte, span.endByte
