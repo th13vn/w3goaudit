@@ -98,6 +98,60 @@ contract Uses { using StoreLib for StoreLib.Store; mapping(uint256 => StoreLib.S
 	assertStorageStructEdge(t, &cached, from, want)
 }
 
+func TestNestedStorageStructMemberResolvesExactLibrary(t *testing.T) {
+	db, file := buildSourceText(t, "pragma solidity ^0.8.20; library State { struct Inner { uint256 value; } struct Outer { Inner inner; } } library InnerLib { function bump(State.Inner storage self, uint256 n) internal { self.value += n; } } contract Uses { using InnerLib for State.Inner; mapping(uint256 => State.Outer) internal stores; function run(uint256 id, uint256 n) external { stores[id].inner.bump(n); } }")
+	from := types.MakeFunctionID(file, "Uses", "run(uint256,uint256)")
+	want := types.MakeFunctionID(file, "InnerLib", "bump((uint256),uint256)")
+	assertStorageStructEdge(t, db, from, want)
+}
+
+func TestStorageStructHelperReturnResolvesExactLibrary(t *testing.T) {
+	db, file := buildSourceText(t, "pragma solidity ^0.8.20; library StoreLib { struct Store { uint256 value; } function bump(Store storage self, uint256 n) internal { self.value += n; } } contract Uses { using StoreLib for StoreLib.Store; mapping(uint256 => StoreLib.Store) internal stores; function helper(uint256 id) internal view returns (StoreLib.Store storage item) { return stores[id]; } function run(uint256 id, uint256 n) external { helper(id).bump(n); } }")
+	from := types.MakeFunctionID(file, "Uses", "run(uint256,uint256)")
+	want := types.MakeFunctionID(file, "StoreLib", "bump((uint256),uint256)")
+	assertStorageStructEdgePresent(t, db, from, want)
+	raw, err := json.Marshal(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cached types.Database
+	if err := json.Unmarshal(raw, &cached); err != nil {
+		t.Fatal(err)
+	}
+	cached.RestoreASTParents()
+	assertStorageStructEdgePresent(t, &cached, from, want)
+}
+
+func TestStorageStructMissingMemberFailsClosed(t *testing.T) {
+	db, file := buildSourceText(t, "pragma solidity ^0.8.20; library StoreLib { struct Store { uint256 value; } function bump(Store storage self, uint256 n) internal { self.value += n; } } contract Uses { using StoreLib for StoreLib.Store; mapping(uint256 => StoreLib.Store) internal stores; function run(uint256 id, uint256 n) external { stores[id].missing(n); } }")
+	from := types.MakeFunctionID(file, "Uses", "run(uint256,uint256)")
+	for _, edge := range db.CallGraph.GetCallees(from) {
+		if edge.CalledName == "missing" && edge.Resolved {
+			t.Fatalf("missing member resolved library edge: %+v", edge)
+		}
+	}
+}
+
+func TestStorageStructExternalHelperFailsClosed(t *testing.T) {
+	db, file := buildSourceText(t, "pragma solidity ^0.8.20; library StoreLib { struct Store { uint256 value; } function bump(Store storage self, uint256 n) internal { self.value += n; } } interface IStore { function helper(uint256 id) external view returns (StoreLib.Store storage); } contract Uses { using StoreLib for StoreLib.Store; IStore internal helperContract; function run(uint256 id, uint256 n) external { helperContract.helper(id).bump(n); } }")
+	from := types.MakeFunctionID(file, "Uses", "run(uint256,uint256)")
+	for _, edge := range db.CallGraph.GetCallees(from) {
+		if edge.CalledName == "bump" && edge.Resolved {
+			t.Fatalf("external helper resolved library edge: %+v", edge)
+		}
+	}
+}
+
+func assertStorageStructEdgePresent(t *testing.T, db *types.Database, from, want string) {
+	t.Helper()
+	for _, edge := range db.CallGraph.GetCallees(from) {
+		if edge.Resolved && edge.To == want && edge.ResolvedContractID != "" {
+			return
+		}
+	}
+	t.Fatalf("edges=%#v want=%s", db.CallGraph.GetCallees(from), want)
+}
+
 func assertStorageStructEdge(t *testing.T, db *types.Database, from, want string) {
 	t.Helper()
 	edges := db.CallGraph.GetCallees(from)

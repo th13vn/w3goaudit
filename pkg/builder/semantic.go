@@ -179,6 +179,93 @@ func resolveTypeInfo(typeName, source string, db *types.Database, contract *type
 	return ti
 }
 
+func structDeclarationByID(db *types.Database, structID string) (*types.Contract, *types.Struct) {
+	if db == nil || structID == "" {
+		return nil, nil
+	}
+	dot := strings.LastIndex(structID, ".")
+	if dot <= 0 || dot == len(structID)-1 {
+		return nil, nil
+	}
+	owner := db.GetContractByID(structID[:dot])
+	if owner == nil {
+		return nil, nil
+	}
+	name := structID[dot+1:]
+	var found *types.Struct
+	for _, candidate := range owner.Structs {
+		if candidate == nil || candidate.Name != name {
+			continue
+		}
+		if found != nil {
+			return nil, nil
+		}
+		found = candidate
+	}
+	return owner, found
+}
+
+func resolveStructMemberType(db *types.Database, receiver types.TypeInfo, memberName string) types.TypeInfo {
+	owner, declaration := structDeclarationByID(db, receiver.StructID)
+	if owner == nil || declaration == nil || memberName == "" {
+		return types.TypeInfo{}
+	}
+	var member *types.Member
+	for _, candidate := range declaration.Members {
+		if candidate == nil || candidate.Name != memberName {
+			continue
+		}
+		if member != nil {
+			return types.TypeInfo{}
+		}
+		member = candidate
+	}
+	if member == nil {
+		return types.TypeInfo{}
+	}
+	return resolveTypeInfo(member.TypeName, "struct_member", db, owner)
+}
+
+func resolveDirectFunctionResultType(db *types.Database, contract *types.Contract, name string, argCount int, args []types.TypeInfo) types.TypeInfo {
+	if db == nil || contract == nil || name == "" {
+		return types.TypeInfo{}
+	}
+	var candidates []*types.Function
+	seen := make(map[string]bool)
+	for _, scope := range db.LinearizedContracts(contract) {
+		if scope == nil {
+			continue
+		}
+		for _, fn := range scope.Functions {
+			if fn == nil || fn.Name != name || fn.Visibility == types.VisibilityExternal || len(fn.Parameters) != argCount || seen[functionOverloadKey(fn)] {
+				continue
+			}
+			seen[functionOverloadKey(fn)] = true
+			candidates = append(candidates, fn)
+		}
+	}
+	if len(candidates) > 1 && len(args) == argCount {
+		filtered := candidates[:0]
+		for _, candidate := range candidates {
+			match := true
+			for i, info := range args {
+				if !info.IsKnown() || !typeInfoMatchesParameter(info, candidate.Parameters[i].TypeName) {
+					match = false
+					break
+				}
+			}
+			if match {
+				filtered = append(filtered, candidate)
+			}
+		}
+		candidates = filtered
+	}
+	if len(candidates) != 1 || len(candidates[0].Returns) != 1 {
+		return types.TypeInfo{}
+	}
+	return resolveTypeInfo(candidates[0].Returns[0].TypeName, "call_return", db, contract)
+}
+
 func (b *ASTBuilder) expressionType(expr ast.Node) types.TypeInfo {
 	if expr == nil {
 		return types.TypeInfo{}
@@ -206,6 +293,15 @@ func (b *ASTBuilder) expressionType(expr ast.Node) types.TypeInfo {
 		return b.typeInfoFromTypeName(e.NamePath, "type_identifier")
 
 	case *ast.FunctionCall:
+		if identifier, ok := e.Expression.(*ast.Identifier); ok {
+			args := make([]types.TypeInfo, len(e.Arguments))
+			for i, arg := range e.Arguments {
+				args[i] = b.expressionType(arg)
+			}
+			if result := resolveDirectFunctionResultType(b.db, b.contract, identifier.Name, len(e.Arguments), args); result.IsKnown() {
+				return result
+			}
+		}
 		switch callee := e.Expression.(type) {
 		case *ast.ElementaryTypeName:
 			return b.typeInfoFromTypeName(callee.Name, "type_cast")
@@ -221,6 +317,9 @@ func (b *ASTBuilder) expressionType(expr ast.Node) types.TypeInfo {
 		}
 
 	case *ast.MemberAccess:
+		if result := resolveStructMemberType(b.db, b.expressionType(e.Expression), e.MemberName); result.IsKnown() {
+			return result
+		}
 		parentName := b.extractParentName(e.Expression)
 		switch {
 		case parentName == "msg" && e.MemberName == "sender":
@@ -276,6 +375,15 @@ func (cgb *CallGraphBuilder) expressionType(expr ast.Node) types.TypeInfo {
 		return cgb.typeInfoFromTypeName(e.NamePath, "type_identifier")
 
 	case *ast.FunctionCall:
+		if identifier, ok := e.Expression.(*ast.Identifier); ok {
+			args := make([]types.TypeInfo, len(e.Arguments))
+			for i, arg := range e.Arguments {
+				args[i] = cgb.expressionType(arg)
+			}
+			if result := resolveDirectFunctionResultType(cgb.db, cgb.currentContract, identifier.Name, len(e.Arguments), args); result.IsKnown() {
+				return result
+			}
+		}
 		switch callee := e.Expression.(type) {
 		case *ast.ElementaryTypeName:
 			return cgb.typeInfoFromTypeName(callee.Name, "type_cast")
@@ -291,6 +399,9 @@ func (cgb *CallGraphBuilder) expressionType(expr ast.Node) types.TypeInfo {
 		}
 
 	case *ast.MemberAccess:
+		if result := resolveStructMemberType(cgb.db, cgb.expressionType(e.Expression), e.MemberName); result.IsKnown() {
+			return result
+		}
 		parentName := extractParentNameFromExpr(e.Expression)
 		switch {
 		case parentName == "msg" && e.MemberName == "sender":

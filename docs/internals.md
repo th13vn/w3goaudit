@@ -460,6 +460,8 @@ modifier parameters, named returns, and later local declarations. Detached
 modifier-argument expressions use the same order. This keeps `RefKind`, type
 facts, taint, and mutation classification aligned when a storage-array or
 scalar parameter has the same name as a state variable.
+Resolved storage-library calls are static dispatch evidence. Exact struct identity is preserved through mappings, arrays, nested members and unique direct internal `struct storage` returns. Ambiguous, external and dynamic roots fail closed; this evidence does not prove arbitrary storage alias equivalence, callback order or exploitability.
+
 Known storage parameters and local storage aliases may use
 `stmt.state_mutation` with `is_state_var=false`; this models the non-call
 builtin while effects and WQL remain fail closed. Inherited state symbols are

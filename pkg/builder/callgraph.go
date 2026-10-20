@@ -1042,7 +1042,7 @@ func (cgb *CallGraphBuilder) resolveLibraryCall(funcName string, receiverType ty
 	matched := make(map[string]*types.Contract)
 	for _, scope := range cgb.db.LinearizedContracts(cgb.currentContract) {
 		for _, directive := range scope.UsingDirectives {
-			if !usingDirectiveMatches(directive.ForType, receiverType) {
+			if !usingDirectiveMatchesInScope(directive.ForType, receiverType, cgb.db, scope) {
 				continue
 			}
 			names := []string{directive.Library}
@@ -1080,6 +1080,16 @@ func (cgb *CallGraphBuilder) resolveLibraryCall(funcName string, receiverType ty
 		}
 	}
 	return libraryResolution{ambiguous: len(matched) > 1}
+}
+
+func usingDirectiveMatchesInScope(forType string, receiverType types.TypeInfo, db *types.Database, scope *types.Contract) bool {
+	if receiverType.StructID != "" {
+		resolved := resolveTypeInfo(forType, "using_for", db, scope)
+		if resolved.StructID != "" {
+			return resolved.StructID == receiverType.StructID
+		}
+	}
+	return usingDirectiveMatches(forType, receiverType)
 }
 
 func usingDirectiveMatches(forType string, receiverType types.TypeInfo) bool {
