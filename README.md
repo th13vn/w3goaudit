@@ -146,8 +146,6 @@ self-contained `audit.html`. See [Result folder layout](#result-folder-layout).
 
 Comprehensive guides available in [`docs/`](./docs):
 
-- **[Codebase Workflow & Overview](./docs/codebase-overview-vi.md)** – workflow tổng thể, bản đồ package,
-  giới thiệu sản phẩm và các đường dẫn tài liệu dành cho contributor/auditor.
 - **[Workflows](./docs/workflows.md)** - Detailed internal workflows with diagrams
 - **[Usage Guide](./docs/usage.md)** - Complete CLI and SDK reference
 - **[SDK Documentation](./docs/sdk.md)** - Comprehensive SDK API reference and integration guide
