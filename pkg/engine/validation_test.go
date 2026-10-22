@@ -103,7 +103,7 @@ contract C {
 		Meta:  TemplateMeta{ID: "legacy-execute-baseline", Severity: "HIGH"},
 		Query: QueryBlock{Scope: ScopeFunction, Match: Rule{Contains: &Rule{Kind: types.KindCallLowlevelCall}}},
 	}
-	if findings := New(db).Execute(baseline); len(findings) != 1 {
+	if findings := NewWithOptions(db, Options{}).Execute(baseline); len(findings) != 1 {
 		t.Fatalf("baseline low-level call findings = %d, want 1", len(findings))
 	}
 	tmpl := &Template{
@@ -120,14 +120,14 @@ contract C {
 			}},
 		},
 	}
-	if findings := New(db).Execute(tmpl); len(findings) != 0 {
+	if findings := NewWithOptions(db, Options{}).Execute(tmpl); len(findings) != 0 {
 		t.Fatalf("legacy programmatic constraints were ignored: findings = %+v", findings)
 	}
 }
 
 func TestDirectEvaluatorEntryPointsNormalizeLegacyAliasesWithoutMutation(t *testing.T) {
 	const file = "/virtual/DirectAliases.sol"
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.AddSourceFile(&types.SourceFile{Path: file, Content: "contract DirectAliases {}\n"})
 	contract := &types.Contract{
 		Name:              "DirectAliases",
@@ -155,7 +155,7 @@ func TestDirectEvaluatorEntryPointsNormalizeLegacyAliasesWithoutMutation(t *test
 	}
 	contract.Functions = []*types.Function{fn}
 	db.AddContract(contract)
-	e := New(db)
+	e := NewWithOptions(db, Options{})
 
 	t.Run("Verify alias-only mismatch", func(t *testing.T) {
 		rule := Rule{VisibilityFilter: "internal"}
@@ -243,7 +243,7 @@ func TestCommaOnlyCSVValuesAreRejected(t *testing.T) {
 
 func TestDirectEvaluatorRejectsInvalidRuleValues(t *testing.T) {
 	node := types.NewASTNode(types.KindCallExternal)
-	e := New(types.NewDatabase())
+	e := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{})
 	tests := []Rule{
 		{Kind: "not.a.real.kind"},
 		{Preset: "not_a_preset"},
@@ -286,7 +286,7 @@ func TestPrepareRuleForEvaluationReportsEveryInvalidValueClass(t *testing.T) {
 
 func TestAllDirectEvaluatorEntryPointsRejectOtherwiseMatchableInvalidRule(t *testing.T) {
 	const file = "/virtual/InvalidDirectRule.sol"
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.AddSourceFile(&types.SourceFile{Path: file, Content: "contract InvalidDirectRule {}\n"})
 	contract := &types.Contract{
 		Name:              "InvalidDirectRule",
@@ -305,7 +305,7 @@ func TestAllDirectEvaluatorEntryPointsRejectOtherwiseMatchableInvalidRule(t *tes
 	}
 	contract.Functions = []*types.Function{fn}
 	db.AddContract(contract)
-	e := New(db)
+	e := NewWithOptions(db, Options{})
 	invalid := Rule{Version: "banana"}
 
 	tests := []struct {
@@ -331,7 +331,7 @@ func TestCyclicProgrammaticRulesFailClosedWithoutMutation(t *testing.T) {
 		debug.SetMaxStack(1 << 20)
 		node := types.NewASTNode(types.KindCallExternal)
 		node.SetAttribute("visibility", "external")
-		e := New(types.NewDatabase())
+		e := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{})
 
 		switch cycleCase {
 		case "self":
@@ -417,7 +417,7 @@ func TestCyclicProgrammaticAttributeContainersFailClosedWithoutMutation(t *testi
 		case "verify":
 			node := types.NewASTNode(types.KindCallExternal)
 			node.SetAttribute("visibility", "external")
-			if New(types.NewDatabase()).Verify(node, rule) {
+			if NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Verify(node, rule) {
 				t.Fatal("Verify accepted a cyclic attribute container")
 			}
 		case "execute":
@@ -425,7 +425,7 @@ func TestCyclicProgrammaticAttributeContainersFailClosedWithoutMutation(t *testi
 				Meta:  TemplateMeta{ID: "cyclic-attr-execute", Severity: "HIGH"},
 				Query: QueryBlock{Scope: ScopeFunction, Match: rule},
 			}
-			if findings := New(types.NewDatabase()).Execute(tmpl); len(findings) != 0 {
+			if findings := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Execute(tmpl); len(findings) != 0 {
 				t.Fatalf("Execute returned findings for cyclic attributes: %+v", findings)
 			}
 		case "finalize":
@@ -547,12 +547,12 @@ func TestCyclicProgrammaticIsStateVarContainersFailClosedWithoutMutation(t *test
 		db := databaseWithSingleASTNode(node)
 		switch operation := os.Getenv("W3GOAUDIT_IS_STATE_VAR_GRAPH_OPERATION"); operation {
 		case "verify":
-			if New(db).Verify(node, rule) {
+			if NewWithOptions(db, Options{}).Verify(node, rule) {
 				t.Fatal("Verify accepted malformed IsStateVar graph")
 			}
 		case "execute":
 			tmpl := &Template{Meta: TemplateMeta{ID: "is-state-var-graph", Severity: "HIGH"}, Query: QueryBlock{Scope: ScopeFunction, Match: rule}}
-			if findings := New(db).Execute(tmpl); len(findings) != 0 {
+			if findings := NewWithOptions(db, Options{}).Execute(tmpl); len(findings) != 0 {
 				t.Fatalf("Execute returned findings for malformed IsStateVar graph: %+v", findings)
 			}
 		case "finalize":
@@ -623,12 +623,12 @@ func TestIsStateVarCompatibilityCopyAllowsDepthLimitAndSharedDAGWithoutMutation(
 	}
 
 	node := types.NewASTNode(types.KindStmtAssign)
-	_ = New(databaseWithSingleASTNode(node)).Verify(node, sharedRule)
+	_ = NewWithOptions(databaseWithSingleASTNode(node), Options{}).Verify(node, sharedRule)
 	if sharedRule.IsStateVar == nil {
 		t.Fatal("Verify mutated caller-owned shared IsStateVar DAG")
 	}
 	tmpl := &Template{Meta: TemplateMeta{ID: "is-state-var-shared", Severity: "HIGH"}, Query: QueryBlock{Scope: ScopeFunction, Match: sharedRule}}
-	_ = New(databaseWithSingleASTNode(node)).Execute(tmpl)
+	_ = NewWithOptions(databaseWithSingleASTNode(node), Options{}).Execute(tmpl)
 	if sharedRule.IsStateVar == nil {
 		t.Fatal("Execute mutated caller-owned shared IsStateVar DAG")
 	}
@@ -650,7 +650,7 @@ func nestedInterfaceMap(depth int) map[string]interface{} {
 }
 
 func databaseWithSingleASTNode(node *types.ASTNode) *types.Database {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/tmp/is-state-var.sol"
 	fn := &types.Function{Name: "run", Selector: "run()", SourceFile: file, AST: node}
 	contract := &types.Contract{Name: "IsStateVarGraph", SourceFile: file, Functions: []*types.Function{fn}}
@@ -684,7 +684,7 @@ func TestRuleCompatibilityCopyEnforcesMaximumDepth(t *testing.T) {
 	if _, err := normalizedRuleCompatibilityCopy(atLimit, "rule"); err != nil {
 		t.Fatalf("maximum supported depth rejected: %v", err)
 	}
-	if !New(types.NewDatabase()).Verify(node, atLimit) {
+	if !NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Verify(node, atLimit) {
 		t.Fatal("Verify rejected a matching Rule at MaxRuleRecursionDepth")
 	}
 	if leaf := deepest(&atLimit); leaf.Visibility != "" || leaf.VisibilityFilter != "external" {
@@ -695,7 +695,7 @@ func TestRuleCompatibilityCopyEnforcesMaximumDepth(t *testing.T) {
 	if _, err := normalizedRuleCompatibilityCopy(overLimit, "rule"); err == nil {
 		t.Fatal("compatibility copy accepted a Rule deeper than MaxRuleRecursionDepth")
 	}
-	if New(types.NewDatabase()).Verify(node, overLimit) {
+	if NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Verify(node, overLimit) {
 		t.Fatal("Verify accepted a Rule deeper than MaxRuleRecursionDepth")
 	}
 	if leaf := deepest(&overLimit); leaf.Visibility != "" || leaf.VisibilityFilter != "external" {
@@ -733,7 +733,7 @@ func TestTemplatePathsRejectOverDepthRulesWithoutMutation(t *testing.T) {
 		Meta:  TemplateMeta{ID: "over-depth-execute", Severity: "HIGH"},
 		Query: QueryBlock{Scope: ScopeFunction, Match: makeOverDepthRule()},
 	}
-	if findings := New(types.NewDatabase()).Execute(executed); len(findings) != 0 {
+	if findings := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Execute(executed); len(findings) != 0 {
 		t.Fatalf("Execute returned findings for over-depth Rule: %+v", findings)
 	}
 	if leaf := deepest(&executed.Query.Match); leaf.Regex != "" || leaf.SourceRegex != "ping" {

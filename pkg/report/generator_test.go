@@ -8,7 +8,7 @@ import (
 )
 
 func exactReportResolverFixture() (*types.Database, *types.Contract, *types.Contract, *types.Contract) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	wrongFn := &types.Function{
 		Name: "step", ContractName: "Base", SourceFile: "/repo/a/Base.sol",
 		Selector: "step(uint256)", Parameters: []*types.Parameter{{TypeName: "uint256"}},
@@ -42,7 +42,7 @@ func exactReportResolverFixture() (*types.Database, *types.Contract, *types.Cont
 
 func TestGeneratorUsesExactRecordedCallTarget(t *testing.T) {
 	db, main, wrong, right := exactReportResolverFixture()
-	graph := NewGenerator(db).generateFunctionCallGraph(main, "entry()")
+	graph := NewGeneratorWithOptions(db, GeneratorOptions{}).generateFunctionCallGraph(main, "entry()")
 	rightID := types.MakeFunctionID(right.SourceFile, right.Name, "step(uint256)")
 	wrongID := types.MakeFunctionID(wrong.SourceFile, wrong.Name, "step(uint256)")
 	if !strings.Contains(graph, sanitizeMermaidNode(rightID)) {
@@ -58,7 +58,7 @@ func TestGeneratorLegacyCallUsesExactRuntimeMRODespiteGlobalNameCollision(t *tes
 	main.LinearizedBaseIDs = []string{main.ID, right.ID}
 	call := main.Functions[0].Calls[0]
 	call.ResolvedContractID = ""
-	graph := NewGenerator(db).generateFunctionCallGraph(main, "entry()")
+	graph := NewGeneratorWithOptions(db, GeneratorOptions{}).generateFunctionCallGraph(main, "entry()")
 	rightID := types.MakeFunctionID(right.SourceFile, right.Name, "step(uint256)")
 	if !strings.Contains(graph, sanitizeMermaidNode(rightID)) {
 		t.Fatalf("legacy graph did not use exact runtime MRO target %s:\n%s", rightID, graph)
@@ -66,7 +66,7 @@ func TestGeneratorLegacyCallUsesExactRuntimeMRODespiteGlobalNameCollision(t *tes
 }
 
 func TestGeneratorLegacyLookupRequiresOneDistinctSelector(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	contract := &types.Contract{
 		Name:       "C",
 		SourceFile: "/repo/C.sol",
@@ -78,7 +78,7 @@ func TestGeneratorLegacyLookupRequiresOneDistinctSelector(t *testing.T) {
 	}
 	db.AddContract(contract)
 	contract.LinearizedBaseIDs = []string{contract.ID}
-	g := NewGenerator(db)
+	g := NewGeneratorWithOptions(db, GeneratorOptions{})
 
 	if owner, fn := g.findImplementationContract(contract, "step", 1); owner != nil || fn != nil {
 		t.Fatalf("same-arity overload ambiguity resolved to (%#v, %#v), want nil", owner, fn)

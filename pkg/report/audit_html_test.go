@@ -13,7 +13,7 @@ import (
 )
 
 func TestFormatAuditHTMLViaBundleConsolidatesAndEscapesEvidence(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.ProjectRoot = "/repo"
 	db.ScanTarget = "/repo/src"
 	db.AddSourceFile(&types.SourceFile{
@@ -106,7 +106,7 @@ func TestFormatAuditHTMLViaBundleConsolidatesAndEscapesEvidence(t *testing.T) {
 }
 
 func TestFormatAuditHTMLEmptyFindingsStillShowsCoverageLimits(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	summary := &SummaryReport{AnalysisComplete: true, GeneratedAt: time.Unix(0, 0), Stats: &types.DatabaseStats{}}
 	out := FormatAuditHTML(ToolMeta{Name: "w3goaudit", Version: "test"}, summary, nil, db)
 	for _, want := range []string{"No security issues found", "does not certify", "Analysis Scope and Limitations"} {
@@ -117,7 +117,7 @@ func TestFormatAuditHTMLEmptyFindingsStillShowsCoverageLimits(t *testing.T) {
 }
 
 func TestFormatAuditHTMLUsesSemanticInteractionCounts(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/repo/Vault.sol"
 	contractID := types.MakeContractID(file, "Vault")
 	entryID := types.MakeFunctionID(file, "Vault", "withdraw()")
@@ -151,7 +151,7 @@ func TestFormatAuditHTMLUsesSemanticInteractionCounts(t *testing.T) {
 }
 
 func TestFormatAuditHTMLIncludesHumanContractCallGraphs(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/repo/Vault.sol"
 	contractID := types.MakeContractID(file, "Vault")
 	db.AddContract(&types.Contract{ID: contractID, Name: "Vault", SourceFile: file, Kind: types.ContractKindContract})

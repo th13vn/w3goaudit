@@ -22,7 +22,7 @@ func TestSourceContentSurvivesJSONRoundTrip(t *testing.T) {
 		"}\n"
 
 	build := func() *types.Database {
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		db.SourceFiles[path] = &types.SourceFile{Path: path, Content: src}
 		return db
 	}
@@ -35,7 +35,7 @@ func TestSourceContentSurvivesJSONRoundTrip(t *testing.T) {
 		},
 	}
 
-	before := New(build()).ExecuteAll([]*Template{tmpl})
+	before := NewWithOptions(build(), Options{}).ExecuteAll([]*Template{tmpl})
 	if len(before) != 1 {
 		t.Fatalf("expected 1 source-scope finding before round-trip, got %d", len(before))
 	}
@@ -54,7 +54,7 @@ func TestSourceContentSurvivesJSONRoundTrip(t *testing.T) {
 		t.Fatal("SourceFile.Content was not preserved across the JSON round-trip")
 	}
 
-	after := New(&loaded).ExecuteAll([]*Template{tmpl})
+	after := NewWithOptions(&loaded, Options{}).ExecuteAll([]*Template{tmpl})
 	if len(after) != len(before) {
 		t.Fatalf("source-scope findings changed after round-trip: before=%d after=%d (file-content predicates regressed)", len(before), len(after))
 	}

@@ -97,7 +97,7 @@ func TestSemanticLowerMalformedNestedTupleValuesFailClosed(t *testing.T) {
 		root := types.NewASTNode(types.KindDeclFunction)
 		root.AddChild(enclosing)
 		fn := &types.Function{Name: "f", Selector: "f()", ContractName: contract.Name, SourceFile: file, AST: root}
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		db.Contracts[contract.ID] = contract
 		lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 		ops := operationForNode(t, lowered, enclosing)
@@ -140,7 +140,7 @@ func TestSemanticLowerMalformedNestedTupleValuesFailClosed(t *testing.T) {
 	root := types.NewASTNode(types.KindDeclFunction)
 	root.AddChild(validCall)
 	fn := &types.Function{Name: "valid", Selector: "valid()", ContractName: contract.Name, SourceFile: file, AST: root}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Contracts[contract.ID] = contract
 	lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 	op := operationForNode(t, lowered, validCall)[0]

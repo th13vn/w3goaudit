@@ -84,7 +84,7 @@ func FuzzParseTemplate(f *testing.F) {
 
 		// Evaluating an accepted template against a nil database and nil nodes must
 		// also not panic; this is the path an SDK caller hits with an empty project.
-		engine := New(nil)
+		engine := NewWithOptions(nil, Options{})
 		_ = engine.Verify(nil, template.Query.Match)
 		for _, block := range template.Queries {
 			_ = engine.Verify(nil, block.Match)

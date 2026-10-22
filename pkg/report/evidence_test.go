@@ -12,7 +12,7 @@ import (
 
 func evidenceFixtureDB(t *testing.T) *types.Database {
 	t.Helper()
-	db, err := builder.New().Build([]*types.SourceFile{{Path: "/source.sol", Content: "pragma solidity ^0.8.20; contract Vault { uint value; bool paused; function deposit(uint amount, bool stake) external { require(!paused); if (amount == 0) return; if (stake) value = amount; else value = amount / 2; } function read() external view returns (uint) { return value; } }"}})
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/source.sol", Content: "pragma solidity ^0.8.20; contract Vault { uint value; bool paused; function deposit(uint amount, bool stake) external { require(!paused); if (amount == 0) return; if (stake) value = amount; else value = amount / 2; } function read() external view returns (uint) { return value; } }"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestEvidenceTypedFindingStateAndPagination(t *testing.T) {
 }
 
 func TestEvidenceUsesBoundConditionsAndExternalFacts(t *testing.T) {
-	db, e := builder.New().Build([]*types.SourceFile{{Path: "/C.sol", Content: `pragma solidity ^0.8.20; contract C { function run(bool x,address t) external {helper(!x); t.call("");} function helper(bool chosen) internal {require(chosen);} }`}})
+	db, e := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/C.sol", Content: `pragma solidity ^0.8.20; contract C { function run(bool x,address t) external {helper(!x); t.call("");} function helper(bool chosen) internal {require(chosen);} }`}})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -105,7 +105,7 @@ func TestEvidenceReviewRejectsInvalidTargetsAndNonProgressBudgets(t *testing.T) 
 
 func evidenceHelperDB(t *testing.T) *types.Database {
 	t.Helper()
-	db, err := builder.New().Build([]*types.SourceFile{{Path: "/helper.sol", Content: "pragma solidity ^0.8.20; contract C { uint value; function run() external { _step(); } function _step() internal { value = 1; } }"}})
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/helper.sol", Content: "pragma solidity ^0.8.20; contract C { uint value; function run() external { _step(); } function _step() internal { value = 1; } }"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestEvidenceQuerySupportsContractTargetAndRejectsAmbiguousNames(t *testing.
 	if err != nil || len(packet.Roots) != 2 {
 		t.Fatalf("contract packet=%+v err=%v", packet, err)
 	}
-	ambiguous := types.NewDatabase()
+	ambiguous := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	for _, file := range []string{"/a.sol", "/b.sol"} {
 		ambiguous.AddContract(&types.Contract{ID: file + "#C", Name: "C", SourceFile: file, Kind: types.ContractKindContract, Functions: []*types.Function{{Name: "run", Selector: "run()", ContractName: "C", SourceFile: file}}})
 	}
@@ -148,7 +148,7 @@ func TestEvidenceQuerySupportsContractTargetAndRejectsAmbiguousNames(t *testing.
 }
 
 func TestEvidenceQueryLegacyDatabaseIsUnavailable(t *testing.T) {
-	packet, err := QueryEvidence(types.NewDatabase(), EvidenceQuery{Target: "C"})
+	packet, err := QueryEvidence(types.NewDatabaseWithOptions(types.DatabaseOptions{}), EvidenceQuery{Target: "C"})
 	if err != nil {
 		t.Fatal(err)
 	}

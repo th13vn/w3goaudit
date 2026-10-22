@@ -8,7 +8,7 @@ import (
 )
 
 func explorerFixtureDB() *types.Database {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	c := &types.Contract{
 		ID: "/x.sol#Vault", Name: "Vault", Kind: types.ContractKindContract,
 		SourceFile: "/x.sol", LinearizedBases: []string{"Vault"}, LinearizedBaseIDs: []string{"/x.sol#Vault"},

@@ -12,7 +12,7 @@ import (
 
 func TestSourceLocatorConvertsByteRangesToUnicodeColumns(t *testing.T) {
 	content := "12345678→😀tail"
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	locator := newSourceLocator(&types.SourceFile{Path: "/Unicode.sol", Content: content}, db)
 	src := &ast.Identifier{
 		BaseNode: ast.BaseNode{
@@ -189,7 +189,7 @@ func TestUnicodeColumnsOnEndingLineOfMultilineNode(t *testing.T) {
 }
 
 func TestInvalidUnicodeBoundaryOmitsColumnsAndRecordsOneDiagnostic(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	locator := newSourceLocator(&types.SourceFile{Path: "/Invalid.sol", Content: "a😀b"}, db)
 	invalidBoundary := &ast.Identifier{BaseNode: ast.BaseNode{
 		Loc:   &ast.Location{Start: ast.Position{Line: 1}, End: ast.Position{Line: 1}},

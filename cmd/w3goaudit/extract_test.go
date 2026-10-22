@@ -43,7 +43,7 @@ func TestRemovedExtractCommandsAreUnknown(t *testing.T) {
 }
 
 func duplicateExtractDB() *types.Database {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	for _, file := range []string{"/a/Token.sol", "/z/Token.sol"} {
 		contract := &types.Contract{
 			ID: file + "#Token", Name: "Token", SourceFile: file, Kind: types.ContractKindContract,
@@ -98,7 +98,7 @@ func TestExtractDiffUsesNormalizedExactContractAndFunctionIdentities(t *testing.
 		return contract
 	}
 	makeDB := func(root string, contracts ...*types.Contract) *types.Database {
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		db.ProjectRoot = root
 		for _, contract := range contracts {
 			db.AddContract(contract)

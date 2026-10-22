@@ -286,7 +286,7 @@ func TestImportedAliasesResolveInheritanceTypesCallsAndLibraries(t *testing.T) {
 			if err := os.WriteFile(cachePath, raw, 0o644); err != nil {
 				t.Fatalf("write database cache: %v", err)
 			}
-			loaded, err := types.LoadFromJSON(cachePath)
+			loaded, err := types.LoadFromJSONWithOptions(cachePath, types.LoadOptions{})
 			if err != nil {
 				t.Fatalf("LoadFromJSON: %v", err)
 			}

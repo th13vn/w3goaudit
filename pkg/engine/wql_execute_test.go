@@ -58,7 +58,7 @@ func TestWQLDelegatecallExecutesEndToEnd(t *testing.T) {
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 	db := buildDBFromSource(t, delegatecallExecutionFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 
 	matched := make(map[string]bool, len(findings))
 	for _, finding := range findings {

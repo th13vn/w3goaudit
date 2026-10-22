@@ -221,7 +221,7 @@ func TestSemanticLowerUnknownNodeEmitsUnknownAndDeduplicatedDiagnostic(t *testin
 	fn := &types.Function{Name: "f", ContractName: "C", SourceFile: "/tmp/Future.sol", Selector: "f()", AST: types.NewASTNode(types.KindDeclFunction)}
 	fn.AST.AddChild(node)
 	contract := &types.Contract{ID: "/tmp/Future.sol#C", Name: "C", SourceFile: "/tmp/Future.sol", Functions: []*types.Function{fn}}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Contracts[contract.ID] = contract
 	analyzer := newSemanticAnalyzer(db)
 	first := analyzer.lowerFunction(fn, contract)
@@ -439,7 +439,7 @@ func TestSemanticLowerSourceAndCacheParity(t *testing.T) {
 	if err := os.WriteFile(cachePath, data, 0o600); err != nil {
 		t.Fatalf("write semantic database cache: %v", err)
 	}
-	cachedDB, err := types.LoadFromJSON(cachePath)
+	cachedDB, err := types.LoadFromJSONWithOptions(cachePath, types.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load semantic database cache: %v", err)
 	}

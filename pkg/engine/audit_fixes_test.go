@@ -21,12 +21,12 @@ func buildDBFromSource(t *testing.T, src string) *builder.Builder {
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	sources, err := rdr.Read(path)
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	b := builder.New()
+	b := builder.NewWithOptions(builder.Options{})
 	if _, err := b.Build(sources); err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -45,16 +45,16 @@ func TestSortFindingsDeterministic(t *testing.T) {
 
 	var prev []string
 	for run := 0; run < 5; run++ {
-		rdr := reader.New()
+		rdr := reader.NewWithOptions(reader.Options{})
 		sources, err := rdr.Read(filepath.Join(root, "test-data/security"))
 		if err != nil {
 			t.Fatalf("read: %v", err)
 		}
-		db, err := builder.New().Build(sources)
+		db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 		if err != nil {
 			t.Fatalf("build: %v", err)
 		}
-		findings := New(db).ExecuteAll(tmpls)
+		findings := NewWithOptions(db, Options{}).ExecuteAll(tmpls)
 		order := make([]string, len(findings))
 		for i, f := range findings {
 			order[i] = f.TemplateID + "|" + f.Location.File + "|" +
@@ -95,7 +95,7 @@ query:
 	}
 	// Matched-node location is the production default; it anchors Line at the
 	// dangerous node and carries the node's precise span.
-	findings := New(b.GetDatabase()).Execute(tmpl)
+	findings := NewWithOptions(b.GetDatabase(), Options{}).Execute(tmpl)
 	if len(findings) == 0 {
 		t.Fatal("expected a delegatecall finding")
 	}
@@ -137,7 +137,7 @@ query:
 	if err != nil {
 		t.Fatalf("parse template: %v", err)
 	}
-	findings := New(b.GetDatabase()).Execute(tmpl)
+	findings := NewWithOptions(b.GetDatabase(), Options{}).Execute(tmpl)
 	if len(findings) == 0 {
 		t.Fatal("expected the if-condition call + state-write sequence to match (reentrancy FN regression)")
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 func TestLoadFromJSONBackfillsFunctionSourceFileFromExactOwningContract(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	aFile := "/project/a/Token.sol"
 	zFile := "/project/z/Token.sol"
 	db.AddContract(&Contract{
@@ -32,7 +32,7 @@ func TestLoadFromJSONBackfillsFunctionSourceFileFromExactOwningContract(t *testi
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := LoadFromJSON(path)
+	loaded, err := LoadFromJSONWithOptions(path, LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestLoadFromJSONBackfillsFunctionSourceFileFromExactOwningContract(t *testi
 }
 
 func TestLegacyRemappedImportCollisionStaysAmbiguous(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	consumerFile := "/project/src/Consumer.sol"
 	localFile := "/project/src/Token.sol"
 	remappedFile := "/project/vendor/Token.sol"
@@ -93,7 +93,7 @@ func TestResolveContractNameExactRequiresSourceScopeForUniqueGlobalCandidate(t *
 	unrelatedFile := "/project/elsewhere/Token.sol"
 
 	t.Run("sole unrelated candidate fails closed", func(t *testing.T) {
-		db := NewDatabase()
+		db := NewDatabaseWithOptions(DatabaseOptions{})
 		db.AddSourceFile(&SourceFile{Path: consumerFile})
 		db.AddContract(&Contract{Name: "Token", SourceFile: unrelatedFile})
 		if resolved, exact := db.ResolveContractNameExact("Token", consumerFile); exact || resolved != nil {
@@ -102,7 +102,7 @@ func TestResolveContractNameExactRequiresSourceScopeForUniqueGlobalCandidate(t *
 	})
 
 	t.Run("same file", func(t *testing.T) {
-		db := NewDatabase()
+		db := NewDatabaseWithOptions(DatabaseOptions{})
 		local := &Contract{Name: "Token", SourceFile: consumerFile}
 		db.AddContract(local)
 		db.AddContract(&Contract{Name: "Token", SourceFile: unrelatedFile})
@@ -112,7 +112,7 @@ func TestResolveContractNameExactRequiresSourceScopeForUniqueGlobalCandidate(t *
 	})
 
 	t.Run("canonical resolved import", func(t *testing.T) {
-		db := NewDatabase()
+		db := NewDatabaseWithOptions(DatabaseOptions{})
 		importedFile := "/project/vendor/Token.sol"
 		db.AddSourceFile(&SourceFile{Path: consumerFile, ResolvedImports: []string{importedFile}})
 		imported := &Contract{Name: "Token", SourceFile: importedFile}
@@ -124,7 +124,7 @@ func TestResolveContractNameExactRequiresSourceScopeForUniqueGlobalCandidate(t *
 	})
 
 	t.Run("legacy relative import", func(t *testing.T) {
-		db := NewDatabase()
+		db := NewDatabaseWithOptions(DatabaseOptions{})
 		importedFile := "/project/vendor/Token.sol"
 		db.AddSourceFile(&SourceFile{Path: consumerFile, Imports: []string{"../vendor/Token.sol"}})
 		imported := &Contract{Name: "Token", SourceFile: importedFile}
@@ -136,7 +136,7 @@ func TestResolveContractNameExactRequiresSourceScopeForUniqueGlobalCandidate(t *
 	})
 
 	t.Run("no context unique compatibility", func(t *testing.T) {
-		db := NewDatabase()
+		db := NewDatabaseWithOptions(DatabaseOptions{})
 		unique := &Contract{Name: "Token", SourceFile: unrelatedFile}
 		db.AddContract(unique)
 		if resolved, exact := db.ResolveContractNameExact("Token", ""); !exact || resolved != unique {
@@ -146,7 +146,7 @@ func TestResolveContractNameExactRequiresSourceScopeForUniqueGlobalCandidate(t *
 }
 
 func TestResolveContractNameExactUsesStructuredImportAliases(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	consumerFile := "/repo/Consumer.sol"
 	leftFile := "/repo/Left.sol"
 	rightFile := "/repo/Right.sol"
@@ -233,7 +233,7 @@ func TestLegacyMROUnresolvedEntriesAreIncompleteAfterJSONLoad(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			db := NewDatabase()
+			db := NewDatabaseWithOptions(DatabaseOptions{})
 			if tc.prepare != nil {
 				tc.prepare(db)
 			}
@@ -255,7 +255,7 @@ func TestLegacyMROUnresolvedEntriesAreIncompleteAfterJSONLoad(t *testing.T) {
 			if err := os.WriteFile(path, raw, 0o644); err != nil {
 				t.Fatalf("write: %v", err)
 			}
-			loaded, err := LoadFromJSON(path)
+			loaded, err := LoadFromJSONWithOptions(path, LoadOptions{})
 			if err != nil {
 				t.Fatalf("LoadFromJSON: %v", err)
 			}

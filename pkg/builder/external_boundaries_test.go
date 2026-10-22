@@ -416,7 +416,7 @@ func TestExternalBoundaryFactsSourceCacheParity(t *testing.T) {
 	if err := os.WriteFile(cache, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := types.LoadFromJSON(cache)
+	loaded, err := types.LoadFromJSONWithOptions(cache, types.LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

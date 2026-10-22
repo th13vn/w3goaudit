@@ -39,11 +39,11 @@ func TestPromotedDetectorsDiscriminateVulnerableFromSafe(t *testing.T) {
 	root := repoRoot(t)
 	for _, testCase := range cases {
 		t.Run(filepath.Base(testCase.template), func(t *testing.T) {
-			sources, err := reader.New().Read(filepath.Join(root, testCase.fixture))
+			sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, testCase.fixture))
 			if err != nil {
 				t.Fatalf("read fixture: %v", err)
 			}
-			db, err := builder.New().Build(sources)
+			db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 			if err != nil {
 				t.Fatalf("build db: %v", err)
 			}
@@ -53,7 +53,7 @@ func TestPromotedDetectorsDiscriminateVulnerableFromSafe(t *testing.T) {
 			}
 
 			var got []string
-			for _, finding := range New(db).Execute(tmpl) {
+			for _, finding := range NewWithOptions(db, Options{}).Execute(tmpl) {
 				got = append(got, finding.Location.Contract+"."+finding.Location.Function)
 			}
 			sort.Strings(got)
@@ -76,11 +76,11 @@ func TestPromotedDetectorsDiscriminateVulnerableFromSafe(t *testing.T) {
 // assertion above.
 func TestBidiCharacterDetectorFlagsOnlyTheBidiFixture(t *testing.T) {
 	root := repoRoot(t)
-	sources, err := reader.New().Read(filepath.Join(root, "test-data/security"))
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, "test-data/security"))
 	if err != nil {
 		t.Fatalf("read fixtures: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build db: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestBidiCharacterDetectorFlagsOnlyTheBidiFixture(t *testing.T) {
 		t.Fatalf("load template: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) == 0 {
 		t.Fatal("no findings: the bidi fixture's control characters were lost — do not normalize that file")
 	}

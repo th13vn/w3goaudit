@@ -16,7 +16,7 @@ import (
 
 func TestFindingLocationsUseExactFunctionIDSourceFile(t *testing.T) {
 	root := repoRoot(t)
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	// pkg-a/ and pkg-b/ each ship a tx-origin.sol whose basename collides but
 	// whose full path differs, and both define a contract literally named
 	// Vulnerable_TxOrigin. Read both explicitly so the test exercises the
@@ -28,7 +28,7 @@ func TestFindingLocationsUseExactFunctionIDSourceFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read sources: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build db: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestFindingLocationsUseExactFunctionIDSourceFile(t *testing.T) {
 	// that both fixtures were reached AND that the Location.File carries the
 	// real path, not just the basename.
 	seen := make(map[string]bool)
-	for _, finding := range New(db).Execute(tmpl) {
+	for _, finding := range NewWithOptions(db, Options{}).Execute(tmpl) {
 		if finding.Location.Contract != "Vulnerable_TxOrigin" {
 			continue
 		}
@@ -65,7 +65,7 @@ func TestFindingLocationsUseExactFunctionIDSourceFile(t *testing.T) {
 
 func TestTypeCastsDoNotCreateReentrancyFindings(t *testing.T) {
 	root := repoRoot(t)
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	// The fixture pairs the two safe guards (address-zero and mint/burn-zero)
 	// whose `require(x != address(0))` casts previously tripped a false
 	// reentrancy match.
@@ -73,7 +73,7 @@ func TestTypeCastsDoNotCreateReentrancyFindings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read sources: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build db: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestTypeCastsDoNotCreateReentrancyFindings(t *testing.T) {
 		t.Fatalf("load template: %v", err)
 	}
 
-	for _, finding := range New(db).Execute(tmpl) {
+	for _, finding := range NewWithOptions(db, Options{}).Execute(tmpl) {
 		switch finding.Location.Contract {
 		case "Safe_AddressZeroCheck", "Safe_MintBurnZero":
 			t.Fatalf("type casts in guards must not be treated as outgoing calls: %+v", finding.Location)
@@ -92,12 +92,12 @@ func TestTypeCastsDoNotCreateReentrancyFindings(t *testing.T) {
 
 func TestInterproceduralSequenceFindsCallsInsideInternalHelpers(t *testing.T) {
 	root := repoRoot(t)
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	sources, err := rdr.Read(filepath.Join(root, "test-data/security/reentrancy-simple.sol"))
 	if err != nil {
 		t.Fatalf("read sources: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build db: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestInterproceduralSequenceFindsCallsInsideInternalHelpers(t *testing.T) {
 		t.Fatalf("load template: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	got := make([]string, 0, len(findings))
 	for _, finding := range findings {
 		got = append(got, findingEntryLabel(finding))
@@ -205,7 +205,7 @@ contract InterproceduralOrder {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := New(db).VerifyAtFunctionWithCallees(run, Rule{Sequence: tc.rules}, contract)
+			got := NewWithOptions(db, Options{}).VerifyAtFunctionWithCallees(run, Rule{Sequence: tc.rules}, contract)
 			if got != tc.want {
 				t.Fatalf("VerifyAtFunctionWithCallees(sequence) = %v, want %v", got, tc.want)
 			}
@@ -252,7 +252,7 @@ query:
 	}
 
 	db := buildDBFromSource(t, src).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	got := make([]string, 0, len(findings))
 	for _, finding := range findings {
 		got = append(got, findingEntryFunction(finding))
@@ -266,12 +266,12 @@ query:
 
 func TestUncheckedArithmeticTemplateSeesUncheckedBlocks(t *testing.T) {
 	root := repoRoot(t)
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	sources, err := rdr.Read(filepath.Join(root, "test-data/security/unchecked-arithmetic.sol"))
 	if err != nil {
 		t.Fatalf("read sources: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build db: %v", err)
 	}
@@ -280,7 +280,7 @@ func TestUncheckedArithmeticTemplateSeesUncheckedBlocks(t *testing.T) {
 		t.Fatalf("load template: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	got := make([]string, 0, len(findings))
 	for _, finding := range findings {
 		got = append(got, findingEntryLabel(finding))
@@ -335,11 +335,11 @@ contract LoopCarried {
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
-	sources, err := reader.New().Read(path)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(path)
 	if err != nil {
 		t.Fatalf("read sources: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build db: %v", err)
 	}
@@ -350,7 +350,7 @@ contract LoopCarried {
 	var env map[string][]string
 	for _, fn := range c.Functions {
 		if fn.Name == "f" {
-			env = New(db).buildFunctionTaintEnv(fn, nil)
+			env = NewWithOptions(db, Options{}).buildFunctionTaintEnv(fn, nil)
 		}
 	}
 	if env == nil {
@@ -407,11 +407,11 @@ contract TryCatchSeq {
 	if err := os.WriteFile(solPath, []byte(src), 0o644); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
-	sources, err := reader.New().Read(solPath)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(solPath)
 	if err != nil {
 		t.Fatalf("read sources: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build db: %v", err)
 	}
@@ -433,7 +433,7 @@ contract TryCatchSeq {
 	if err := finalizeTemplate(loaded, "try/catch evaluator IR test"); err != nil {
 		t.Fatalf("finalize evaluator IR: %v", err)
 	}
-	findings := New(db).Execute(loaded)
+	findings := NewWithOptions(db, Options{}).Execute(loaded)
 	hit := map[string]bool{}
 	for _, f := range findings {
 		hit[f.Location.Function] = true
@@ -447,7 +447,7 @@ contract TryCatchSeq {
 }
 
 func TestResolveInternalCalleeUsesExactRecordedSelectorForResolvedCallTypes(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	wrong := &types.Function{Name: "helper", Selector: "helper(address)", Parameters: []*types.Parameter{{TypeName: "address"}}}
 	want := &types.Function{Name: "helper", Selector: "helper(uint256)", Parameters: []*types.Parameter{{TypeName: "uint256"}}}
 	base := &types.Contract{Name: "Base", SourceFile: "/repo/Base.sol", Functions: []*types.Function{wrong, want}}
@@ -480,7 +480,7 @@ func TestResolveInternalCalleeUsesExactRecordedSelectorForResolvedCallTypes(t *t
 			}
 			node := locatedNode(types.KindCallInternal, "helper", 8, 9+i, 8, 20+i, byteOffset, byteOffset+6)
 			node.AddChild(types.NewASTNode(types.KindExprLiteral))
-			e := New(db)
+			e := NewWithOptions(db, Options{})
 			e.currentFunction = &types.Function{Name: "run", Calls: []*types.FunctionCall{call}}
 			got, owner := e.resolveInternalCallee(derived, node)
 			if got != want || owner != base {
@@ -505,7 +505,7 @@ func TestResolveInternalCalleeUsesExactRecordedSelectorForResolvedCallTypes(t *t
 		}
 		node := locatedNode(types.KindCallInternal, "helper", 20, 4, 20, 12, 240, 248)
 		node.AddChild(types.NewASTNode(types.KindExprLiteral))
-		e := New(db)
+		e := NewWithOptions(db, Options{})
 		e.currentFunction = &types.Function{Calls: []*types.FunctionCall{call}}
 		if got, owner := e.resolveInternalCallee(derived, node); got != nil || owner != nil {
 			t.Fatalf("resolved out-of-MRO call = (%p, %p), want nil", got, owner)
@@ -513,7 +513,7 @@ func TestResolveInternalCalleeUsesExactRecordedSelectorForResolvedCallTypes(t *t
 	})
 
 	t.Run("ambiguous super metadata without exact host fails closed", func(t *testing.T) {
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		baseFn := &types.Function{Name: "helper", Selector: "helper(uint256)", Parameters: []*types.Parameter{{TypeName: "uint256"}}}
 		grandFn := &types.Function{Name: "helper", Selector: "helper(uint256)", Parameters: []*types.Parameter{{TypeName: "uint256"}}}
 		grand := &types.Contract{Name: "Grand", SourceFile: "/repo/Grand.sol", Functions: []*types.Function{grandFn}}
@@ -529,7 +529,7 @@ func TestResolveInternalCalleeUsesExactRecordedSelectorForResolvedCallTypes(t *t
 		}
 		node := locatedNode(types.KindCallInternal, "helper", 30, 5, 30, 12, 300, 307)
 		node.AddChild(types.NewASTNode(types.KindExprLiteral))
-		e := New(db)
+		e := NewWithOptions(db, Options{})
 		e.currentFunction = &types.Function{Name: "run", Calls: calls}
 		if got, owner := e.resolveInternalCallee(derived, node); got != nil || owner != nil {
 			t.Fatalf("ambiguous host-less super metadata = (%p, %p), want nil", got, owner)
@@ -548,32 +548,32 @@ func TestResolveInternalCalleeLegacyFallbackRequiresUniqueSelectorAndArity(t *te
 	}
 
 	t.Run("same-arity overload ambiguity", func(t *testing.T) {
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		contract := &types.Contract{Name: "C", SourceFile: "/repo/C.sol", Functions: []*types.Function{
 			{Name: "helper", Selector: "helper(address)", Parameters: []*types.Parameter{{TypeName: "address"}}},
 			{Name: "helper", Selector: "helper(uint256)", Parameters: []*types.Parameter{{TypeName: "uint256"}}},
 		}}
 		db.AddContract(contract)
 		contract.LinearizedBaseIDs = []string{contract.ID}
-		if got, owner := New(db).resolveInternalCallee(contract, newCall(1)); got != nil || owner != nil {
+		if got, owner := NewWithOptions(db, Options{}).resolveInternalCallee(contract, newCall(1)); got != nil || owner != nil {
 			t.Fatalf("ambiguous fallback = (%p, %p), want nil", got, owner)
 		}
 	})
 
 	t.Run("arity mismatch", func(t *testing.T) {
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		contract := &types.Contract{Name: "C", SourceFile: "/repo/C.sol", Functions: []*types.Function{
 			{Name: "helper", Selector: "helper(address)", Parameters: []*types.Parameter{{TypeName: "address"}}},
 		}}
 		db.AddContract(contract)
 		contract.LinearizedBaseIDs = []string{contract.ID}
-		if got, owner := New(db).resolveInternalCallee(contract, newCall(2)); got != nil || owner != nil {
+		if got, owner := NewWithOptions(db, Options{}).resolveInternalCallee(contract, newCall(2)); got != nil || owner != nil {
 			t.Fatalf("arity-mismatch fallback = (%p, %p), want nil", got, owner)
 		}
 	})
 
 	t.Run("missing exact metadata uses unique compatibility fallback", func(t *testing.T) {
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		fn := &types.Function{Name: "helper", Selector: "helper(address)", Parameters: []*types.Parameter{{TypeName: "address"}}}
 		contract := &types.Contract{Name: "C", SourceFile: "/repo/C.sol", Functions: []*types.Function{fn}}
 		db.AddContract(contract)
@@ -581,7 +581,7 @@ func TestResolveInternalCalleeLegacyFallbackRequiresUniqueSelectorAndArity(t *te
 		call := &types.FunctionCall{Target: "helper", CallType: types.CallTypeInternal, Line: 4, Col: 3, Byte: 40, Resolved: true, ArgCount: 1}
 		node := newCall(1)
 		node.StartLine, node.StartCol, node.StartByte = 4, 3, 40
-		e := New(db)
+		e := NewWithOptions(db, Options{})
 		e.currentFunction = &types.Function{Calls: []*types.FunctionCall{call}}
 		if got, owner := e.resolveInternalCallee(contract, node); got != fn || owner != contract {
 			t.Fatalf("incomplete resolved metadata fallback = (%p, %p), want unique candidate (%p, %p)", got, owner, fn, contract)
@@ -589,7 +589,7 @@ func TestResolveInternalCalleeLegacyFallbackRequiresUniqueSelectorAndArity(t *te
 	})
 
 	t.Run("override selector is one runtime candidate", func(t *testing.T) {
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		baseFn := &types.Function{Name: "helper", Selector: "helper(address)", Parameters: []*types.Parameter{{TypeName: "address"}}}
 		derivedFn := &types.Function{Name: "helper", Selector: "helper(address)", Parameters: []*types.Parameter{{TypeName: "address"}}}
 		base := &types.Contract{Name: "Base", SourceFile: "/repo/Base.sol", Functions: []*types.Function{baseFn}}
@@ -597,7 +597,7 @@ func TestResolveInternalCalleeLegacyFallbackRequiresUniqueSelectorAndArity(t *te
 		db.AddContract(base)
 		db.AddContract(derived)
 		derived.LinearizedBaseIDs = []string{derived.ID, base.ID}
-		if got, owner := New(db).resolveInternalCallee(derived, newCall(1)); got != derivedFn || owner != derived {
+		if got, owner := NewWithOptions(db, Options{}).resolveInternalCallee(derived, newCall(1)); got != derivedFn || owner != derived {
 			t.Fatalf("override fallback = (%p, %p), want derived implementation (%p, %p)", got, owner, derivedFn, derived)
 		}
 	})
@@ -634,7 +634,7 @@ contract NestedOverloadTraversal {
 		Kind:     types.KindCallLowlevelCall,
 		Contains: &Rule{TaintedFrom: "parameter"},
 	}}
-	if !New(db).VerifyAtFunctionWithCallees(entry, taintRule, contract) {
+	if !NewWithOptions(db, Options{}).VerifyAtFunctionWithCallees(entry, taintRule, contract) {
 		t.Fatal("VerifyAtFunctionWithCallees did not follow the exact nested helper(address,bytes) overload")
 	}
 
@@ -642,7 +642,7 @@ contract NestedOverloadTraversal {
 		{Kind: types.KindCallLowlevelCall},
 		{Kind: "state_write"},
 	}}
-	if !New(db).VerifyAtFunction(entry, sequenceRule, contract) {
+	if !NewWithOptions(db, Options{}).VerifyAtFunction(entry, sequenceRule, contract) {
 		t.Fatal("nested interprocedural sequence did not follow exact same-arity overload metadata")
 	}
 
@@ -650,7 +650,7 @@ contract NestedOverloadTraversal {
 		Meta:  TemplateMeta{ID: "nested-overload", Severity: "HIGH"},
 		Query: QueryBlock{Scope: ScopeEntrypoint, Match: taintRule},
 	}
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	var finding *Finding
 	for _, candidate := range findings {
 		if findingEntryFunction(candidate) == "entry" {
@@ -726,7 +726,7 @@ contract MemberLeaf is MemberMid {
 	}
 	for name := range wantDepth {
 		fn := mustFunctionByName(t, leaf, name)
-		if !New(db).VerifyAtFunctionWithCallees(fn, rule, leaf) {
+		if !NewWithOptions(db, Options{}).VerifyAtFunctionWithCallees(fn, rule, leaf) {
 			t.Errorf("VerifyAtFunctionWithCallees did not follow %s", name)
 		}
 	}
@@ -735,7 +735,7 @@ contract MemberLeaf is MemberMid {
 		Meta:  TemplateMeta{ID: "member-traversal", Severity: "HIGH"},
 		Query: QueryBlock{Scope: ScopeEntrypoint, Match: rule},
 	}
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	seen := make(map[string]*Finding)
 	for _, finding := range findings {
 		seen[findingEntryFunction(finding)] = finding
@@ -777,10 +777,10 @@ contract PreludeCalls {
 	for _, name := range []string{"viaReceiver", "viaOption"} {
 		t.Run(name, func(t *testing.T) {
 			fn := mustFunctionByName(t, contract, name)
-			if !New(db).VerifyAtFunction(fn, forward, contract) {
+			if !NewWithOptions(db, Options{}).VerifyAtFunction(fn, forward, contract) {
 				t.Fatalf("%s did not inline its nested helper operation before the outer ping call", name)
 			}
-			if New(db).VerifyAtFunction(fn, reverse, contract) {
+			if NewWithOptions(db, Options{}).VerifyAtFunction(fn, reverse, contract) {
 				t.Fatalf("%s allowed the outer ping call before its nested helper operation", name)
 			}
 		})
@@ -822,7 +822,7 @@ contract ReusedLeafSequence {
 		t.Fatalf("finalizeTemplate: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want 1", len(findings))
 	}
@@ -865,7 +865,7 @@ query:
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want 1 from the first and second leaf invocations", len(findings))
 	}
@@ -917,7 +917,7 @@ query:
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want 1 from the first call arm and second write arm", len(findings))
 	}

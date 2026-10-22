@@ -18,11 +18,11 @@ import (
 // present.
 func TestOfficialPackFixtureGate(t *testing.T) {
 	root := repoRoot(t)
-	sources, err := reader.New().Read(filepath.Join(root, "test-data/security"))
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, "test-data/security"))
 	if err != nil {
 		t.Fatalf("read security fixtures: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build security fixtures: %v", err)
 	}
@@ -30,7 +30,7 @@ func TestOfficialPackFixtureGate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load official templates: %v", err)
 	}
-	findings := New(db).ExecuteAll(templates)
+	findings := NewWithOptions(db, Options{}).ExecuteAll(templates)
 	got := make([]string, 0, len(findings))
 	for _, finding := range findings {
 		if finding == nil {

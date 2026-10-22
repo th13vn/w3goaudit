@@ -121,7 +121,7 @@ func assertResolvedImportAndExactContract(t *testing.T, sources []*types.SourceF
 		t.Fatalf("resolved imports = %v, want [%s]", consumer.ResolvedImports, importedPath)
 	}
 
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	for _, source := range sources {
 		db.AddSourceFile(source)
 	}

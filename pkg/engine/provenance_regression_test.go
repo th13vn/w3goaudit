@@ -48,7 +48,7 @@ query:
 			if err != nil {
 				t.Fatalf("ParseTemplate: %v", err)
 			}
-			findings := New(db).Execute(tmpl)
+			findings := NewWithOptions(db, Options{}).Execute(tmpl)
 			if len(findings) != 1 {
 				for i, finding := range findings {
 					t.Logf("finding %d: location=%+v primary=%+v reachability=%+v", i, finding.Location, finding.PrimaryAST, finding.Reachability)
@@ -90,7 +90,7 @@ query:
 	if err != nil {
 		t.Fatalf("ParseTemplate: %v", err)
 	}
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want one library-backed finding: %+v", len(findings), findings)
 	}
@@ -147,14 +147,14 @@ contract Entry is Helper {
 			t.Fatal(err)
 		}
 	}
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	if _, err := rdr.Read(dir); err != nil {
 		t.Fatal(err)
 	}
 	if err := rdr.ResolveImports(dir); err != nil {
 		t.Fatal(err)
 	}
-	db, err := builder.New().Build(rdr.GetAllSources())
+	db, err := builder.NewWithOptions(builder.Options{}).Build(rdr.GetAllSources())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ contract Entry is Helper {
 	if err := os.WriteFile(cacheFile, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cached, err := types.LoadFromJSON(cacheFile)
+	cached, err := types.LoadFromJSONWithOptions(cacheFile, types.LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ query:
 	}{{"source", db}, {"cache", cached}} {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, mode := range []LocationSource{LocationSourceMatchedNode, LocationSourceVerifier} {
-				eng := New(tc.db)
+				eng := NewWithOptions(tc.db, Options{})
 				eng.SetLocationSource(mode)
 				findings := eng.Execute(tmpl)
 				if len(findings) != 1 {
@@ -246,7 +246,7 @@ func TestOrUnionKeepsDifferentConcreteKindsAtSameSpan(t *testing.T) {
 		SourceFile: file,
 		Functions:  []*types.Function{fn},
 	}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Contracts[contract.ID] = contract
 	db.SourceFiles[file] = &types.SourceFile{Path: file}
 	tmpl := &Template{
@@ -258,7 +258,7 @@ func TestOrUnionKeepsDifferentConcreteKindsAtSameSpan(t *testing.T) {
 		},
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 2 {
 		t.Fatalf("findings = %d, want both concrete kinds at one span: %+v", len(findings), findings)
 	}
@@ -302,7 +302,7 @@ func TestOrUnionNormalizesUnknownKindIndependentlyOfBranchOrder(t *testing.T) {
 		SourceFile: file,
 		Functions:  []*types.Function{fn},
 	}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.AddContract(contract)
 	db.SourceFiles[file] = &types.SourceFile{Path: file, Content: content}
 
@@ -322,7 +322,7 @@ func TestOrUnionNormalizesUnknownKindIndependentlyOfBranchOrder(t *testing.T) {
 				Query:   tc.queries[0],
 				Queries: tc.queries,
 			}
-			findings := New(db).Execute(tmpl)
+			findings := NewWithOptions(db, Options{}).Execute(tmpl)
 			if len(findings) != 2 {
 				t.Fatalf("findings = %d, want two concrete kinds: %+v", len(findings), findings)
 			}
@@ -380,7 +380,7 @@ func TestMatchedNodeLocationUsesPrimarySpanAndFinalTraceHost(t *testing.T) {
 			}
 			verifierFn := &types.Function{Name: "entry", ContractName: "Derived", SourceFile: "/derived.sol", StartLine: 2}
 			verifierContract := &types.Contract{Name: "Derived", SourceFile: "/derived.sol"}
-			engine := New(types.NewDatabase())
+			engine := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{})
 			engine.SetLocationSource(LocationSourceMatchedNode)
 			loc := engine.buildLocation(trace, verifierFn, verifierContract, verifierContract.SourceFile)
 
@@ -415,7 +415,7 @@ func TestSequenceBacktrackingRestoresAbandonedPrimary(t *testing.T) {
 	conditional.AddChild(elseBlock)
 	root.AddChild(conditional)
 
-	engine := New(types.NewDatabase())
+	engine := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{})
 	trace, matched := engine.matchASTWithTrace(root, Rule{Sequence: []Rule{
 		{Kind: types.KindCallInternal},
 		{Kind: "state_write"},
@@ -459,7 +459,7 @@ query:
 	contract := mustContractByName(t, db, "MemberJoin")
 	fn := mustFunctionByName(t, contract, "run")
 	member := mustNamedASTNode(t, fn.AST, types.KindExprMemberAccess, "origin")
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want one joined function: %+v", len(findings), findings)
 	}
@@ -495,7 +495,7 @@ query:
 	contract := mustContractByName(t, db, "CrossFunctionJoin")
 	first := mustFunctionByName(t, contract, "first")
 	requireNode := mustASTNode(t, first.AST, types.KindCheckRequire)
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want one contract join: %+v", len(findings), findings)
 	}
@@ -552,7 +552,7 @@ func TestRecordedCallForNodeUsesPreciseSiteAndUniqueLineFallback(t *testing.T) {
 	first := &types.FunctionCall{Target: "helper", Line: 10, Col: 5, Byte: 100}
 	second := &types.FunctionCall{Target: "helper", Line: 10, Col: 20, Byte: 120}
 	uniqueLine := &types.FunctionCall{Target: "helper", Line: 11, Col: 7, Byte: 160}
-	e := New(types.NewDatabase())
+	e := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{})
 	e.currentFunction = &types.Function{Calls: []*types.FunctionCall{first, second, uniqueLine}}
 
 	byteNode := locatedNode(types.KindCallInternal, "helper", 10, 5, 10, 12, 120, 130)

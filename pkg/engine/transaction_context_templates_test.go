@@ -36,7 +36,7 @@ func TestMsgValueInLoopUsesProvenTransactionContextEffects(t *testing.T) {
 		"TransactionContextMatrix.transitiveHelper",
 		"TransactionContextMatrix.twoAliasEffects",
 	})
-	if got := findingSites(New(db).Execute(tmpl)); !reflect.DeepEqual(got, want) {
+	if got := findingSites(NewWithOptions(db, Options{}).Execute(tmpl)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("msg-value-loop findings = %v, want %v", got, want)
 	}
 }
@@ -62,7 +62,7 @@ func TestMsgValueInLoopFactsAndFindingsAreStableAcrossSourceAndCache(t *testing.
 
 	encodeFindings := func(database *types.Database) []byte {
 		t.Helper()
-		findings := New(database).Execute(tmpl)
+		findings := NewWithOptions(database, Options{}).Execute(tmpl)
 		raw, err := json.Marshal(findings)
 		if err != nil {
 			t.Fatal(err)

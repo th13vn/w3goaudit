@@ -44,7 +44,7 @@ func TestLegacyDatabaseHasNoTransactionContextCapability(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{\"semantics\":{}}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	db, err := LoadFromJSON(path)
+	db, err := LoadFromJSONWithOptions(path, LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestLegacyDatabaseHasNoTransactionContextCapability(t *testing.T) {
 }
 
 func TestTransactionContextFactsSurviveJSONRoundTrip(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.Semantics.TransactionContextVersion = TransactionContextFactsVersion
 	db.Semantics.TransactionContextFacts = []*TransactionContextFact{{
 		ID: "fact", Source: TransactionContextSourceMsgValue,

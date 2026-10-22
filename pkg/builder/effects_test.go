@@ -553,7 +553,7 @@ contract CachedRole {
 	if err := os.WriteFile(path, raw, 0o644); err != nil {
 		t.Fatalf("write database: %v", err)
 	}
-	loaded, err := types.LoadFromJSON(path)
+	loaded, err := types.LoadFromJSONWithOptions(path, types.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load database: %v", err)
 	}
@@ -572,7 +572,7 @@ contract CachedRole {
 }
 
 func TestAnalyzeFunctionEffectsNilFunction(t *testing.T) {
-	fe := analyzeFunctionEffects(nil, types.NewDatabase())
+	fe := analyzeFunctionEffects(nil, types.NewDatabaseWithOptions(types.DatabaseOptions{}))
 	if fe == nil {
 		t.Fatal("nil function should yield empty effects")
 	}
@@ -1022,7 +1022,7 @@ func roundTripEffectsDatabase(t *testing.T, db *types.Database) *types.Database 
 	if err := os.WriteFile(path, raw, 0o644); err != nil {
 		t.Fatalf("write database: %v", err)
 	}
-	loaded, err := types.LoadFromJSON(path)
+	loaded, err := types.LoadFromJSONWithOptions(path, types.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load database: %v", err)
 	}

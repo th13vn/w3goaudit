@@ -17,11 +17,11 @@ import (
 // and runs the full builder pipeline, returning the resulting database.
 func buildReportFixture(t *testing.T, rel string) *types.Database {
 	t.Helper()
-	sources, err := reader.New().Read(rel)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(rel)
 	if err != nil {
 		t.Fatalf("read %s: %v", rel, err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build %s: %v", rel, err)
 	}
@@ -32,7 +32,7 @@ func buildReportFixture(t *testing.T, rel string) *types.Database {
 func contains(s, sub string) bool { return strings.Contains(s, sub) }
 
 func navFixtureDB() *types.Database {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	c := &types.Contract{
 		ID: "/x.sol#C", Name: "C", Kind: types.ContractKindContract, SourceFile: "/x.sol",
 		StartLine:      1,
@@ -129,7 +129,7 @@ func TestBuildNavJSONEmitsOnlyExactResolvedCallers(t *testing.T) {
 func TestBuildNavJSON_DeterministicSymbolOrder(t *testing.T) {
 	// Two contracts inserted with the higher-sorting ID first; symbols must
 	// come back sorted by ID regardless of map-iteration order.
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	for _, spec := range []struct{ id, name, file string }{
 		{"/z.sol#Zeta", "Zeta", "/z.sol"},
 		{"/a.sol#Alpha", "Alpha", "/a.sol"},
@@ -178,7 +178,7 @@ func TestBuildNavJSON_InterfaceImpl(t *testing.T) {
 }
 
 func TestInterfaceImplementationUsesExactInterfaceIdentity(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	aIface := &types.Contract{
 		ID: "/a/I.sol#I", Name: "I", SourceFile: "/a/I.sol", Kind: types.ContractKindInterface,
 		LinearizedBases: []string{"I"}, LinearizedBaseIDs: []string{"/a/I.sol#I"},
@@ -241,7 +241,7 @@ func TestDuplicateNamesStayExactInReportArtifacts(t *testing.T) {
 		t.Fatal("missing exact z.Token.run -> z.Token.danger navigation edge")
 	}
 
-	summary := NewGenerator(db).GenerateSummary()
+	summary := NewGeneratorWithOptions(db, GeneratorOptions{}).GenerateSummary()
 	var zSummary *ContractSummary
 	for _, mc := range summary.MainContracts {
 		if mc.SourceFile == zFile && mc.Name == "Token" {
@@ -275,7 +275,7 @@ func TestDuplicateNamesStayExactInReportArtifacts(t *testing.T) {
 }
 
 func TestNavKeepsFallbackAndReceiveIDsDistinct(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	c := &types.Contract{
 		ID: "/C.sol#C", Name: "C", SourceFile: "/C.sol", Kind: types.ContractKindContract,
 		Functions: []*types.Function{

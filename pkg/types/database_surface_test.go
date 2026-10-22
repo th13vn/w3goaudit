@@ -10,7 +10,7 @@ import (
 // contract name in a second file so identity behavior is exercised rather than
 // assumed.
 func databaseFixture() *Database {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 
 	vault := &Contract{
 		Name:       "Vault",
@@ -190,7 +190,7 @@ func TestUnresolvedBasesReportsMissingInheritance(t *testing.T) {
 }
 
 func TestUniqueUDVTByNameAbstainsOnAmbiguity(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.UserDefinedValueTypes = []*UDVTDef{
 		{Name: "UD60x18", SourceFile: "/src/A.sol", UnderlyingType: "uint256"},
 	}

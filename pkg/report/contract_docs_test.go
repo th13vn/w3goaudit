@@ -10,7 +10,7 @@ import (
 )
 
 func TestFormatContractReportMarkdownConsolidatesDeepDive(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.ProjectRoot = "/repo"
 	file := "/repo/src/Vault.sol"
 	entry := &types.Function{Name: "withdraw", Selector: "withdraw()", ContractName: "Vault", SourceFile: file, Visibility: types.VisibilityExternal}
@@ -56,7 +56,7 @@ func TestFormatContractReportMarkdownConsolidatesDeepDive(t *testing.T) {
 }
 
 func TestContractInteractionRowsAreDeterministic(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/repo/C.sol"
 	c := &types.Contract{ID: types.MakeContractID(file, "C"), Name: "C", SourceFile: file, Kind: types.ContractKindContract}
 	db.AddContract(c)
@@ -72,7 +72,7 @@ func TestContractInteractionRowsAreDeterministic(t *testing.T) {
 }
 
 func TestContractReportRendersSemanticInteractionEvidenceOncePerFact(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.ProjectRoot = "/repo"
 	file := "/repo/src/Vault.sol"
 	contractID := types.MakeContractID(file, "Vault")
@@ -130,7 +130,7 @@ func TestContractReportRendersSemanticInteractionEvidenceOncePerFact(t *testing.
 }
 
 func TestContractReportBoundsSemanticInteractionRows(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/repo/C.sol"
 	contractID := types.MakeContractID(file, "C")
 	contract := &types.Contract{ID: contractID, Name: "C", SourceFile: file, Kind: types.ContractKindContract}
@@ -153,7 +153,7 @@ func TestContractReportBoundsSemanticInteractionRows(t *testing.T) {
 }
 
 func TestContractReportUsesCallGraphInteractionFallbackForLegacyCache(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/repo/C.sol"
 	entryID := types.MakeFunctionID(file, "C", "entry()")
 	contract := &types.Contract{ID: types.MakeContractID(file, "C"), Name: "C", SourceFile: file, Kind: types.ContractKindContract}
@@ -171,7 +171,7 @@ func TestContractReportUsesCallGraphInteractionFallbackForLegacyCache(t *testing
 }
 
 func TestContractReportNamesModifierHostedBoundaryScope(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/repo/C.sol"
 	contractID := types.MakeContractID(file, "C")
 	modifierID := types.MakeModifierID(file, "C", "guard")
@@ -192,7 +192,7 @@ func TestContractReportNamesModifierHostedBoundaryScope(t *testing.T) {
 
 func TestContractReportMarksUnavailableExactDatabase(t *testing.T) {
 	mc := &ContractSummary{Name: "C", SourceFile: "/repo/C.sol"}
-	got := FormatContractReportMarkdown(mc, nil, types.NewDatabase(), nil, "/repo", "../", "contracts/C__C.md")
+	got := FormatContractReportMarkdown(mc, nil, types.NewDatabaseWithOptions(types.DatabaseOptions{}), nil, "/repo", "../", "contracts/C__C.md")
 	if !strings.Contains(got, "not available from the analyzed database") {
 		t.Fatalf("missing exact-data fallback:\n%s", got)
 	}

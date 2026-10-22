@@ -10,7 +10,7 @@ import (
 )
 
 func TestBaselineProvenanceCountsRuntimeTruncation(t *testing.T) {
-	db, e := builder.New().Build([]*types.SourceFile{{Path: "/C.sol", Content: `pragma solidity ^0.8.20; contract C {function run(uint a,uint b,uint c,uint d,uint e,uint f) external pure {if(a>0){} if(b>0){} if(c>0){} if(d>0){} if(e>0){} if(f>0){} }}`}})
+	db, e := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/C.sol", Content: `pragma solidity ^0.8.20; contract C {function run(uint a,uint b,uint c,uint d,uint e,uint f) external pure {if(a>0){} if(b>0){} if(c>0){} if(d>0){} if(e>0){} if(f>0){} }}`}})
 	if e != nil {
 		t.Fatal(e)
 	}

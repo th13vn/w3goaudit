@@ -54,12 +54,12 @@ func TestNamedCompetitiveMisses(t *testing.T) {
 func assertTemplateFindsOnly(t *testing.T, fixture, templatePath, vulnerable, safe string) {
 	t.Helper()
 	root := repoRoot(t)
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	sources, err := rdr.Read(filepath.Join(root, strings.TrimPrefix(fixture, "../../")))
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build fixture: %v", err)
 	}
@@ -69,7 +69,7 @@ func assertTemplateFindsOnly(t *testing.T, fixture, templatePath, vulnerable, sa
 	}
 
 	got := map[string]bool{}
-	for _, finding := range New(db).Execute(tmpl) {
+	for _, finding := range NewWithOptions(db, Options{}).Execute(tmpl) {
 		got[findingEntryLabel(finding)] = true
 	}
 	if !got[vulnerable] {
@@ -83,11 +83,11 @@ func assertTemplateFindsOnly(t *testing.T, fixture, templatePath, vulnerable, sa
 func TestDuplicateContractNamesKeepExactEngineReachability(t *testing.T) {
 	root := repoRoot(t)
 	fixtureRoot := filepath.Join(root, "test-data/core/identity-collision")
-	sources, err := reader.New().Read(fixtureRoot)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(fixtureRoot)
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build fixture: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestDuplicateContractNamesKeepExactEngineReachability(t *testing.T) {
 	zFile := filepath.Join(fixtureRoot, "z", "Token.sol")
 	aFile := filepath.Join(fixtureRoot, "a", "Token.sol")
 	var zFinding *Finding
-	for _, finding := range New(db).Execute(tmpl) {
+	for _, finding := range NewWithOptions(db, Options{}).Execute(tmpl) {
 		if finding.Location.File == aFile {
 			t.Fatalf("a.Token has no selfdestruct but produced a finding: %#v", finding)
 		}

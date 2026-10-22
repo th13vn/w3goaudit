@@ -11,7 +11,7 @@ import (
 
 // minimalDB returns a tiny database so GetStats() in the formatters doesn't panic.
 func minimalDB() *types.Database {
-	return types.NewDatabase()
+	return types.NewDatabaseWithOptions(types.DatabaseOptions{})
 }
 
 // TestHTMLFindingsEscaped verifies attacker-controlled content (the scanned

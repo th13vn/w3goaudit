@@ -21,12 +21,12 @@ import (
 func TestDatabaseJSONRoundTripFindingsEquivalent(t *testing.T) {
 	root := repoRoot(t)
 
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	sources, err := rdr.Read(filepath.Join(root, "test-data/core/build-database/09-statements.sol"))
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	fresh, err := builder.New().Build(sources)
+	fresh, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestDatabaseJSONRoundTripFindingsEquivalent(t *testing.T) {
 	}
 
 	fingerprint := func(db *types.Database) []string {
-		findings := New(db).ExecuteAll(templates)
+		findings := NewWithOptions(db, Options{}).ExecuteAll(templates)
 		ids := make([]string, 0, len(findings))
 		for _, f := range findings {
 			ids = append(ids, fmt.Sprintf("%s@%s:%s:%d", f.TemplateID, f.Location.Contract, f.Location.Function, f.Location.Line))

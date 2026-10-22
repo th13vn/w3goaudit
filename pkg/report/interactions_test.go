@@ -13,7 +13,7 @@ import (
 )
 
 func TestBuildInteractionsJSONAvailableAndLegacyShapes(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Semantics.ExternalBoundaryVersion = types.ExternalBoundaryFactsVersion
 	db.Semantics.ExternalBoundaries = []*types.ExternalBoundaryFact{
 		{ID: "z", Arguments: nil, ReachableFrom: []string{"entry"}},
@@ -32,7 +32,7 @@ func TestBuildInteractionsJSONAvailableAndLegacyShapes(t *testing.T) {
 		t.Fatalf("available shape = %+v", doc)
 	}
 
-	legacy := BuildInteractionsJSON(types.NewDatabase())
+	legacy := BuildInteractionsJSON(types.NewDatabaseWithOptions(types.DatabaseOptions{}))
 	if legacy.SchemaVersion != SchemaVersion || legacy.FactsVersion != "" || legacy.Available || legacy.Count != 0 {
 		t.Fatalf("legacy metadata = %+v", legacy)
 	}
@@ -49,7 +49,7 @@ func TestBuildInteractionsJSONAvailableAndLegacyShapes(t *testing.T) {
 }
 
 func TestInteractionsJSONDeterministicAndIndependentFromDatabaseMutation(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Semantics.ExternalBoundaryVersion = types.ExternalBoundaryFactsVersion
 	db.Semantics.ExternalBoundaries = []*types.ExternalBoundaryFact{
 		{ID: "z", ReachableFrom: []string{"b", "a", "a"}},

@@ -22,7 +22,7 @@ contract LegacyBank {
 	if err != nil {
 		t.Fatalf("load reentrancy template: %v", err)
 	}
-	findings := New(db.GetDatabase()).Execute(tmpl)
+	findings := NewWithOptions(db.GetDatabase(), Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want 1; got %+v", len(findings), findings)
 	}
@@ -41,7 +41,7 @@ func TestReentrancySequenceIncludesAppliedModifierExecution(t *testing.T) {
 			Match:  Rule{Sequence: []Rule{{Kind: "eth_transfer"}, {Kind: "state_write"}}},
 		},
 	}
-	findings := New(db.GetDatabase()).Execute(tmpl)
+	findings := NewWithOptions(db.GetDatabase(), Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want 1 from external call in applied modifier; got %+v", len(findings), findings)
 	}
@@ -59,7 +59,7 @@ func TestSequenceIncludesTypedExternalCallInAppliedModifier(t *testing.T) {
 			Match: Rule{Sequence: []Rule{{Kind: "outgoing_call"}, {Kind: "state_write"}}},
 		},
 	}
-	if findings := New(db.GetDatabase()).Execute(tmpl); len(findings) != 1 {
+	if findings := NewWithOptions(db.GetDatabase(), Options{}).Execute(tmpl); len(findings) != 1 {
 		t.Fatalf("typed modifier sequence findings = %d, want 1; got %+v", len(findings), findings)
 	}
 }
@@ -73,7 +73,7 @@ func TestSequenceModifierWithoutPlaceholderSkipsWrappedBody(t *testing.T) {
 			Match: Rule{Sequence: []Rule{{Kind: "eth_transfer"}, {Kind: "state_write"}}},
 		},
 	}
-	if findings := New(db.GetDatabase()).Execute(tmpl); len(findings) != 0 {
+	if findings := NewWithOptions(db.GetDatabase(), Options{}).Execute(tmpl); len(findings) != 0 {
 		t.Fatalf("modifier without placeholder executed wrapped body: %+v", findings)
 	}
 }
@@ -87,7 +87,7 @@ func TestSequenceModifierWithTwoPlaceholdersExecutesWrappedBodyTwice(t *testing.
 			Match: Rule{Sequence: []Rule{{Kind: "state_write"}, {Kind: "eth_transfer"}, {Kind: "state_write"}}},
 		},
 	}
-	if findings := New(db.GetDatabase()).Execute(tmpl); len(findings) != 1 {
+	if findings := NewWithOptions(db.GetDatabase(), Options{}).Execute(tmpl); len(findings) != 1 {
 		t.Fatalf("two-placeholder modifier findings = %d, want 1; got %+v", len(findings), findings)
 	}
 }
@@ -101,7 +101,7 @@ func TestSequenceModifierPlaceholderInsideConditionalExecutesWrappedBodyOnArm(t 
 			Match: Rule{Sequence: []Rule{{Kind: "eth_transfer"}, {Kind: "state_write"}}},
 		},
 	}
-	if findings := New(db.GetDatabase()).Execute(tmpl); len(findings) != 1 {
+	if findings := NewWithOptions(db.GetDatabase(), Options{}).Execute(tmpl); len(findings) != 1 {
 		t.Fatalf("conditional-placeholder findings = %d, want 1; got %+v", len(findings), findings)
 	}
 }
@@ -115,7 +115,7 @@ func TestSequenceDoesNotTreatWrappedFunctionUnderscoreLocalAsPlaceholder(t *test
 			Match: Rule{Sequence: []Rule{{Kind: "eth_transfer"}, {Kind: "state_write"}}},
 		},
 	}
-	if findings := New(db.GetDatabase()).Execute(tmpl); len(findings) != 1 {
+	if findings := NewWithOptions(db.GetDatabase(), Options{}).Execute(tmpl); len(findings) != 1 {
 		t.Fatalf("underscore-local findings = %d, want 1; got %+v", len(findings), findings)
 	}
 }
@@ -135,7 +135,7 @@ func TestSequenceRepeatedSameModifierRestoresOuterPlaceholder(t *testing.T) {
 			}},
 		},
 	}
-	if findings := New(db.GetDatabase()).Execute(tmpl); len(findings) != 1 {
+	if findings := NewWithOptions(db.GetDatabase(), Options{}).Execute(tmpl); len(findings) != 1 {
 		t.Fatalf("repeated-same-modifier findings = %d, want 1; got %+v", len(findings), findings)
 	}
 }
@@ -146,7 +146,7 @@ func TestReentrancySequenceContinuesAfterInternalHelper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load reentrancy template: %v", err)
 	}
-	findings := New(db.GetDatabase()).Execute(tmpl)
+	findings := NewWithOptions(db.GetDatabase(), Options{}).Execute(tmpl)
 	for _, finding := range findings {
 		if finding.EntryPoint != nil && finding.EntryPoint.Function == "getFirstWithdrawalBonus" {
 			return

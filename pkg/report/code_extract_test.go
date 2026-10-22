@@ -40,7 +40,7 @@ func TestSourceExcerptsPreferAnalyzedDatabaseSnapshot(t *testing.T) {
 	if err := os.WriteFile(path, []byte(changed), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.AddSourceFile(&types.SourceFile{Path: path, Content: snapshot})
 	finding := &engine.Finding{Location: engine.Location{File: path, Function: "run", Line: 4}}
 

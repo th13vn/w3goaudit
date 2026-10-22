@@ -6,7 +6,7 @@ import (
 )
 
 func TestAuthorizationFactsSnapshotIsDeterministicAndDetached(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.Semantics.AuthorizationFactsVersion = AuthorizationFactsVersion
 	db.Semantics.AuthorizationFacts = []*AuthorizationFact{{
 		ID: "z", Verdict: AuthorizationUnknown, Reasons: []string{"b", "a"},
@@ -31,7 +31,7 @@ func TestAuthorizationFactsSnapshotIsDeterministicAndDetached(t *testing.T) {
 }
 
 func TestAuthorizationFactsQueryValidatesLimitAndExactFilters(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.Semantics.AuthorizationFactsVersion = AuthorizationFactsVersion
 	db.Semantics.AuthorizationFacts = []*AuthorizationFact{{ID: "f1", ContractID: "c1", ScopeID: "s1", Verdict: AuthorizationProtected}, {ID: "f2", ContractID: "c2", ScopeID: "s2", Verdict: AuthorizationUnknown}}
 	if _, err := db.QueryAuthorizationFacts(AuthorizationQuery{Limit: 0}); err == nil {
@@ -47,14 +47,14 @@ func TestAuthorizationFactsQueryValidatesLimitAndExactFilters(t *testing.T) {
 }
 
 func TestAuthorizationFactsLegacyCacheIsUnavailable(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	if _, err := db.AuthorizationFactsSnapshot(); err != ErrAuthorizationFactsUnavailable {
 		t.Fatalf("err=%v, want unavailable", err)
 	}
 }
 
 func TestAuthorizationFactsSnapshotDeepCopiesNestedReferenceIDs(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.Semantics.AuthorizationFactsVersion = AuthorizationFactsVersion
 	db.Semantics.AuthorizationFacts = []*AuthorizationFact{{
 		ID: "f", ExpectedPrincipalRefIDs: []string{"z", "a"},

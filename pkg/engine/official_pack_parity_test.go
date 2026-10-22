@@ -17,11 +17,11 @@ import (
 // must not change finding identity, order, or source/cache parity.
 func TestOfficialPackIsDeterministicAcrossSourceAndCache(t *testing.T) {
 	root := repoRoot(t)
-	sources, err := reader.New().Read(filepath.Join(root, "test-data/security"))
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, "test-data/security"))
 	if err != nil {
 		t.Fatalf("read security fixtures: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build security fixtures: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestOfficialPackIsDeterministicAcrossSourceAndCache(t *testing.T) {
 
 	encodeFindings := func(db *types.Database) []byte {
 		t.Helper()
-		findings := New(db).ExecuteAll(templates)
+		findings := NewWithOptions(db, Options{}).ExecuteAll(templates)
 		raw, err := json.Marshal(findings)
 		if err != nil {
 			t.Fatalf("marshal findings: %v", err)

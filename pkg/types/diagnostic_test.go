@@ -9,7 +9,7 @@ import (
 )
 
 func TestDiagnosticsNormalizeAndRoundTrip(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	duplicate := Diagnostic{
 		Code:       DiagnosticUnresolvedImport,
 		Severity:   DiagnosticWarning,
@@ -59,7 +59,7 @@ func TestDiagnosticsNormalizeAndRoundTrip(t *testing.T) {
 }
 
 func TestDiagnosticsAnalysisCompleteAndLegacyJSON(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.AddDiagnostic(Diagnostic{
 		Code:     "analysis.note",
 		Severity: DiagnosticInfo,
@@ -88,7 +88,7 @@ func TestDiagnosticsAnalysisCompleteAndLegacyJSON(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"projectRoot":"/project"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := LoadFromJSON(path)
+	loaded, err := LoadFromJSONWithOptions(path, LoadOptions{})
 	if err != nil {
 		t.Fatalf("LoadFromJSON legacy database: %v", err)
 	}

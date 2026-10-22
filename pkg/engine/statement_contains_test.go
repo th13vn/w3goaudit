@@ -20,11 +20,11 @@ import (
 // not suppress an unrelated `^`.
 func TestStatementContainsScopesToNearestStatement(t *testing.T) {
 	root := repoRoot(t)
-	sources, err := reader.New().Read(filepath.Join(root, "test-data/security/incorrect-exp.sol"))
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, "test-data/security/incorrect-exp.sol"))
 	if err != nil {
 		t.Fatalf("read sources: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build db: %v", err)
 	}
@@ -33,7 +33,7 @@ func TestStatementContainsScopesToNearestStatement(t *testing.T) {
 		t.Fatalf("load template: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	got := make([]string, 0, len(findings))
 	for _, f := range findings {
 		got = append(got, f.Location.Function)

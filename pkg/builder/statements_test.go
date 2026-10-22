@@ -389,7 +389,7 @@ func TestAssemblyShadowDeclarationRecoveryMasksDelimiterText(t *testing.T) {
 	}
 	for _, declaration := range cases {
 		file := "/tmp/YulMask.sol"
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		db.SourceFiles[file] = &types.SourceFile{Path: file, Content: declaration}
 		builder := &ASTBuilder{db: db, function: &types.Function{SourceFile: file}}
 		rng := ast.Range{0, len(declaration)}

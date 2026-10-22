@@ -80,7 +80,7 @@ query:
 	if err != nil {
 		t.Fatal(err)
 	}
-	findings := New(db).Execute(self)
+	findings := NewWithOptions(db, Options{}).Execute(self)
 	if len(findings) != 1 || findings[0].Location.Function != "own" {
 		t.Fatalf("self_sender findings=%+v", findings)
 	}
@@ -97,7 +97,7 @@ query:
 	if err != nil {
 		t.Fatal(err)
 	}
-	findings = New(db).Execute(protected)
+	findings = NewWithOptions(db, Options{}).Execute(protected)
 	if len(findings) != 1 || findings[0].Location.Function != "admin" {
 		t.Fatalf("protected findings=%+v", findings)
 	}

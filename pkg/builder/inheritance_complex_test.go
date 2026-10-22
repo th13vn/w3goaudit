@@ -15,7 +15,7 @@ const (
 )
 
 func TestGetInheritedFunctionsUsesExactMROAndDerivedOverride(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	grandHook := &types.Function{Name: "hook", Selector: "hook(address)"}
 	grandOnly := &types.Function{Name: "grandOnly", Selector: "grandOnly()"}
 	grand := &types.Contract{Name: "Grand", SourceFile: "/repo/Grand.sol", Functions: []*types.Function{grandHook, grandOnly}}
@@ -42,7 +42,7 @@ func TestGetInheritedFunctionsUsesExactMROAndDerivedOverride(t *testing.T) {
 }
 
 func TestGetInheritedFunctionsRejectsAmbiguousContractName(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.AddContract(&types.Contract{Name: "Derived", SourceFile: "/repo/a/Derived.sol"})
 	db.AddContract(&types.Contract{Name: "Derived", SourceFile: "/repo/b/Derived.sol"})
 	if got := newInheritanceBuilder(db, func(string, ...any) {}).GetInheritedFunctions("Derived"); got != nil {

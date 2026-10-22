@@ -135,11 +135,11 @@ func TestRepositoryCallerIdentityAccessControlUsesExactMsgSenderHelper(t *testin
 
 func buildRepositoryFixtureDatabase(t *testing.T, root, rel string) *types.Database {
 	t.Helper()
-	sources, err := reader.New().Read(filepath.Join(root, filepath.FromSlash(rel)))
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
 		t.Fatalf("read fixture %s: %v", rel, err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build fixture %s: %v", rel, err)
 	}
@@ -153,7 +153,7 @@ func executeRepositoryTemplate(t *testing.T, root string, db *types.Database, re
 		t.Fatalf("load template %s: %v", rel, err)
 	}
 	got := make(map[string]bool)
-	for _, finding := range New(db).Execute(tmpl) {
+	for _, finding := range NewWithOptions(db, Options{}).Execute(tmpl) {
 		got[findingEntryLabel(finding)] = true
 	}
 	return got

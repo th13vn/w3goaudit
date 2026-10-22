@@ -46,7 +46,7 @@ func TestSemanticLowerInvalidMutationTargetsFailClosed(t *testing.T) {
 		root := types.NewASTNode(types.KindDeclFunction)
 		root.AddChild(enclosing)
 		fn := &types.Function{Name: "f", Selector: "f()", ContractName: contract.Name, SourceFile: file, AST: root}
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		db.Contracts[contract.ID] = contract
 		lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 		ops := operationForNode(t, lowered, enclosing)
@@ -114,7 +114,7 @@ func TestSemanticLowerTupleEffectsUseOnePostorderOwner(t *testing.T) {
 	root := types.NewASTNode(types.KindDeclFunction)
 	root.AddChild(tuple)
 	fn := &types.Function{Name: "f", Selector: "f()", ContractName: contract.Name, SourceFile: file, AST: root}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Contracts[contract.ID] = contract
 	lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 	for _, effect := range []*types.ASTNode{call, inc, indexCall, badCall} {
@@ -190,7 +190,7 @@ func TestSemanticLowerRecursiveValueExactnessSourceCache(t *testing.T) {
 		root := types.NewASTNode(types.KindDeclFunction)
 		root.AddChild(call)
 		fn := &types.Function{Name: wrapperName, Selector: wrapperName + "()", ContractName: contract.Name, SourceFile: file, AST: root}
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		contractCopy := *contract
 		contractCopy.Functions = []*types.Function{fn}
 		db.Contracts[contractCopy.ID] = &contractCopy
@@ -259,7 +259,7 @@ func TestSemanticLowerRecursiveValueExactnessSourceCache(t *testing.T) {
 	root := types.NewASTNode(types.KindDeclFunction)
 	root.AddChild(call)
 	fn := &types.Function{Name: "valid", Selector: "valid()", ContractName: contract.Name, SourceFile: file, AST: root}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Contracts[contract.ID] = contract
 	lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 	op := operationForNode(t, lowered, call)[0]
@@ -317,7 +317,7 @@ func TestSemanticLowerDeclarationLHSCountRanges(t *testing.T) {
 		root := types.NewASTNode(types.KindDeclFunction)
 		root.AddChild(decl)
 		fn := &types.Function{Name: tc.name, Selector: tc.name + "()", ContractName: contract.Name, SourceFile: file, AST: root}
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		contractCopy := *contract
 		contractCopy.Functions = []*types.Function{fn}
 		db.Contracts[contractCopy.ID] = &contractCopy

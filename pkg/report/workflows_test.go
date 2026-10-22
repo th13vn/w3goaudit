@@ -16,7 +16,7 @@ import (
 func numberedWorkflowDB(t *testing.T) *types.Database {
 	t.Helper()
 	src := "pragma solidity ^0.8.20; contract Vault { uint value; function deposit(uint amount,bool stake) external { if(amount==0) return; if(stake) value=amount; else value=amount/2; } function balance() external view returns(uint) { return value; } }"
-	db, err := builder.New().Build([]*types.SourceFile{{Path: "/source.sol", Content: src}})
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/source.sol", Content: src}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func numberedWorkflowDB(t *testing.T) *types.Database {
 
 func TestWorkflowReportAlwaysWritesNumberedFlowsWithoutFindings(t *testing.T) {
 	db := numberedWorkflowDB(t)
-	summary := NewGenerator(db).GenerateSummary()
+	summary := NewGeneratorWithOptions(db, GeneratorOptions{}).GenerateSummary()
 	out := t.TempDir()
 	if err := WriteBundle(out, db, summary, nil, ToolMeta{Name: "w3goaudit"}, BundleOptions{Now: func() time.Time { return time.Unix(0, 0) }}); err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestWorkflowReportAlwaysWritesNumberedFlowsWithoutFindings(t *testing.T) {
 }
 
 func TestWorkflowReportLegacyCacheIsUnavailable(t *testing.T) {
-	doc := BuildWorkflowsJSON(types.NewDatabase(), nil)
+	doc := BuildWorkflowsJSON(types.NewDatabaseWithOptions(types.DatabaseOptions{}), nil)
 	if doc.Available || len(doc.Roots) != 0 || len(doc.Limitations) == 0 {
 		t.Fatalf("legacy=%+v", doc)
 	}
@@ -82,7 +82,7 @@ func TestWorkflowReportLegacyCacheIsUnavailable(t *testing.T) {
 
 func TestWorkflowReportPreservesHumanCallGraphFieldsSeparately(t *testing.T) {
 	db := numberedWorkflowDB(t)
-	summary := NewGenerator(db).GenerateSummary()
+	summary := NewGeneratorWithOptions(db, GeneratorOptions{}).GenerateSummary()
 	if len(summary.MainContracts) == 0 || summary.MainContracts[0].CallGraphMermaid == "" {
 		t.Fatal("human call graph missing")
 	}
@@ -95,7 +95,7 @@ func TestWorkflowReportPreservesHumanCallGraphFieldsSeparately(t *testing.T) {
 
 func TestWorkflowReportHTMLContainsNumberedFlowDetails(t *testing.T) {
 	db := numberedWorkflowDB(t)
-	summary := NewGenerator(db).GenerateSummary()
+	summary := NewGeneratorWithOptions(db, GeneratorOptions{}).GenerateSummary()
 	html := FormatAuditHTML(ToolMeta{Name: "w3goaudit"}, summary, nil, db)
 	for _, want := range []string{"Workflow audit", "Flow 1", "Flow 2", "Conditions", "Result", "Steps", "State reads", "State writes"} {
 		if !strings.Contains(html, want) {
@@ -115,7 +115,7 @@ func TestWorkflowReportLinksFindingToExactFlow(t *testing.T) {
 
 func TestWorkflowReportShowsPerFlowStateEffects(t *testing.T) {
 	db := numberedWorkflowDB(t)
-	summary := NewGenerator(db).GenerateSummary()
+	summary := NewGeneratorWithOptions(db, GeneratorOptions{}).GenerateSummary()
 	out := t.TempDir()
 	if err := WriteBundle(out, db, summary, nil, ToolMeta{Name: "w3goaudit"}, BundleOptions{Now: func() time.Time { return time.Unix(0, 0) }}); err != nil {
 		t.Fatal(err)

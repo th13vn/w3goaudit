@@ -52,12 +52,12 @@ query:
 	}
 	check := func(db *types.Database) {
 		for name, want := range map[string]bool{"UsesHelper": true, "ChecksAfter": false, "DoesNotCheck": false, "InheritsCheck": true, "OverridesCheck": false} {
-			if got := New(db).VerifyAtContract(db.GetContractByName(name), tmpl.Query.Match); got != want {
+			if got := NewWithOptions(db, Options{}).VerifyAtContract(db.GetContractByName(name), tmpl.Query.Match); got != want {
 				t.Fatalf("contract %s match=%v, want %v", name, got, want)
 			}
 		}
 		var got []string
-		for _, f := range New(db).Execute(tmpl) {
+		for _, f := range NewWithOptions(db, Options{}).Execute(tmpl) {
 			got = append(got, f.Location.Contract)
 		}
 		sort.Strings(got)

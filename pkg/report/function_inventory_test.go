@@ -8,11 +8,11 @@ import (
 )
 
 func TestOverviewDerivedViewOverrideHasOneEffectiveCategory(t *testing.T) {
-	db, err := builder.New().Build([]*types.SourceFile{{Path: "/source.sol", Content: "pragma solidity ^0.8.20; contract Base {function status() public virtual returns(uint){return 1;}} contract Derived is Base {function status() public view override returns(uint){return 2;}}"}})
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/source.sol", Content: "pragma solidity ^0.8.20; contract Base {function status() public virtual returns(uint){return 1;}} contract Derived is Base {function status() public view override returns(uint){return 2;}}"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	summary := NewGenerator(db).GenerateSummary()
+	summary := NewGeneratorWithOptions(db, GeneratorOptions{}).GenerateSummary()
 	if len(summary.MainContracts) != 1 {
 		t.Fatal("missing derived summary")
 	}

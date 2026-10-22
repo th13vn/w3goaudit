@@ -11,7 +11,7 @@ import (
 )
 
 func TestFormatAuditMarkdownConsolidatesProjectEvidence(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.ProjectRoot = "/repo"
 	db.ScanTarget = "/repo/src"
 	db.AddSourceFile(&types.SourceFile{
@@ -95,7 +95,7 @@ func TestFormatAuditMarkdownKeepsOutOfRootContractIdentity(t *testing.T) {
 }
 
 func TestFormatAuditMarkdownUsesSemanticInteractionCounts(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/repo/Vault.sol"
 	contractID := types.MakeContractID(file, "Vault")
 	entryID := types.MakeFunctionID(file, "Vault", "withdraw()")

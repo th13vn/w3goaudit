@@ -66,7 +66,7 @@ func TestRepositoryBasicArithmeticUnderflowUsesRangeGuards(t *testing.T) {
 		t.Fatalf("load basic-arithmetic-underflow template: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	counts := make(map[string]int)
 	for _, finding := range findings {
 		counts[findingEntryLabel(finding)]++
@@ -252,7 +252,7 @@ func TestRepositoryReentrancyNoEthExcludesFixedSelfReceiver(t *testing.T) {
 	if err := os.WriteFile(legacyCachePath, rawLegacyCache, 0o644); err != nil {
 		t.Fatalf("write legacy receiver cache: %v", err)
 	}
-	loadedLegacyCache, err := types.LoadFromJSON(legacyCachePath)
+	loadedLegacyCache, err := types.LoadFromJSONWithOptions(legacyCachePath, types.LoadOptions{})
 	if err != nil {
 		t.Fatalf("load legacy receiver cache: %v", err)
 	}
@@ -310,7 +310,7 @@ func TestRepositoryProxyStorageCollisionKeepsLocationlessMatchAtContractScope(t 
 	}
 
 	vulnerableDB := buildRepositoryFixtureDatabase(t, root, proxyStorageCollisionFixture)
-	findings := New(vulnerableDB).Execute(tmpl)
+	findings := NewWithOptions(vulnerableDB, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("vulnerable findings = %d, want 1: %+v", len(findings), findings)
 	}
@@ -323,7 +323,7 @@ func TestRepositoryProxyStorageCollisionKeepsLocationlessMatchAtContractScope(t 
 	}
 
 	safeDB := buildRepositoryFixtureDatabase(t, root, "scripts/benchmark/fixtures/decurity-semgrep-inspired/proxy-storage-no-collision.sol")
-	if safe := New(safeDB).Execute(tmpl); len(safe) != 0 {
+	if safe := NewWithOptions(safeDB, Options{}).Execute(tmpl); len(safe) != 0 {
 		t.Fatalf("safe no-collision fixture findings = %d, want 0: %+v", len(safe), safe)
 	}
 }
@@ -342,7 +342,7 @@ query:
 		t.Fatalf("parse precise contract control: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("precise control findings = %d, want 1: %+v", len(findings), findings)
 	}

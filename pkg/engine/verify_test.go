@@ -7,8 +7,8 @@ import (
 )
 
 func TestVerifyAtomic(t *testing.T) {
-	db := types.NewDatabase()
-	engine := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	engine := NewWithOptions(db, Options{})
 
 	tests := []struct {
 		name     string
@@ -75,8 +75,8 @@ func TestVerifyAtomic(t *testing.T) {
 }
 
 func TestVerifyLogic(t *testing.T) {
-	db := types.NewDatabase()
-	engine := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	engine := NewWithOptions(db, Options{})
 
 	node := &types.ASTNode{
 		Kind: types.KindCallExternal,
@@ -159,8 +159,8 @@ func TestVerifyLogic(t *testing.T) {
 }
 
 func TestVerifyTraversal(t *testing.T) {
-	db := types.NewDatabase()
-	engine := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	engine := NewWithOptions(db, Options{})
 
 	// Build a simple AST tree
 	root := types.NewASTNode(types.KindDeclFunction)
@@ -248,7 +248,7 @@ query:
 	}
 
 	db := buildDBFromSource(t, argAnyMemberFixture).GetDatabase()
-	if findings := New(db).Execute(tmpl); len(findings) != 0 {
+	if findings := NewWithOptions(db, Options{}).Execute(tmpl); len(findings) != 0 {
 		t.Fatalf("member right arg.any is unsupported and must fail closed; findings = %+v", findings)
 	}
 }
@@ -268,14 +268,14 @@ query:
 	}
 
 	db := buildDBFromSource(t, argAnyMemberFixture).GetDatabase()
-	if findings := New(db).Execute(tmpl); len(findings) != 0 {
+	if findings := NewWithOptions(db, Options{}).Execute(tmpl); len(findings) != 0 {
 		t.Fatalf("member left child does not satisfy arg.any and must not pass vacuously; findings = %+v", findings)
 	}
 }
 
 func TestVerifyPrimaryTraceRollsBackFailedCandidates(t *testing.T) {
-	db := types.NewDatabase()
-	engine := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	engine := NewWithOptions(db, Options{})
 
 	root := types.NewASTNode(types.KindDeclFunction)
 	root.Name = "deposit"
@@ -317,8 +317,8 @@ func TestVerifyPrimaryTraceRollsBackFailedCandidates(t *testing.T) {
 }
 
 func TestVerifyTaint(t *testing.T) {
-	db := types.NewDatabase()
-	engine := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	engine := NewWithOptions(db, Options{})
 
 	tests := []struct {
 		name     string
@@ -405,7 +405,7 @@ func TestVerifyTaint(t *testing.T) {
 }
 
 func TestUserControlledTaintMatchesParameterAndCallerIdentity(t *testing.T) {
-	e := New(&types.Database{})
+	e := NewWithOptions(&types.Database{}, Options{})
 
 	parameter := types.NewASTNode(types.KindExprIdentifier)
 	parameter.Name = "target"
@@ -575,7 +575,7 @@ func TestAccessControlMappingLookup(t *testing.T) {
 				AST:  fnAST,
 			}
 
-			if got := fn.IsAccessControlled(types.NewDatabase()); got != tt.expected {
+			if got := fn.IsAccessControlled(types.NewDatabaseWithOptions(types.DatabaseOptions{})); got != tt.expected {
 				t.Fatalf("expected access-controlled=%v, got %v", tt.expected, got)
 			}
 		})
@@ -583,8 +583,8 @@ func TestAccessControlMappingLookup(t *testing.T) {
 }
 
 func TestVerifyArgs(t *testing.T) {
-	db := types.NewDatabase()
-	engine := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	engine := NewWithOptions(db, Options{})
 
 	// Build call with arguments
 	call := types.NewASTNode(types.KindCallExternal)
@@ -661,8 +661,8 @@ func TestVerifyArgs(t *testing.T) {
 
 func TestGoldenRule(t *testing.T) {
 	// Test the golden rule: arbitrary transferFrom
-	db := types.NewDatabase()
-	engine := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	engine := NewWithOptions(db, Options{})
 
 	// Build function AST that should trigger the rule
 	fnAST := types.NewASTNode(types.KindDeclFunction)

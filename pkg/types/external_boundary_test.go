@@ -9,7 +9,7 @@ import (
 )
 
 func TestQueryExternalBoundariesRequiresAvailableBoundedExactFacts(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	if _, err := db.QueryExternalBoundaries(ExternalBoundaryQuery{Limit: 10}); !errors.Is(err, ErrExternalBoundaryFactsUnavailable) {
 		t.Fatalf("legacy query error = %v, want unavailable sentinel", err)
 	}
@@ -121,7 +121,7 @@ func TestExternalBoundaryFactsNormalizeDeterministically(t *testing.T) {
 }
 
 func TestGetFunctionByIDUsesExactSelectorIdentity(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	contract := &Contract{ID: MakeContractID("/src/Vault.sol", "Vault"), Name: "Vault", SourceFile: "/src/Vault.sol"}
 	first := &Function{Name: "withdraw", ContractName: contract.Name, SourceFile: contract.SourceFile, Selector: "withdraw(uint256)"}
 	second := &Function{Name: "withdraw", ContractName: contract.Name, SourceFile: contract.SourceFile, Selector: "withdraw(address)"}
@@ -138,7 +138,7 @@ func TestGetFunctionByIDUsesExactSelectorIdentity(t *testing.T) {
 }
 
 func TestGetFunctionByIDResolvesExactConstructorScopeIdentity(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	file := "/src/Vault.sol"
 	contract := &Contract{ID: MakeContractID(file, "Vault"), Name: "Vault", SourceFile: file}
 	constructor := &Function{Name: "constructor", ContractName: contract.Name, SourceFile: file, IsConstructor: true}
@@ -171,7 +171,7 @@ func TestQueryExternalBoundariesFiltersByExactEntryID(t *testing.T) {
 }
 
 func TestQueryExternalBoundariesFiltersByExactModifierScopeID(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	file := "/src/Vault.sol"
 	contract := &Contract{ID: MakeContractID(file, "Vault"), Name: "Vault", SourceFile: file}
 	modifier := &Modifier{Name: "guard"}
@@ -201,7 +201,7 @@ func TestLoadFromJSONInitializesLegacySemanticContainersWithoutEnablingBoundaryF
 	if err := os.WriteFile(path, []byte(`{"semantics":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	db, err := LoadFromJSON(path)
+	db, err := LoadFromJSONWithOptions(path, LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestLoadFromJSONInitializesLegacySemanticContainersWithoutEnablingBoundaryF
 
 func boundaryQueryDatabase(t *testing.T) (*Database, *Contract, *Function, *Function) {
 	t.Helper()
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	contract := &Contract{ID: MakeContractID("/src/Vault.sol", "Vault"), Name: "Vault", SourceFile: "/src/Vault.sol"}
 	first := &Function{Name: "withdraw", ContractName: contract.Name, SourceFile: contract.SourceFile, Selector: "withdraw(uint256)"}
 	second := &Function{Name: "forward", ContractName: contract.Name, SourceFile: contract.SourceFile, Selector: "forward(bytes)"}

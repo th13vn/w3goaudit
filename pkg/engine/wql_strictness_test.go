@@ -199,7 +199,7 @@ func TestParseTemplateAcceptsNonNegativeDecimalArgumentIndexes(t *testing.T) {
 func TestMatchArgsRejectsNegativeProgrammaticIndexWithoutPanic(t *testing.T) {
 	call := types.NewASTNode(types.KindCallExternal)
 	call.AddChild(types.NewASTNode(types.KindExprIdentifier))
-	if New(types.NewDatabase()).Verify(call, Rule{Args: map[int]Rule{-1: {Name: "value"}}}) {
+	if NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Verify(call, Rule{Args: map[int]Rule{-1: {Name: "value"}}}) {
 		t.Fatal("negative argument index matched")
 	}
 }

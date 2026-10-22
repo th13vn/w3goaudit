@@ -207,7 +207,7 @@ func TestUniqueIDFormatAndStability(t *testing.T) {
 }
 
 func TestAccessControlModifierLookupUsesExactFunctionOwner(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	aGuard := NewASTNode(KindDeclModifier)
 	aRequire := NewASTNode(KindCheckRequire)
 	aComparison := NewASTNode(KindExprBinaryOp)
@@ -256,7 +256,7 @@ func TestAccessControlModifierLookupUsesExactFunctionOwner(t *testing.T) {
 }
 
 func TestRecursiveCallerCheckUsesResolvedContractID(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	aRoot := NewASTNode(KindDeclFunction)
 	requireNode := NewASTNode(KindCheckRequire)
 	comparison := NewASTNode(KindExprBinaryOp)
@@ -303,7 +303,7 @@ func TestIsAccessControlledNoModifier(t *testing.T) {
 		Name:       "open",
 		Visibility: VisibilityPublic,
 	}
-	if fn.IsAccessControlled(NewDatabase()) {
+	if fn.IsAccessControlled(NewDatabaseWithOptions(DatabaseOptions{})) {
 		t.Fatal("a function with no modifiers, calls, or AST should not be access controlled")
 	}
 }
@@ -320,7 +320,7 @@ func TestIsAccessControlledDoesNotTrustInternalHelperNames(t *testing.T) {
 			Visibility: VisibilityPublic,
 			Calls:      []*FunctionCall{{Target: target, CallType: CallTypeInternal}},
 		}
-		if fn.IsAccessControlled(NewDatabase()) {
+		if fn.IsAccessControlled(NewDatabaseWithOptions(DatabaseOptions{})) {
 			t.Errorf("internal helper name %q must not prove access control", target)
 		}
 	}
@@ -368,7 +368,7 @@ func TestIsAccessControlledRejectsAuthNamedDecoys(t *testing.T) {
 			Name: "onlyOwner", Parameters: []*Parameter{{Name: "amount", TypeName: "uint256"}}, AST: unrelatedGuard,
 		}},
 	}
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.AddContract(contract)
 
 	if modifierDecoy.IsAccessControlled(db) {
@@ -408,7 +408,7 @@ func TestIsAccessControlledRecursiveCyclesTerminate(t *testing.T) {
 			LinearizedBases: []string{"Self"}, LinearizedBaseIDs: []string{contractID},
 			Functions: []*Function{fn},
 		}
-		db := NewDatabase()
+		db := NewDatabaseWithOptions(DatabaseOptions{})
 		db.AddContract(contract)
 		if fn.IsAccessControlled(db) {
 			t.Fatal("self-recursive function without a guard must not be controlled")
@@ -433,7 +433,7 @@ func TestIsAccessControlledRecursiveCyclesTerminate(t *testing.T) {
 			LinearizedBases: []string{"Mutual"}, LinearizedBaseIDs: []string{contractID},
 			Functions: []*Function{a, b},
 		}
-		db := NewDatabase()
+		db := NewDatabaseWithOptions(DatabaseOptions{})
 		db.AddContract(contract)
 		if a.IsAccessControlled(db) || b.IsAccessControlled(db) {
 			t.Fatal("mutually recursive functions without guards must not be controlled")
@@ -498,7 +498,7 @@ func recursiveCallerContextFixture(forwardedFirst bool) (*Database, *Function) {
 		LinearizedBases: []string{"Forwarded"}, LinearizedBaseIDs: []string{contractID},
 		Functions: []*Function{entry, gate},
 	}
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.AddContract(contract)
 	return db, entry
 }
@@ -517,7 +517,7 @@ func TestIsAccessControlledIgnoresUnrelatedModifier(t *testing.T) {
 		Name:      "f",
 		Modifiers: []string{"nonReentrant"},
 	}
-	if fn.IsAccessControlled(NewDatabase()) {
+	if fn.IsAccessControlled(NewDatabaseWithOptions(DatabaseOptions{})) {
 		t.Fatal("nonReentrant is not an access-control modifier")
 	}
 }
@@ -553,14 +553,14 @@ func TestIsAccessControlledViaMsgSenderRequire(t *testing.T) {
 		AST:        root,
 	}
 
-	if !fn.IsAccessControlled(NewDatabase()) {
+	if !fn.IsAccessControlled(NewDatabaseWithOptions(DatabaseOptions{})) {
 		t.Fatal("require(msg.sender == owner()) should be detected as access control")
 	}
 }
 
 func TestSyntheticMsgSenderFallbackWithEmptyDatabase(t *testing.T) {
 	fn, _ := syntheticMsgSenderGuardFunction()
-	assertCallerIdentityAnalyses(t, fn, NewDatabase(), true)
+	assertCallerIdentityAnalyses(t, fn, NewDatabaseWithOptions(DatabaseOptions{}), true)
 }
 
 func TestSyntheticMsgSenderFallbackIgnoresMismatchedFileOwner(t *testing.T) {
@@ -572,7 +572,7 @@ func TestSyntheticMsgSenderFallbackIgnoresMismatchedFileOwner(t *testing.T) {
 		SourceFile: otherFile,
 		Functions:  []*Function{{Name: "unrelated", ContractName: fn.ContractName, SourceFile: otherFile}},
 	}
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.AddContract(other)
 
 	assertCallerIdentityAnalyses(t, fn, db, true)
@@ -617,7 +617,7 @@ func TestSyntheticMsgSenderMetadataDisproof(t *testing.T) {
 			tc.call.Line = callNode.StartLine
 			tc.call.Byte = callNode.StartByte
 			fn.Calls = []*FunctionCall{tc.call}
-			assertCallerIdentityAnalyses(t, fn, NewDatabase(), false)
+			assertCallerIdentityAnalyses(t, fn, NewDatabaseWithOptions(DatabaseOptions{}), false)
 		})
 	}
 }
@@ -650,7 +650,7 @@ func TestSyntheticMsgSenderDatabaseDisproof(t *testing.T) {
 				LinearizedBases: []string{fn.ContractName}, LinearizedBaseIDs: []string{id},
 				Functions: functions,
 			}
-			db := NewDatabase()
+			db := NewDatabaseWithOptions(DatabaseOptions{})
 			db.AddContract(contract)
 			assertCallerIdentityAnalyses(t, fn, db, false)
 		})
@@ -713,7 +713,7 @@ func TestComparesCallerIdentityNoDatabaseCompatibility(t *testing.T) {
 	if !fn.ComparesCallerIdentity() {
 		t.Fatal("no-argument ComparesCallerIdentity must preserve local caller comparison analysis")
 	}
-	if !fn.ComparesCallerIdentity(NewDatabase()) {
+	if !fn.ComparesCallerIdentity(NewDatabaseWithOptions(DatabaseOptions{})) {
 		t.Fatal("database-aware ComparesCallerIdentity must remain callable")
 	}
 }
@@ -754,7 +754,7 @@ func TestIsAccessControlledRejectsParameterCompare(t *testing.T) {
 		AST:        root,
 	}
 
-	if fn.IsAccessControlled(NewDatabase()) {
+	if fn.IsAccessControlled(NewDatabaseWithOptions(DatabaseOptions{})) {
 		t.Fatal("require(from == msg.sender) is self-auth, must NOT be access control")
 	}
 }
@@ -789,7 +789,7 @@ func TestIsAccessControlledAcceptsHardcodedAddress(t *testing.T) {
 		AST:        root,
 	}
 
-	if !fn.IsAccessControlled(NewDatabase()) {
+	if !fn.IsAccessControlled(NewDatabaseWithOptions(DatabaseOptions{})) {
 		t.Fatal("require(msg.sender == 0xAbc…) should be detected as access control")
 	}
 }
@@ -804,7 +804,7 @@ func TestIsAccessControlledAcceptsHardcodedAddress(t *testing.T) {
 // forwarded caller and report true so detectors like arbitrary-send-eth
 // (the canonical caller_checked preset) treat it as a valid mitigation.
 func TestForwardedOwnerOfIsSelfScopingNotAccessControl(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 
 	// _withdraw(address caller, uint256 tokenId, address receiver):
 	//   if (ownerOf(tokenId) != caller) revert;

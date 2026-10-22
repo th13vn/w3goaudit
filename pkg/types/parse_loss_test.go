@@ -86,7 +86,7 @@ func TestParseLossFilesEmpty(t *testing.T) {
 // TestAnalysisCompleteReflectsIncompleteDiagnostics ties the diagnostic layer to
 // the manifest flag that consumers read.
 func TestAnalysisCompleteReflectsIncompleteDiagnostics(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	if !db.AnalysisComplete() {
 		t.Error("a database with no diagnostics should be complete")
 	}

@@ -144,7 +144,7 @@ func TestBuildTransactionContextFactsSurviveDatabaseCache(t *testing.T) {
 	if err := os.WriteFile(cache, raw, 0o600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	loaded, err := types.LoadFromJSON(cache)
+	loaded, err := types.LoadFromJSONWithOptions(cache, types.LoadOptions{})
 	if err != nil {
 		t.Fatalf("LoadFromJSON: %v", err)
 	}

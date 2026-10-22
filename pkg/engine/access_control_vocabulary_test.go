@@ -41,11 +41,11 @@ func findAccessMappingFindings(t *testing.T, source string) []string {
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sources, err := reader.New().Read(path)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(path)
 	if err != nil {
 		t.Fatalf("read sources: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build db: %v", err)
 	}
@@ -54,7 +54,7 @@ func findAccessMappingFindings(t *testing.T, source string) []string {
 		t.Fatalf("load template: %v", err)
 	}
 	var got []string
-	for _, finding := range New(db).Execute(tmpl) {
+	for _, finding := range NewWithOptions(db, Options{}).Execute(tmpl) {
 		got = append(got, finding.Location.Function)
 	}
 	return got

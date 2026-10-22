@@ -12,8 +12,8 @@ import (
 // ─── Token Call & Guard Alias ────────────────────────────────────────────────
 
 func TestMatchKindGuardAlias(t *testing.T) {
-	db := types.NewDatabase()
-	e := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	e := NewWithOptions(db, Options{})
 
 	tests := []struct {
 		name      string
@@ -50,8 +50,8 @@ func TestMatchKindGuardAlias(t *testing.T) {
 }
 
 func TestMatchKindTokenCall(t *testing.T) {
-	db := types.NewDatabase()
-	e := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	e := NewWithOptions(db, Options{})
 
 	tests := []struct {
 		name     string
@@ -138,8 +138,8 @@ func TestEvaluatorIRAcceptsRegexInFilterAndMatch(t *testing.T) {
 // ─── Filter-level checks ──────────────────────────────────────────────────────
 
 func TestContextFuncNameFilter(t *testing.T) {
-	db := types.NewDatabase()
-	e := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	e := NewWithOptions(db, Options{})
 
 	fn := &types.Function{
 		Name:       "withdraw",
@@ -172,8 +172,8 @@ func TestContextFuncNameFilter(t *testing.T) {
 }
 
 func TestContextVisibility(t *testing.T) {
-	db := types.NewDatabase()
-	e := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	e := NewWithOptions(db, Options{})
 
 	contract := &types.Contract{Name: "Test"}
 	mkFn := func(vis types.Visibility) *types.Function {
@@ -208,8 +208,8 @@ func TestContextVisibility(t *testing.T) {
 }
 
 func TestContextMutability(t *testing.T) {
-	db := types.NewDatabase()
-	e := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	e := NewWithOptions(db, Options{})
 
 	contract := &types.Contract{Name: "Test"}
 	mkFn := func(mut types.StateMutability) *types.Function {
@@ -243,8 +243,8 @@ func TestContextMutability(t *testing.T) {
 }
 
 func TestRegexScopedFunctionAndFilter(t *testing.T) {
-	db := types.NewDatabase()
-	e := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	e := NewWithOptions(db, Options{})
 
 	path := "/virtual/Scoped.sol"
 	content := `contract Scoped {
@@ -302,8 +302,8 @@ func TestRegexScopedFunctionAndFilter(t *testing.T) {
 }
 
 func TestContractContextAllExtends(t *testing.T) {
-	db := types.NewDatabase()
-	e := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	e := NewWithOptions(db, Options{})
 
 	contract := &types.Contract{
 		Name:            "VulnerableThirdwebCombination",
@@ -329,7 +329,7 @@ func TestContractContextAllExtends(t *testing.T) {
 }
 
 func TestContractScopeASTMatchesInheritedAndLocalFunctions(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 
 	main := &types.Contract{
 		ID:              types.MakeContractID("Vault.sol", "Vault"),
@@ -410,7 +410,7 @@ func TestContractScopeASTMatchesInheritedAndLocalFunctions(t *testing.T) {
 	db.AddContract(multicall)
 	main.LinearizedBaseIDs = []string{main.ID, multicall.ID}
 	db.MainContracts[main.ID] = &types.MainContractEntry{}
-	e := New(db)
+	e := NewWithOptions(db, Options{})
 
 	rule := Rule{All: []Rule{
 		{Label: "payable msg.value entrypoint", Contains: &Rule{
@@ -476,8 +476,8 @@ func TestContractScopeASTMatchesInheritedAndLocalFunctions(t *testing.T) {
 }
 
 func TestContextHasGuard(t *testing.T) {
-	db := types.NewDatabase()
-	e := New(db)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	e := NewWithOptions(db, Options{})
 	contract := &types.Contract{Name: "Test"}
 
 	// Build a function with a require(msg.sender == owner) guard

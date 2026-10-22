@@ -14,7 +14,7 @@ import (
 
 func buildHunterDatabase(t *testing.T, path, source string) *types.Database {
 	t.Helper()
-	db, err := builder.New().Build([]*types.SourceFile{{Path: path, Content: source}})
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: path, Content: source}})
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -163,7 +163,7 @@ contract VaultTwo is BaseVault {}`)
 func TestBuildHunterJSONFailsClosedWithoutFacts(t *testing.T) {
 	cases := map[string]*types.Database{
 		"nil database":    nil,
-		"legacy database": types.NewDatabase(),
+		"legacy database": types.NewDatabaseWithOptions(types.DatabaseOptions{}),
 	}
 	for name, db := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -223,7 +223,7 @@ contract HunterBundle {
     function go(address to) external payable { to.call{value: msg.value}(""); }
 }`)
 	dir := t.TempDir()
-	summary := NewGenerator(db).GenerateSummary()
+	summary := NewGeneratorWithOptions(db, GeneratorOptions{}).GenerateSummary()
 	opts := BundleOptions{Now: func() time.Time { return time.Unix(0, 0) }}
 	if err := WriteBundle(dir, db, summary, nil, ToolMeta{Name: "w3goaudit", Version: "test"}, opts); err != nil {
 		t.Fatalf("write bundle: %v", err)

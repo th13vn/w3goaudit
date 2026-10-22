@@ -12,7 +12,7 @@ import (
 // declaration kind plus a resolved identifier reference and a located local
 // variable declaration.
 func xrefFixtureDB() *types.Database {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 
 	// An identifier occurrence of the state var POOL_MANAGER inside f, plus a
 	// local variable declaration `tmp` with a resolved refId.

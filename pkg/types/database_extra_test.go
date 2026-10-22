@@ -13,7 +13,7 @@ func makeContract(file, name string) *Contract {
 }
 
 func TestGetContractByIDIsExact(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	c := makeContract("/src/Token.sol", "Token")
 	db.AddContract(c)
 
@@ -26,7 +26,7 @@ func TestGetContractByIDIsExact(t *testing.T) {
 }
 
 func TestGetContractByNameSingle(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	c := makeContract("/src/Vault.sol", "Vault")
 	db.AddContract(c)
 
@@ -55,7 +55,7 @@ func TestGetContractByNameDeterministicLexMin(t *testing.T) {
 	// Run several times: map iteration is randomized, so a flaky impl would
 	// eventually return the wrong one.
 	for i := 0; i < 50; i++ {
-		db := NewDatabase()
+		db := NewDatabaseWithOptions(DatabaseOptions{})
 		db.AddContract(mockToken)
 		db.AddContract(srcToken)
 
@@ -68,7 +68,7 @@ func TestGetContractByNameDeterministicLexMin(t *testing.T) {
 }
 
 func TestFindContractsByNameCollisionList(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	srcToken := makeContract("/src/Token.sol", "Token")
 	mockToken := makeContract("/test/mocks/Token.sol", "Token")
 	other := makeContract("/src/Vault.sol", "Vault")
@@ -100,7 +100,7 @@ func TestResolveContractNameScopePreference(t *testing.T) {
 	mockToken := makeContract("/test/mocks/Token.sol", "Token")
 
 	newDB := func() *Database {
-		db := NewDatabase()
+		db := NewDatabaseWithOptions(DatabaseOptions{})
 		db.AddContract(mockToken)
 		db.AddContract(siblingToken)
 		db.AddContract(srcToken)
@@ -130,7 +130,7 @@ func TestResolveContractNameScopePreference(t *testing.T) {
 	}
 
 	// 5. Single match ignores scope entirely.
-	single := NewDatabase()
+	single := NewDatabaseWithOptions(DatabaseOptions{})
 	v := makeContract("/src/Vault.sol", "Vault")
 	single.AddContract(v)
 	if got := single.ResolveContractName("Vault", "/anywhere/Else.sol"); got != v {
@@ -149,7 +149,7 @@ func id(c *Contract) string {
 }
 
 func TestAddContractDerivesIDWhenEmpty(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	c := &Contract{
 		Name:       "Auto",
 		Kind:       ContractKindContract,
@@ -171,7 +171,7 @@ func TestRestoreASTParentsCoversModifiers(t *testing.T) {
 	modChild := NewASTNode(KindCheckRequire)
 	modRoot.Children = append(modRoot.Children, modChild) // no AddChild => Parent nil
 
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.Contracts["/src/C.sol#C"] = &Contract{
 		Name: "C",
 		Modifiers: []*Modifier{

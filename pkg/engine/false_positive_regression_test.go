@@ -24,11 +24,11 @@ func scanSourceWithPack(t *testing.T, source string) []string {
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sources, err := reader.New().Read(path)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(path)
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -494,7 +494,7 @@ contract Entry {
 		t.Fatal(err)
 	}
 
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	if _, err := rdr.Read(dir); err != nil {
 		t.Fatalf("read: %v", err)
 	}
@@ -502,7 +502,7 @@ contract Entry {
 		t.Fatalf("resolve imports: %v", err)
 	}
 	sources := rdr.GetAllSources()
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -511,7 +511,7 @@ contract Entry {
 		t.Fatalf("load template: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) == 0 {
 		t.Fatal("expected the interprocedural delegatecall to be found")
 	}
@@ -709,11 +709,11 @@ contract Unchecked {
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sources, err := reader.New().Read(path)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(path)
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -724,7 +724,7 @@ contract Unchecked {
 	}
 
 	var got []string
-	for _, finding := range New(db).Execute(tmpl) {
+	for _, finding := range NewWithOptions(db, Options{}).Execute(tmpl) {
 		got = append(got, finding.Location.Function)
 		// Every finding must point at the arithmetic, so an auditor can see which
 		// operation is at risk rather than the whole block.
@@ -779,11 +779,11 @@ contract Vault {
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sources, err := reader.New().Read(path)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(path)
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -793,7 +793,7 @@ contract Vault {
 		t.Fatalf("load template: %v", err)
 	}
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) == 0 {
 		t.Fatal("expected the interprocedural CEI violation to be found")
 	}
@@ -837,8 +837,8 @@ contract Vault {
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	sources, _ := reader.New().Read(path)
-	db, err := builder.New().Build(sources)
+	sources, _ := reader.NewWithOptions(reader.Options{}).Read(path)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -848,7 +848,7 @@ contract Vault {
 		t.Fatalf("load template: %v", err)
 	}
 
-	engine := New(db)
+	engine := NewWithOptions(db, Options{})
 	engine.SetLocationSource(LocationSourceVerifier)
 	findings := engine.Execute(tmpl)
 	if len(findings) == 0 {

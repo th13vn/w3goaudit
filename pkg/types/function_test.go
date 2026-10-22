@@ -27,7 +27,7 @@ func TestIsAccessControlledDoesNotTrustRoleModifierNames(t *testing.T) {
 				Modifiers: []string{tt.modifier},
 			}
 
-			if fn.IsAccessControlled(NewDatabase()) {
+			if fn.IsAccessControlled(NewDatabaseWithOptions(DatabaseOptions{})) {
 				t.Fatalf("modifier name %s must not prove access control", tt.modifier)
 			}
 		})
@@ -81,7 +81,7 @@ func TestFunctionCallArgCountJSONPresence(t *testing.T) {
 }
 
 func TestLoadFromJSONMissingFunctionCallArgCountIsUnknown(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	contract := &Contract{
 		Name:       "C",
 		SourceFile: "/repo/C.sol",
@@ -118,7 +118,7 @@ func TestLoadFromJSONMissingFunctionCallArgCountIsUnknown(t *testing.T) {
 		t.Fatalf("write legacy database: %v", err)
 	}
 
-	loaded, err := LoadFromJSON(path)
+	loaded, err := LoadFromJSONWithOptions(path, LoadOptions{})
 	if err != nil {
 		t.Fatalf("LoadFromJSON: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestLoadFromJSONMissingFunctionCallArgCountIsUnknown(t *testing.T) {
 // override is not externally callable in a state-changing way, the selector simply
 // has no entry function.
 func TestEntryFunctionsPreferDerivedOverrideOverBase(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 
 	// Interface declares a nonpayable external function (an entry point shape).
 	iface := &Contract{
@@ -183,7 +183,7 @@ func TestEntryFunctionsPreferDerivedOverrideOverBase(t *testing.T) {
 // TestEntryFunctionsKeepDerivedEntrypointOverride is the positive control: when the
 // derived override IS an entry point, it — and not the base — is selected.
 func TestEntryFunctionsKeepDerivedEntrypointOverride(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	base := &Contract{
 		Name: "Base", Kind: ContractKindAbstract, SourceFile: "/src/Base.sol",
 		Functions: []*Function{{
@@ -215,7 +215,7 @@ func TestEntryFunctionsKeepDerivedEntrypointOverride(t *testing.T) {
 // inheritance case working: a base implementation that the derived contract does not
 // override remains an entry function, attributed to the base that declares it.
 func TestEntryFunctionsKeepInheritedImplementationWhenNotOverridden(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	base := &Contract{
 		Name: "Base", Kind: ContractKindContract, SourceFile: "/src/Base.sol",
 		Functions: []*Function{{
@@ -253,7 +253,7 @@ func TestEntryFunctionsKeepInheritedImplementationWhenNotOverridden(t *testing.T
 // so the override must be resolved from the contract being analyzed, not from the
 // contract that declares the hook.
 func TestAccessControlResolvesVirtualHookOverride(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 
 	authorizeSelector := "_authorizeUpgrade(address)"
 
@@ -326,7 +326,7 @@ func TestAccessControlResolvesVirtualHookOverride(t *testing.T) {
 // TestAccessControlVirtualHookWithoutOverrideStaysUnproven is the control: when no
 // contract in the runtime MRO supplies an authorizing body, nothing is proven.
 func TestAccessControlVirtualHookWithoutOverrideStaysUnproven(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	authorizeSelector := "_authorizeUpgrade(address)"
 	hook := &Function{
 		Name: "_authorizeUpgrade", ContractName: "UUPSUpgradeable",
@@ -371,7 +371,7 @@ func TestAccessControlVirtualHookWithoutOverrideStaysUnproven(t *testing.T) {
 // `return super.transferFrom(...)`, and redirecting it hid the base module's
 // allowance check.
 func TestAccessControlSuperCallIsNotRedirected(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	selector := "act()"
 
 	// Base supplies the authorizing body.
@@ -459,7 +459,7 @@ func TestUnresolvableAppliedModifierIsUndetermined(t *testing.T) {
 	// empty database is a different situation — "no context at all" — and still
 	// proves nothing, which TestEffectsRequireExactSemanticAuthorization pins via
 	// IsAccessControlled(nil).
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	host := &Contract{Name: "InterchainToken", Kind: ContractKindContract, SourceFile: "/src/T.sol"}
 	db.AddContract(host)
 	db.SourceFiles[host.SourceFile] = &SourceFile{Path: host.SourceFile}
@@ -476,7 +476,7 @@ func TestUnresolvableAppliedModifierIsUndetermined(t *testing.T) {
 // TestResolvableNonAuthorizingModifierStaysUnprotected is the control: when the
 // modifier body IS visible and proves nothing, the function is still unprotected.
 func TestResolvableNonAuthorizingModifierStaysUnprotected(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	body := NewASTNode(KindDeclModifier)
 	emit := NewASTNode(KindStmtEmit)
 	body.AddChild(emit)

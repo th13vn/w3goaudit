@@ -21,7 +21,7 @@ contract SafeDelegatecallStruct {
 		t.Fatalf("load official template: %v", err)
 	}
 	var vulnerable, safe bool
-	for _, finding := range New(b.GetDatabase()).Execute(tmpl) {
+	for _, finding := range NewWithOptions(b.GetDatabase(), Options{}).Execute(tmpl) {
 		switch {
 		case finding.Location.Contract == "VulnerableDelegatecallStruct" && finding.EntryPoint != nil && finding.EntryPoint.Function == "exec":
 			if finding.Location.Function != "_run" {
@@ -90,7 +90,7 @@ contract RoleExecutor is AccessControl {
 		t.Fatalf("load official template: %v", err)
 	}
 	var open, guarded bool
-	for _, finding := range New(b.GetDatabase()).Execute(tmpl) {
+	for _, finding := range NewWithOptions(b.GetDatabase(), Options{}).Execute(tmpl) {
 		if finding.EntryPoint == nil {
 			continue
 		}
@@ -149,7 +149,7 @@ query:
 			t.Fatalf("parse template: %v", err)
 		}
 		got := map[string]bool{}
-		for _, finding := range New(b.GetDatabase()).Execute(tmpl) {
+		for _, finding := range NewWithOptions(b.GetDatabase(), Options{}).Execute(tmpl) {
 			if finding.EntryPoint != nil {
 				got[finding.EntryPoint.Contract] = true
 			}
@@ -211,7 +211,7 @@ contract FromVirtual is Registry {
 		t.Fatalf("load official template: %v", err)
 	}
 	got := map[string]bool{}
-	for _, finding := range New(b.GetDatabase()).Execute(tmpl) {
+	for _, finding := range NewWithOptions(b.GetDatabase(), Options{}).Execute(tmpl) {
 		if finding.EntryPoint != nil {
 			got[finding.EntryPoint.Contract] = true
 		}
@@ -274,7 +274,7 @@ query:
 			t.Fatalf("parse template: %v", err)
 		}
 		got := map[string]bool{}
-		for _, finding := range New(b.GetDatabase()).Execute(tmpl) {
+		for _, finding := range NewWithOptions(b.GetDatabase(), Options{}).Execute(tmpl) {
 			if finding.EntryPoint != nil {
 				got[finding.EntryPoint.Function] = true
 			}
@@ -326,7 +326,7 @@ query:
 		t.Fatalf("parse template: %v", err)
 	}
 	got := map[string]bool{}
-	for _, finding := range New(b.GetDatabase()).Execute(tmpl) {
+	for _, finding := range NewWithOptions(b.GetDatabase(), Options{}).Execute(tmpl) {
 		if finding.EntryPoint != nil {
 			got[finding.EntryPoint.Function] = true
 		}

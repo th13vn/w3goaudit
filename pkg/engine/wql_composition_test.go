@@ -478,7 +478,7 @@ query:
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 	db := buildDBFromSource(t, orExecutionFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 
 	matched := make(map[string]bool, len(findings))
 	for _, f := range findings {
@@ -518,7 +518,7 @@ query:
 	}
 
 	db := buildDBFromSource(t, orExecutionFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	matched := make(map[string]bool, len(findings))
 	for _, finding := range findings {
 		matched[finding.Location.Function] = true
@@ -544,7 +544,7 @@ query:
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 	db := buildDBFromSource(t, orExecutionFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 
 	count := 0
 	for _, f := range findings {
@@ -603,7 +603,7 @@ query:
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 	db := buildDBFromSource(t, andExecutionFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 
 	byContract := make(map[string]*Finding, len(findings))
 	for _, f := range findings {
@@ -693,10 +693,10 @@ query:
 
 	db := buildDBFromSource(t, argAnyFixture).GetDatabase()
 
-	if findings := New(db).Execute(byIndex); len(findings) != 0 {
+	if findings := NewWithOptions(db, Options{}).Execute(byIndex); len(findings) != 0 {
 		t.Fatalf("arg.0 tainted must not match (first arg is address(this)); findings = %+v", findings)
 	}
-	findings := New(db).Execute(byAny)
+	findings := NewWithOptions(db, Options{}).Execute(byAny)
 	found := false
 	for _, f := range findings {
 		if f.Location.Function == "forward" {
@@ -740,7 +740,7 @@ query:
 	}
 
 	db := buildDBFromSource(t, repeatedArgAnyFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want 1 with independent arg.any witnesses: %+v", len(findings), findings)
 	}
@@ -857,7 +857,7 @@ query:
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 	db := buildDBFromSource(t, functionJoinFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 
 	matched := make(map[string]bool, len(findings))
 	for _, f := range findings {
@@ -898,7 +898,7 @@ query:
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 	db := buildDBFromSource(t, crossScopeFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 
 	// The union must carry BOTH branch matches: the tx.origin require line
 	// (source regex) and the selfdestruct line (entrypoint scope) are distinct
@@ -929,7 +929,7 @@ query:
 		t.Fatalf("Queries = %d blocks, want 3", len(tmpl.Queries))
 	}
 	db := buildDBFromSource(t, functionJoinFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	matched := make(map[string]bool, len(findings))
 	for _, f := range findings {
 		matched[f.Location.Function] = true
@@ -966,8 +966,8 @@ query:
 	}
 
 	db := buildDBFromSource(t, orExecutionFixture).GetDatabase()
-	before := New(db).Execute(tmpl)
-	after := New(db).Execute(&restored)
+	before := NewWithOptions(db, Options{}).Execute(tmpl)
+	after := NewWithOptions(db, Options{}).Execute(&restored)
 	if len(before) != len(after) || len(before) == 0 {
 		t.Fatalf("round-tripped or: template found %d findings, original %d (want equal, nonzero)", len(after), len(before))
 	}
@@ -1002,7 +1002,7 @@ query:
 	wantDelegate := mustASTNode(t, fn.AST, types.KindCallLowlevelDelegate)
 	wantDestroy := mustASTNode(t, fn.AST, types.KindCallBuiltinSelfdestruct)
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 2 {
 		t.Fatalf("findings = %d, want two distinct nodes in run: %+v", len(findings), findings)
 	}
@@ -1030,7 +1030,7 @@ query:
 	fn := mustFunctionByName(t, mustContractByName(t, db, "IdentityTarget"), "run")
 	want := mustASTNode(t, fn.AST, types.KindCallLowlevelDelegate)
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want one canonical node: %+v", len(findings), findings)
 	}
@@ -1054,7 +1054,7 @@ query:
 	fn := mustFunctionByName(t, mustContractByName(t, db, "IdentityTarget"), "run")
 	want := mustASTNode(t, fn.AST, types.KindCallLowlevelDelegate)
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want one node across entry_function and function: %+v", len(findings), findings)
 	}
@@ -1078,7 +1078,7 @@ query:
 	base := mustContractByExactFile(t, db, paths["base"], "RepeatedBase")
 	want := mustASTNode(t, mustFunctionByName(t, base, "inheritedRun").AST, types.KindCallLowlevelDelegate)
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want one inherited node across contract branches: %+v", len(findings), findings)
 	}
@@ -1102,7 +1102,7 @@ query:
 	base := mustContractByExactFile(t, db, paths["base"], "RepeatedBase")
 	want := mustASTNode(t, mustFunctionByName(t, base, "inheritedRun").AST, types.KindCallLowlevelDelegate)
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want one inherited node across contract and function branches: %+v", len(findings), findings)
 	}
@@ -1123,7 +1123,7 @@ query:
 	if err != nil {
 		t.Fatalf("ParseTemplate entry template: %v", err)
 	}
-	entryFindings := New(db).Execute(entryTemplate)
+	entryFindings := NewWithOptions(db, Options{}).Execute(entryTemplate)
 	if len(entryFindings) != 1 {
 		t.Fatalf("entry findings = %d, want one inherited entry node: %+v", len(entryFindings), entryFindings)
 	}
@@ -1152,7 +1152,7 @@ query:
 	if err != nil {
 		t.Fatalf("ParseTemplate or template: %v", err)
 	}
-	findings := New(db).Execute(orTemplate)
+	findings := NewWithOptions(db, Options{}).Execute(orTemplate)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want inherited entry/function node deduplicated: %+v", len(findings), findings)
 	}
@@ -1178,7 +1178,7 @@ query:
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 	db := buildDBFromSource(t, source).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 2 {
 		t.Fatalf("findings = %d, want two same-line regex occurrences: %+v", len(findings), findings)
 	}
@@ -1214,7 +1214,7 @@ query:
 	if err != nil {
 		t.Fatalf("ParseTemplate: %v", err)
 	}
-	findings := New(buildDBFromSource(t, source).GetDatabase()).Execute(tmpl)
+	findings := NewWithOptions(buildDBFromSource(t, source).GetDatabase(), Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings = %d, want one multiline source match: %+v", len(findings), findings)
 	}
@@ -1241,7 +1241,7 @@ query:
 		t.Fatalf("ParseTemplate: %v", err)
 	}
 	db := buildDBFromSource(t, orIdentityFixture).GetDatabase()
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("precise contract findings = %d, want identical branches deduplicated: %+v", len(findings), findings)
 	}
@@ -1298,7 +1298,7 @@ query:
 	fn := mustFunctionByName(t, mustContractByName(t, db, "IdentityTarget"), "run")
 	want := mustASTNode(t, fn.AST, types.KindCallLowlevelDelegate)
 
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("repeated site findings = %d, want one collapsed finding: %+v", len(findings), findings)
 	}
@@ -1351,7 +1351,7 @@ func TestAndCompositionFunctionScopeProvenance(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tmpl := mustParseAndProvenanceTemplate(t, tc.scope)
-			findings := New(db).Execute(tmpl)
+			findings := NewWithOptions(db, Options{}).Execute(tmpl)
 			finding := findingByEntryPoint(t, findings, tc.entryPointName)
 			assertFindingMatchesNode(t, finding, wantFirst)
 			assertJoinFindingProvenance(t, finding, []expectedRelatedNode{
@@ -1399,7 +1399,7 @@ query:
 			if err != nil {
 				t.Fatalf("ParseTemplate: %v", err)
 			}
-			findings := New(db).Execute(tmpl)
+			findings := NewWithOptions(db, Options{}).Execute(tmpl)
 			if len(findings) != 1 {
 				t.Fatalf("findings = %d, want one regex-refined join: %+v", len(findings), findings)
 			}
@@ -1423,7 +1423,7 @@ query:
 			if err != nil {
 				t.Fatalf("ParseTemplate: %v", err)
 			}
-			findings := New(db).Execute(tmpl)
+			findings := NewWithOptions(db, Options{}).Execute(tmpl)
 			if len(findings) != 1 {
 				t.Fatalf("simple regex findings = %d, want one: %+v", len(findings), findings)
 			}
@@ -1472,7 +1472,7 @@ query:
 			if err != nil {
 				t.Fatalf("ParseTemplate: %v", err)
 			}
-			findings := New(db).Execute(tmpl)
+			findings := NewWithOptions(db, Options{}).Execute(tmpl)
 			finding := findingByExactContractFile(t, findings, tc.contractFile, tc.contractName)
 			contract := mustContractByExactFile(t, db, tc.contractFile, tc.contractName)
 			assertContractRootPrimary(t, finding, contract)
@@ -1559,7 +1559,7 @@ func TestAndCompositionContractScopeProvenance(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			tmpl := mustParseContractAndProvenanceTemplate(t, tc.scope)
-			findings := New(db).Execute(tmpl)
+			findings := NewWithOptions(db, Options{}).Execute(tmpl)
 			var finding *Finding
 			if tc.contractName == "DerivedJoin" {
 				finding = findingByRelatedExactSite(t, findings, tc.contractFile, tc.secondFunction)
@@ -1705,12 +1705,12 @@ abstract contract SafeAbstract {
 			t.Fatalf("write %s: %v", name, err)
 		}
 	}
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	sources, err := rdr.Read(dir)
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build fixture: %v", err)
 	}
@@ -1763,12 +1763,12 @@ contract DerivedIdentity is RepeatedBase {}
 			t.Fatalf("write %s: %v", name, err)
 		}
 	}
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	sources, err := rdr.Read(dir)
 	if err != nil {
 		t.Fatalf("read inherited identity fixture: %v", err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build inherited identity fixture: %v", err)
 	}

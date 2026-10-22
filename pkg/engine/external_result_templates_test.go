@@ -15,11 +15,11 @@ import (
 
 func TestUncheckedResultDetectorsUseSemanticResultFacts(t *testing.T) {
 	root := repoRoot(t)
-	sources, err := reader.New().Read(filepath.Join(root, "test-data/core/semantic-hardening/external-boundaries.sol"))
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, "test-data/core/semantic-hardening/external-boundaries.sol"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestUncheckedResultDetectorsUseSemanticResultFacts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := findingSites(New(db).Execute(tmpl))
+			got := findingSites(NewWithOptions(db, Options{}).Execute(tmpl))
 			if !reflect.DeepEqual(got, sortedStrings(tc.want)) {
 				t.Fatalf("findings = %v, want %v", got, sortedStrings(tc.want))
 			}
@@ -110,11 +110,11 @@ func TestUncheckedResultDetectorsUseSemanticResultFacts(t *testing.T) {
 
 func TestUncheckedResultTemplatesSourceCacheParity(t *testing.T) {
 	root := repoRoot(t)
-	sources, err := reader.New().Read(filepath.Join(root, "test-data/core/semantic-hardening/external-boundaries.sol"))
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, "test-data/core/semantic-hardening/external-boundaries.sol"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestUncheckedResultTemplatesSourceCacheParity(t *testing.T) {
 		t.Helper()
 		all := make([]*Finding, 0)
 		for _, tmpl := range templates {
-			all = append(all, New(database).Execute(tmpl)...)
+			all = append(all, NewWithOptions(database, Options{}).Execute(tmpl)...)
 		}
 		raw, err := json.Marshal(all)
 		if err != nil {

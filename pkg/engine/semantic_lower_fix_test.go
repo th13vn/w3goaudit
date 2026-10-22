@@ -73,7 +73,7 @@ func TestSemanticLowerLegacyFunctionUsesExactOwnerFallback(t *testing.T) {
 }
 
 func runtimeContextDatabase() (*types.Database, *types.Function, *types.Contract, *types.Contract, *types.Contract) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/tmp/Runtime.sol"
 	read := &types.ASTNode{Kind: types.KindExprIdentifier, Name: "value", RefID: file + "#Base.f.value", RefKind: "parameter"}
 	root := types.NewASTNode(types.KindDeclFunction)
@@ -87,7 +87,7 @@ func runtimeContextDatabase() (*types.Database, *types.Function, *types.Contract
 }
 
 func TestSemanticLowerPersistentSlotsAreContractScoped(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	contract := &types.Contract{ID: "/tmp/Slots.sol#Slots", Name: "Slots", SourceFile: "/tmp/Slots.sol"}
 	db.Contracts[contract.ID] = contract
 	store := assemblySlotFunction("store", types.KindAsmSstore, numericLiteral("5"), contract)
@@ -157,7 +157,7 @@ func TestSemanticLowerTupleTemporaryUsesOccurrenceIdentity(t *testing.T) {
 	}
 	syntheticFn := &types.Function{Name: "f", Selector: "f()", ContractName: "S", SourceFile: "/tmp/S.sol", AST: syntheticRoot}
 	syntheticContract := &types.Contract{ID: "/tmp/S.sol#S", Name: "S", SourceFile: "/tmp/S.sol"}
-	syntheticDB := types.NewDatabase()
+	syntheticDB := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	syntheticDB.Contracts[syntheticContract.ID] = syntheticContract
 	synthetic := newSemanticAnalyzer(syntheticDB).lowerFunction(syntheticFn, syntheticContract)
 	syntheticRoots := uniqueStrings(tupleRootsForCallName(synthetic, "pair"))
@@ -224,7 +224,7 @@ func TestSemanticLowerNestedEffectsEmitOnceInPostorder(t *testing.T) {
 	root.AddChild(outer)
 	fn := &types.Function{Name: "f", Selector: "f(uint256)", ContractName: "E", SourceFile: "/tmp/E.sol", AST: root}
 	contract := &types.Contract{ID: "/tmp/E.sol#E", Name: "E", SourceFile: "/tmp/E.sol"}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Contracts[contract.ID] = contract
 	lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 	for _, node := range []*types.ASTNode{baseCall, indexCall, inc, outer} {
@@ -242,7 +242,7 @@ func TestSemanticLowerNestedEffectsEmitOnceInPostorder(t *testing.T) {
 }
 
 func TestSemanticLowerFailsClosedForMissingExactFacts(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	analyzer := newSemanticAnalyzer(db)
 	root := types.NewASTNode(types.KindDeclFunction)
 	missing := &types.ASTNode{Kind: types.KindExprIdentifier, Name: "shadowed", RefKind: "local_var"}
@@ -355,7 +355,7 @@ func TestSemanticLowerClassifiesAllTerminals(t *testing.T) {
 	root.AddChildren(revertNode, selfdestruct, stop, invalid, requireNode)
 	fn := &types.Function{Name: "f", Selector: "f()", ContractName: "T", SourceFile: "/tmp/T.sol", AST: root}
 	contract := &types.Contract{ID: "/tmp/T.sol#T", Name: "T", SourceFile: "/tmp/T.sol"}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Contracts[contract.ID] = contract
 	lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 	for _, node := range []*types.ASTNode{revertNode, selfdestruct, stop, invalid} {
@@ -370,7 +370,7 @@ func TestSemanticLowerClassifiesAllTerminals(t *testing.T) {
 }
 
 func TestSemanticUnsupportedDiagnosticsUseExactSitesAndSortedOrder(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	contract := &types.Contract{ID: "/tmp/U.sol#U", Name: "U", SourceFile: "/tmp/U.sol"}
 	db.Contracts[contract.ID] = contract
 	makeFn := func(name string, starts ...int) *types.Function {

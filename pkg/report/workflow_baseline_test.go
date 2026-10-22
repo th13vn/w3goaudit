@@ -9,11 +9,11 @@ import (
 )
 
 func TestWorkflowBaselineFixtureProducesOverviewWithoutFindings(t *testing.T) {
-	sources, err := reader.New().Read("../../test-data/core/workflow-audit/WorkflowBaseline.sol")
+	sources, err := reader.NewWithOptions(reader.Options{}).Read("../../test-data/core/workflow-audit/WorkflowBaseline.sol")
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,10 +21,10 @@ func TestWorkflowBaselineFixtureProducesOverviewWithoutFindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if findings := engine.New(db).ExecuteAll(pack); len(findings) != 0 {
+	if findings := engine.NewWithOptions(db, engine.Options{}).ExecuteAll(pack); len(findings) != 0 {
 		t.Fatalf("safe fixture findings = %+v, want none", findings)
 	}
-	summary := NewGenerator(db).GenerateSummary()
+	summary := NewGeneratorWithOptions(db, GeneratorOptions{}).GenerateSummary()
 	if len(summary.MainContracts) != 1 {
 		t.Fatalf("main summaries = %d, want 1", len(summary.MainContracts))
 	}

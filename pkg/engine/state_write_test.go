@@ -21,7 +21,7 @@ contract Mutations {
     }
 }`).GetDatabase()
 	fn := db.GetContractByName("Mutations").Functions[0]
-	e := New(db)
+	e := NewWithOptions(db, Options{})
 	got := map[string]bool{}
 	fn.AST.WalkDescendants(func(node *types.ASTNode) bool {
 		if e.matchKind(node, "state_write") {
@@ -47,7 +47,7 @@ func TestStateWriteGroupRejectsLocalUnaryOperations(t *testing.T) {
 		unary.AddChild(local)
 		root.AddChild(unary)
 	}
-	e := New(types.NewDatabase())
+	e := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{})
 	root.WalkDescendants(func(node *types.ASTNode) bool {
 		if node.Kind == types.KindExprUnaryOp && e.matchKind(node, "state_write") {
 			t.Errorf("local unary %q matched state_write", node.GetAttributeString("operator"))
@@ -79,7 +79,7 @@ contract MutationTargets {
 	if contract == nil {
 		t.Fatal("MutationTargets contract not found")
 	}
-	e := New(db)
+	e := NewWithOptions(db, Options{})
 	for _, fn := range contract.Functions {
 		got := map[string]bool{}
 		fn.AST.WalkDescendants(func(node *types.ASTNode) bool {
@@ -125,7 +125,7 @@ contract ParameterShadowing {
 	if contract == nil {
 		t.Fatal("ParameterShadowing contract not found")
 	}
-	e := New(db)
+	e := NewWithOptions(db, Options{})
 	for _, fn := range contract.Functions {
 		matched := false
 		fn.AST.WalkDescendants(func(node *types.ASTNode) bool {
@@ -162,7 +162,7 @@ contract MutationDerived is MutationBase {
     }
 }`).GetDatabase()
 	fn := db.GetContractByName("MutationDerived").Functions[0]
-	e := New(db)
+	e := NewWithOptions(db, Options{})
 	got := map[string]int{}
 	fn.AST.WalkDescendants(func(node *types.ASTNode) bool {
 		if e.matchKind(node, "state_write") {

@@ -15,7 +15,7 @@ import (
 
 func TestBuildDiagnosticsJSONCountsSortsAndDeduplicates(t *testing.T) {
 	now := time.Date(2026, 7, 14, 1, 2, 3, 0, time.FixedZone("test", 7*60*60))
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	warning := types.Diagnostic{
 		Code:       types.DiagnosticUnresolvedImport,
 		Severity:   types.DiagnosticWarning,
@@ -51,7 +51,7 @@ func TestBuildDiagnosticsJSONCountsSortsAndDeduplicates(t *testing.T) {
 		t.Fatalf("diagnostics are not in stable order: %#v", doc.Diagnostics)
 	}
 
-	empty := BuildDiagnosticsJSONAt(now, types.NewDatabase())
+	empty := BuildDiagnosticsJSONAt(now, types.NewDatabaseWithOptions(types.DatabaseOptions{}))
 	if empty.Diagnostics == nil || !empty.AnalysisComplete {
 		t.Fatalf("empty diagnostics = %#v complete=%v, want [] and true", empty.Diagnostics, empty.AnalysisComplete)
 	}
@@ -65,7 +65,7 @@ func TestBuildDiagnosticsJSONCountsSortsAndDeduplicates(t *testing.T) {
 }
 
 func TestUnknownDiagnosticSeverityIsCountedAndRendered(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.ProjectRoot = "/repo"
 	db.AddDiagnostic(types.Diagnostic{
 		Code:       "future.diagnostic",
@@ -139,7 +139,7 @@ func TestManifestScopeCountsDiagnosticsOptionalFilesAndClock(t *testing.T) {
 }
 
 func TestManifestLegacyScanTargetFallsBackToProjectRoot(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.ProjectRoot = "/repo"
 	summary := NewGeneratorWithOptions(db, GeneratorOptions{Now: func() time.Time { return time.Unix(0, 0) }}).GenerateSummary()
 	m := BuildManifestAt(time.Unix(0, 0), ToolMeta{Name: "w3goaudit"}, summary, nil, nil, db, false)
@@ -245,7 +245,7 @@ func TestWriteBundleRemovesLegacyAIReviewArtifactDirectory(t *testing.T) {
 }
 
 func TestLegacyFixedClockBundleDoesNotMutateDatabase(t *testing.T) {
-	legacy := types.NewDatabase()
+	legacy := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	legacy.ProjectRoot = "/repo"
 	consumerFile := "/repo/C.sol"
 	legacy.AddSourceFile(&types.SourceFile{Path: consumerFile, Imports: []string{"@dep/I.sol"}})
@@ -277,7 +277,7 @@ func TestLegacyFixedClockBundleDoesNotMutateDatabase(t *testing.T) {
 	if err := os.WriteFile(cache, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	db, err := types.LoadFromJSON(cache)
+	db, err := types.LoadFromJSONWithOptions(cache, types.LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +328,7 @@ func TestExplicitProjectRootsDoNotUseLegacyGlobal(t *testing.T) {
 	SetReportProjectRoot("/legacy/wrong")
 	t.Cleanup(func() { SetReportProjectRoot("") })
 
-	leftDB, rightDB := types.NewDatabase(), types.NewDatabase()
+	leftDB, rightDB := types.NewDatabaseWithOptions(types.DatabaseOptions{}), types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	leftDB.ProjectRoot, rightDB.ProjectRoot = "/left", "/right"
 	leftFinding := []*engine.Finding{{
 		TemplateID: "left", Severity: "LOW", Title: "left",
@@ -425,7 +425,7 @@ func TestWriteBundleRemovesLegacyHumanArtifactsAndStaleHTML(t *testing.T) {
 }
 
 func TestWriteBundleWritesManifestOnlyAfterIndexedArtifacts(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	longSource := "/" + strings.Repeat("very-long-source-component/", 600) + "Vault.sol"
 	summary := &SummaryReport{
 		ProjectRoot: "/", GeneratedAt: time.Unix(0, 0), Stats: &types.DatabaseStats{},
@@ -451,7 +451,7 @@ func TestWriteBundleWritesManifestOnlyAfterIndexedArtifacts(t *testing.T) {
 
 func TestWriteBundlePublishPreservesUnmanagedFiles(t *testing.T) {
 	db := navFixtureDB()
-	summary := NewGenerator(db).GenerateSummary()
+	summary := NewGeneratorWithOptions(db, GeneratorOptions{}).GenerateSummary()
 	out := t.TempDir()
 	path := filepath.Join(out, "review-notes.txt")
 	if err := os.WriteFile(path, []byte("owner notes"), 0600); err != nil {

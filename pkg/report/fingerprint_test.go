@@ -8,7 +8,7 @@ import (
 )
 
 func TestFindingIdentityChangesWithOperationNotLine(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.ProjectRoot = "/repo"
 	db.AddSourceFile(&types.SourceFile{Path: "/repo/C.sol", Content: "first(); second();"})
 	f := []*engine.Finding{{TemplateID: "RULE", Location: engine.Location{File: "/repo/C.sol", Contract: "C", Function: "run()", StartByte: 0, EndByte: 7}}}

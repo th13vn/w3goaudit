@@ -11,7 +11,7 @@ import (
 )
 
 func TestSemanticLowerRejectsSelectorlessOverloadsWithoutCacheCollision(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	contract := &types.Contract{ID: "/tmp/Legacy.sol#Legacy", Name: "Legacy", SourceFile: "/tmp/Legacy.sol"}
 	db.Contracts[contract.ID] = contract
 	makeFn := func(start int, refID string) *types.Function {
@@ -54,7 +54,7 @@ func TestSemanticLowerValidatesRuntimeAndOwnerIdentities(t *testing.T) {
 		})
 	}
 
-	ambiguous := types.NewDatabase()
+	ambiguous := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	for _, file := range []string{"/tmp/A.sol", "/tmp/B.sol"} {
 		contract := &types.Contract{ID: types.MakeContractID(file, "Base"), Name: "Base", SourceFile: file}
 		ambiguous.Contracts[contract.ID] = contract
@@ -95,7 +95,7 @@ func TestSemanticLowerRejectsInexactDynamicExpressionAliases(t *testing.T) {
 	root := types.NewASTNode(types.KindDeclFunction)
 	root.AddChildren(arrayIndex, mappingIndex, sstore, mstore, yulMsg)
 	fn := &types.Function{Name: "f", Selector: "f()", ContractName: contract.Name, SourceFile: file, AST: root}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Contracts[contract.ID] = contract
 	lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 	for _, node := range []*types.ASTNode{arrayIndex, mappingIndex, sstore, mstore, yulMsg} {
@@ -151,7 +151,7 @@ func TestSemanticLowerTupleMetadataIsStrictAndPositional(t *testing.T) {
 			root := types.NewASTNode(types.KindDeclFunction)
 			root.AddChild(tuple)
 			fn := &types.Function{Name: "f", Selector: "f()", ContractName: contract.Name, SourceFile: file, AST: root}
-			db := types.NewDatabase()
+			db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 			db.Contracts[contract.ID] = contract
 			lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 			ops := operationForNode(t, lowered, tuple)
@@ -169,7 +169,7 @@ func TestSemanticLowerTupleMetadataIsStrictAndPositional(t *testing.T) {
 	root := types.NewASTNode(types.KindDeclFunction)
 	root.AddChild(ret)
 	fn := &types.Function{Name: "f", Selector: "f()", ContractName: contract.Name, SourceFile: file, AST: root}
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.Contracts[contract.ID] = contract
 	lowered := newSemanticAnalyzer(db).lowerFunction(fn, contract)
 	returnOp := operationForNode(t, lowered, ret)[0]
@@ -249,7 +249,7 @@ func TestSemanticUnsupportedDiagnosticsUseLocationlessOccurrencesAndCompleteKeys
 	if len(keys) != len(variants) {
 		t.Fatalf("diagnostic key omits serialized fields: %v", keys)
 	}
-	probeDB := types.NewDatabase()
+	probeDB := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	probeContract := &types.Contract{ID: "/tmp/Probe.sol#Probe", Name: "Probe", SourceFile: "/tmp/Probe.sol"}
 	probeDB.Contracts[probeContract.ID] = probeContract
 	probeNode := &types.ASTNode{Kind: "expr.future", StartByte: 10, EndByte: 11}
@@ -269,7 +269,7 @@ func TestSemanticUnsupportedDiagnosticsUseLocationlessOccurrencesAndCompleteKeys
 	}
 
 	makeDB := func(order []string) []string {
-		db := types.NewDatabase()
+		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 		contract := &types.Contract{ID: "/tmp/Zero.sol#Zero", Name: "Zero", SourceFile: "/tmp/Zero.sol"}
 		db.Contracts[contract.ID] = contract
 		functions := map[string]*types.Function{}
@@ -302,7 +302,7 @@ func TestSemanticUnsupportedDiagnosticsUseLocationlessOccurrencesAndCompleteKeys
 
 func TestSemanticLowerInheritedZeroOperationRuntimeSourceCacheParity(t *testing.T) {
 	file := "/tmp/EmptyRuntime.sol"
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	root := types.NewASTNode(types.KindDeclFunction)
 	fn := &types.Function{Name: "empty", Selector: "empty()", ContractName: "Base", SourceFile: file, AST: root}
 	base := &types.Contract{ID: types.MakeContractID(file, "Base"), Name: "Base", SourceFile: file, Functions: []*types.Function{fn}}

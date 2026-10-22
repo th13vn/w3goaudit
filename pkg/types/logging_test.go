@@ -37,7 +37,7 @@ func TestLoadFromJSONScanLocalLoggerIsolation(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			if _, err := LoadFromJSONWithOptions(tc.path, LoadOptions{Logger: tc.logger}); err != nil {
-				t.Errorf("LoadFromJSONWithOptions(%s): %v", tc.path, err)
+				t.Errorf("LoadFromJSONWithOptions(%s, LoadOptions{}): %v", tc.path, err)
 			}
 		}()
 	}

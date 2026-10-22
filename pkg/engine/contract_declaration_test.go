@@ -31,7 +31,7 @@ contract Child is Base {
     }
 }`).GetDatabase()
 	child := db.GetContractByName("Child")
-	root := New(db).buildContractAST(child)
+	root := NewWithOptions(db, Options{}).buildContractAST(child)
 	assertDeclarationNode(t, root, child.SourceFile, child.Name, child.StartLine, child.EndLine,
 		child.StartCol, child.EndCol, child.StartByte, child.EndByte)
 	counts := map[string]int{}
@@ -99,7 +99,7 @@ contract Child is Base {
 func TestContractASTInheritedDeclarationsKeepOwnerSource(t *testing.T) {
 	const baseFile = "/virtual/Base.sol"
 	const childFile = "/virtual/Child.sol"
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.AddSourceFile(&types.SourceFile{Path: baseFile, Content: "abstract contract Base {}\n"})
 	db.AddSourceFile(&types.SourceFile{Path: childFile, Content: "contract Child is Base {}\n"})
 	baseRoot := types.NewASTNode(types.KindDeclFunction)
@@ -148,7 +148,7 @@ func TestContractASTInheritedDeclarationsKeepOwnerSource(t *testing.T) {
 	}
 	db.AddContract(base)
 	db.AddContract(child)
-	root := New(db).buildContractAST(child)
+	root := NewWithOptions(db, Options{}).buildContractAST(child)
 	for _, tc := range []struct {
 		name, kind                                               string
 		startLine, endLine, startCol, endCol, startByte, endByte int
@@ -168,7 +168,7 @@ func TestContractASTInheritedDeclarationsKeepOwnerSource(t *testing.T) {
 }
 
 func TestActiveContractFunctionsUseExactMRO(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	newFunction := func(file, contract, name, selector string) *types.Function {
 		root := types.NewASTNode(types.KindDeclFunction)
 		root.Name = name
@@ -206,7 +206,7 @@ func TestActiveContractFunctionsUseExactMRO(t *testing.T) {
 	for _, contract := range []*types.Contract{base, left, right, leaf} {
 		db.AddContract(contract)
 	}
-	active := New(db).activeContractFunctions(leaf)
+	active := NewWithOptions(db, Options{}).activeContractFunctions(leaf)
 	if len(active) != 6 {
 		t.Fatalf("active=%d, want 6: %+v", len(active), active)
 	}
@@ -236,7 +236,7 @@ func TestActiveContractFunctionsUseExactMRO(t *testing.T) {
 		},
 	}
 	db.AddContract(noConstructorLeaf)
-	for _, owned := range New(db).activeContractFunctions(noConstructorLeaf) {
+	for _, owned := range NewWithOptions(db, Options{}).activeContractFunctions(noConstructorLeaf) {
 		if activeFunctionKey(owned.fn) == "<constructor>" {
 			t.Fatalf("derived contract without a local constructor inherited %s.%s",
 				owned.owner.Name, owned.fn.Name)
@@ -357,7 +357,7 @@ query:
 	db.MainContracts = map[string]*types.MainContractEntry{
 		childA.ID: {},
 	}
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 1 {
 		t.Fatalf("findings=%d, want 1: %+v", len(findings), findings)
 	}
@@ -393,7 +393,7 @@ query:
 	if err != nil {
 		t.Fatalf("template: %v", err)
 	}
-	findings := New(db).Execute(tmpl)
+	findings := NewWithOptions(db, Options{}).Execute(tmpl)
 	if len(findings) != 2 {
 		t.Fatalf("findings=%d, want one exact inherited-variable site per base: %+v", len(findings), findings)
 	}
@@ -414,7 +414,7 @@ func inheritedVariableIdentityDB() (*types.Database, *types.Contract, *types.Con
 		children   = "/virtual/Children.sol"
 		sharedLine = 2
 	)
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	for _, file := range []string{baseAFile, baseBFile, children} {
 		db.AddSourceFile(&types.SourceFile{Path: file, Content: "contract placeholder {}\n"})
 	}
@@ -505,7 +505,7 @@ query:
 	if err != nil {
 		t.Fatalf("inline template: %v", err)
 	}
-	modifierFindings := New(db).Execute(modifierTemplate)
+	modifierFindings := NewWithOptions(db, Options{}).Execute(modifierTemplate)
 	if got := findingFunctionNames(modifierFindings); !equalStrings(got, []string{"modified"}) {
 		t.Fatalf("modifier guarded_by=%v, want [modified]", got)
 	}
@@ -516,7 +516,7 @@ query:
 			t.Fatalf("primary=%+v, want low-level call sink", finding.PrimaryAST)
 		}
 	}
-	inlineFindings := New(db).Execute(inlineTemplate)
+	inlineFindings := NewWithOptions(db, Options{}).Execute(inlineTemplate)
 	if got := findingFunctionNames(inlineFindings); !equalStrings(got, []string{"inlineGuard"}) {
 		t.Fatalf("inline guarded_by=%v, want [inlineGuard]", got)
 	}
@@ -562,10 +562,10 @@ query:
 	if err != nil {
 		t.Fatalf("inherited template: %v", err)
 	}
-	if got := findingFunctionNames(New(db).Execute(overriddenTemplate)); !equalStrings(got, []string{"overridden"}) {
+	if got := findingFunctionNames(NewWithOptions(db, Options{}).Execute(overriddenTemplate)); !equalStrings(got, []string{"overridden"}) {
 		t.Fatalf("overridden modifier findings=%v, want [overridden]", got)
 	}
-	if got := findingFunctionNames(New(db).Execute(inheritedTemplate)); !equalStrings(got, []string{"inherited"}) {
+	if got := findingFunctionNames(NewWithOptions(db, Options{}).Execute(inheritedTemplate)); !equalStrings(got, []string{"inherited"}) {
 		t.Fatalf("inherited modifier findings=%v, want [inherited]", got)
 	}
 }
@@ -594,7 +594,7 @@ query:
 	if err != nil {
 		t.Fatalf("template: %v", err)
 	}
-	if got := findingFunctionNames(New(db).Execute(tmpl)); !equalStrings(got, []string{"run"}) {
+	if got := findingFunctionNames(NewWithOptions(db, Options{}).Execute(tmpl)); !equalStrings(got, []string{"run"}) {
 		t.Fatalf("legacy modifier findings=%v, want [run]", got)
 	}
 }
@@ -610,7 +610,7 @@ contract Second {
 }`).GetDatabase()
 	first := db.GetContractByName("First")
 	second := db.GetContractByName("Second")
-	engine := New(db)
+	engine := NewWithOptions(db, Options{})
 	firstOne := engine.appliedModifierDeclaration(first, "gate")
 	firstTwo := engine.appliedModifierDeclaration(first, "gate")
 	if firstOne == nil || firstTwo == nil || firstOne != firstTwo {
@@ -663,7 +663,7 @@ contract GuardOnly {
     }
 }`).GetDatabase()
 	contract := db.GetContractByName("GuardOnly")
-	engine := New(db)
+	engine := NewWithOptions(db, Options{})
 	if engine.contractASTContract != nil || engine.contractASTRoot != nil {
 		t.Fatalf("new engine unexpectedly has contract AST memo")
 	}

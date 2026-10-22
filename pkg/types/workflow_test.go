@@ -47,7 +47,7 @@ func TestWorkflowLegacyCapabilityUnavailable(t *testing.T) {
 }
 
 func TestWorkflowSnapshotRoundTripAndOwnership(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.Workflows = workflowTypeFixture()
 	first, err := db.WorkflowSnapshot()
 	if err != nil {

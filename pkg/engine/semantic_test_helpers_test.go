@@ -17,11 +17,11 @@ func buildSemanticFixture(t *testing.T, name string) *types.Database {
 		t.Fatalf("resolve repository root: %v", err)
 	}
 	path := filepath.Join(root, "test-data", "core", "semantic-hardening", name)
-	sources, err := reader.New().Read(path)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(path)
 	if err != nil {
 		t.Fatalf("read semantic fixture %q: %v", name, err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build semantic fixture %q: %v", name, err)
 	}
@@ -34,11 +34,11 @@ func buildSemanticFixturePath(t *testing.T, rel string) *types.Database {
 	if err != nil {
 		t.Fatalf("resolve repository root: %v", err)
 	}
-	sources, err := reader.New().Read(filepath.Join(root, filepath.FromSlash(rel)))
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
 		t.Fatalf("read semantic fixture %q: %v", rel, err)
 	}
-	db, err := builder.New().Build(sources)
+	db, err := builder.NewWithOptions(builder.Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("build semantic fixture %q: %v", rel, err)
 	}

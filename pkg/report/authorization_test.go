@@ -7,7 +7,7 @@ import (
 )
 
 func TestBuildAuthorizationJSONExposesVersionedFacts(t *testing.T) {
-	db, err := builder.New().Build([]*types.SourceFile{{Path: "/tmp/AuthReport.sol", Content: `pragma solidity ^0.8.20; contract AuthReport { address owner; function withdraw() external { require(msg.sender == owner); } }`}})
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/tmp/AuthReport.sol", Content: `pragma solidity ^0.8.20; contract AuthReport { address owner; function withdraw() external { require(msg.sender == owner); } }`}})
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}

@@ -190,7 +190,7 @@ func TestSARIFUsesParserBackedUnicodeColumns(t *testing.T) {
         string memory marker = "→😀"; target.delegatecall(data);
     }
 }`
-	db, err := builder.New().Build([]*types.SourceFile{{Path: "/repo/Unicode.sol", Content: src}})
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/repo/Unicode.sol", Content: src}})
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -288,7 +288,7 @@ func TestFormatFindingsAsMarkdown(t *testing.T) {
 	SetReportProjectRoot("/repo")
 	t.Cleanup(func() { SetReportProjectRoot("") })
 
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	md := FormatFindingsAsMarkdown(sampleFindings(), db)
 
 	wantContains := []string{
@@ -314,7 +314,7 @@ func TestFormatFindingsAsMarkdown(t *testing.T) {
 }
 
 func TestFormatFindingsAsMarkdownEmpty(t *testing.T) {
-	db := types.NewDatabase()
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	md := FormatFindingsAsMarkdown(nil, db)
 	if !strings.Contains(md, "No security issues found.") {
 		t.Errorf("empty findings markdown missing no-issues message:\n%s", md)

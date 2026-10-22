@@ -136,7 +136,7 @@ func TestSequenceExecutionEventsRespectCallPartialOrder(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := New(types.NewDatabase()).Verify(root, Rule{Sequence: tc.rules})
+			got := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Verify(root, Rule{Sequence: tc.rules})
 			if got != tc.want {
 				t.Fatalf("Verify(sequence) = %v, want %v", got, tc.want)
 			}
@@ -172,18 +172,18 @@ contract AssignmentOrder {
 	}}
 
 	local := mustFunctionByName(t, contract, "local")
-	if !New(db).Verify(local.AST, forward) {
+	if !NewWithOptions(db, Options{}).Verify(local.AST, forward) {
 		t.Fatal("RHS external call must execute before the enclosing state write")
 	}
-	if New(db).Verify(local.AST, reverse) {
+	if NewWithOptions(db, Options{}).Verify(local.AST, reverse) {
 		t.Fatal("enclosing state write must not execute before its RHS external call")
 	}
 
 	interprocedural := mustFunctionByName(t, contract, "interprocedural")
-	if !New(db).VerifyAtFunction(interprocedural, forward, contract) {
+	if !NewWithOptions(db, Options{}).VerifyAtFunction(interprocedural, forward, contract) {
 		t.Fatal("RHS internal callee operation must execute before the enclosing state write")
 	}
-	if New(db).VerifyAtFunction(interprocedural, reverse, contract) {
+	if NewWithOptions(db, Options{}).VerifyAtFunction(interprocedural, reverse, contract) {
 		t.Fatal("enclosing state write must not execute before its RHS internal callee operation")
 	}
 }
@@ -225,10 +225,10 @@ contract CallerArmSequence {
 		{Kind: "outgoing_call"},
 	}}
 
-	if New(db).VerifyAtFunction(mustFunctionByName(t, contract, "callThenWrite"), outgoingThenWrite, contract) {
+	if NewWithOptions(db, Options{}).VerifyAtFunction(mustFunctionByName(t, contract, "callThenWrite"), outgoingThenWrite, contract) {
 		t.Fatal("inlined helper call and caller else-arm write must not form an outgoing_call -> state_write sequence")
 	}
-	if New(db).VerifyAtFunction(mustFunctionByName(t, contract, "writeThenCall"), writeThenOutgoing, contract) {
+	if NewWithOptions(db, Options{}).VerifyAtFunction(mustFunctionByName(t, contract, "writeThenCall"), writeThenOutgoing, contract) {
 		t.Fatal("caller then-arm write and inlined helper call in the else arm must not form a state_write -> outgoing_call sequence")
 	}
 }

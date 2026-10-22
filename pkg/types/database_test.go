@@ -15,7 +15,7 @@ func TestRestoreASTParents(t *testing.T) {
 	root.Children = append(root.Children, child)
 	child.Children = append(child.Children, grandchild)
 
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.Contracts["test.sol#C"] = &Contract{
 		Name: "C",
 		Functions: []*Function{
@@ -37,7 +37,7 @@ func TestRestoreASTParents(t *testing.T) {
 }
 
 func TestImportBindingsJSONRoundTrip(t *testing.T) {
-	db := NewDatabase()
+	db := NewDatabaseWithOptions(DatabaseOptions{})
 	db.AddSourceFile(&SourceFile{
 		Path: "/repo/Consumer.sol",
 		ImportBindings: []ImportBinding{{
@@ -55,7 +55,7 @@ func TestImportBindingsJSONRoundTrip(t *testing.T) {
 	if err := os.WriteFile(path, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := LoadFromJSON(path)
+	loaded, err := LoadFromJSONWithOptions(path, LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
