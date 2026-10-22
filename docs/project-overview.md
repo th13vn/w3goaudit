@@ -160,7 +160,7 @@ w3goaudit/
 │   │   ├── state_matrix.go # State-change matrix (writers + reachable entry points)
 │   │   ├── generator.go    # Summary report generation (with git detection)
 │   │   ├── markdown.go     # Markdown formatter (git URL links)
-│   │   ├── html.go         # HTML with Mermaid diagrams (git URL links)
+│   │   ├── audit_html.go   # Canonical offline audit HTML with human call graphs
 │   │   ├── sarif.go        # SARIF 2.1.0 formatter
 │   │   ├── code_extract.go # Source code extraction
 │   │   ├── scan_formats.go # Findings formatting (Markdown + HTML)
