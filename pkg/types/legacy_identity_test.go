@@ -16,12 +16,12 @@ func TestLoadFromJSONBackfillsFunctionSourceFileFromExactOwningContract(t *testi
 	db.AddContract(&Contract{
 		Name:       "Token",
 		SourceFile: aFile,
-		Functions:  []*Function{{Name: "run", ContractName: "Token"}},
+		Functions:  []*Function{{Name: "run", SourceFile: aFile, ContractName: "Token"}},
 	})
 	db.AddContract(&Contract{
 		Name:       "Token",
 		SourceFile: zFile,
-		Functions:  []*Function{{Name: "run", ContractName: "Token"}},
+		Functions:  []*Function{{Name: "run", SourceFile: zFile, ContractName: "Token"}},
 	})
 
 	data, err := json.Marshal(db)
@@ -130,8 +130,8 @@ func TestResolveContractNameExactRequiresSourceScopeForUniqueGlobalCandidate(t *
 		imported := &Contract{Name: "Token", SourceFile: importedFile}
 		db.AddContract(imported)
 		db.AddContract(&Contract{Name: "Token", SourceFile: unrelatedFile})
-		if resolved, exact := db.ResolveContractNameExact("Token", consumerFile); !exact || resolved != imported {
-			t.Fatalf("resolved = %#v, exact = %v, want legacy relative imported Token", resolved, exact)
+		if resolved, exact := db.ResolveContractNameExact("Token", consumerFile); exact || resolved != nil {
+			t.Fatalf("resolved = %#v, exact = %v, want fail-closed without canonical import provenance", resolved, exact)
 		}
 	})
 

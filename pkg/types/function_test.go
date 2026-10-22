@@ -87,6 +87,7 @@ func TestLoadFromJSONMissingFunctionCallArgCountIsUnknown(t *testing.T) {
 		SourceFile: "/repo/C.sol",
 		Functions: []*Function{{
 			Name:         "run",
+			SourceFile:   "/repo/C.sol",
 			ContractName: "C",
 			Calls: []*FunctionCall{{
 				Target:   "helper",

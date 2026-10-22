@@ -553,16 +553,13 @@ func LoadFromJSONWithOptions(path string, opts LoadOptions) (*Database, error) {
 	if db.Diagnostics == nil {
 		db.Diagnostics = make([]Diagnostic, 0)
 	}
-	// Legacy schema-2.0.0 caches predate Function.SourceFile. Backfill from the
-	// exact owning contract object, never by short-name lookup, so duplicate
-	// contract names in different files retain their own source identity.
 	for _, contract := range db.Contracts {
 		if contract == nil {
 			continue
 		}
 		for _, fn := range contract.Functions {
-			if fn != nil && fn.SourceFile == "" {
-				fn.SourceFile = contract.SourceFile
+			if fn == nil || fn.SourceFile == "" {
+				return nil, fmt.Errorf("database contract %q contains a function without sourceFile; rebuild the database", contract.ID)
 			}
 		}
 	}
@@ -840,9 +837,6 @@ func (db *Database) ResolveContractNameExactWithStatus(name, fromFile string) (*
 			return contract, status
 		}
 
-		if contract, status, ok := db.resolveLegacyRelativeImportCandidate(sf, candidates, fromDir); ok {
-			return contract, status
-		}
 	}
 
 	if len(candidates) > 0 {
@@ -881,40 +875,6 @@ func (db *Database) resolveCanonicalImportCandidate(sf *SourceFile, candidates [
 	var matches []*Contract
 	for _, candidate := range candidates {
 		if resolvedSet[filepath.Clean(candidate.SourceFile)] {
-			matches = append(matches, candidate)
-		}
-	}
-	return exactResolutionFromCandidates(matches)
-}
-
-// resolveLegacyRelativeImportCandidate reconstructs only relative raw imports
-// from old caches that lack canonical resolver/remapping provenance.
-func (db *Database) resolveLegacyRelativeImportCandidate(sf *SourceFile, candidates []*Contract, fromDir string) (*Contract, ExactResolutionStatus, bool) {
-	legacyImports := sf.Imports
-	if len(sf.ImportBindings) > 0 {
-		legacyImports = nil
-		for _, binding := range sf.ImportBindings {
-			if binding.UnitAlias == "" && len(binding.Symbols) == 0 {
-				legacyImports = append(legacyImports, binding.ImportPath)
-			}
-		}
-	}
-
-	imported := make(map[string]bool)
-	for _, imp := range legacyImports {
-		if !strings.HasPrefix(imp, "./") && !strings.HasPrefix(imp, "../") && !filepath.IsAbs(imp) {
-			continue
-		}
-		resolved := imp
-		if !filepath.IsAbs(resolved) {
-			resolved = filepath.Join(fromDir, imp)
-		}
-		imported[filepath.Clean(resolved)] = true
-	}
-
-	var matches []*Contract
-	for _, candidate := range candidates {
-		if imported[filepath.Clean(candidate.SourceFile)] {
 			matches = append(matches, candidate)
 		}
 	}
