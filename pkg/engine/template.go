@@ -130,10 +130,6 @@ type Rule struct {
 	// contexts it checks the scoped source snippet.
 	Regex string `json:"regex,omitempty"`
 
-	// SourceRegex is a deprecated programmatic/JSON alias for Regex. Public
-	// WQL accepts only the canonical `regex` matcher.
-	SourceRegex string `json:"source_regex,omitempty"`
-
 	// StatementContains matches when the node's nearest enclosing statement
 	// (the closest `stmt.*` / `check.*` / `decl.variable` ancestor) has a
 	// descendant matching this sub-rule. It is a statement-scoped sibling search
@@ -166,11 +162,6 @@ type Rule struct {
 	// One keyword, routed by layer — no `_filter` variant.
 	Visibility string `json:"visibility,omitempty"`
 	Mutability string `json:"mutability,omitempty"`
-
-	// VisibilityFilter and MutabilityFilter are deprecated programmatic/JSON
-	// aliases. Public WQL accepts only visibility and mutability.
-	VisibilityFilter string `json:"visibility_filter,omitempty"`
-	MutabilityFilter string `json:"mutability_filter,omitempty"`
 
 	// ========== CONTEXT HELPERS (function-level filters) ==========
 	Extends  string `json:"extends,omitempty"`
@@ -306,9 +297,11 @@ func finalizeTemplateWithLogger(tmpl *Template, source string, logger *logging.L
 // rule placement, source-scope shape, inline-attr normalization, and
 // regex/preset/kind/value validation.
 func finalizeQueryBlock(q *QueryBlock, source string) error {
-	if err := normalizeCompatibilityAliases(q); err != nil {
+	cloned, err := normalizedQueryBlockCopy(q, "query")
+	if err != nil {
 		return fmt.Errorf("template %s: %w", source, err)
 	}
+	*q = cloned
 	if err := validateScope(q.Scope); err != nil {
 		return fmt.Errorf("template %s: %w", source, err)
 	}
@@ -352,55 +345,12 @@ func finalizeQueryBlock(q *QueryBlock, source string) error {
 	return nil
 }
 
-// normalizeCompatibilityAliases preserves the removed evaluator-IR Go/JSON
-// fields without exposing them through WQL. Canonical values are populated
-// before placement and value validation. Equal duplicate values are accepted;
-// conflicting non-empty values fail closed.
-func normalizeCompatibilityAliases(q *QueryBlock) error {
-	if q == nil {
-		return nil
-	}
-	cloned, err := normalizedQueryBlockCompatibilityCopy(q, "")
-	if err != nil {
-		return err
-	}
-	*q = cloned
-	return nil
-}
-
-func normalizeRuleCompatibilityAliases(rule *Rule, label string) error {
-	return walkRules(rule, func(r *Rule) error {
-		aliases := []struct {
-			canonicalName string
-			aliasName     string
-			canonical     *string
-			alias         string
-		}{
-			{"regex", "source_regex", &r.Regex, r.SourceRegex},
-			{"visibility", "visibility_filter", &r.Visibility, r.VisibilityFilter},
-			{"mutability", "mutability_filter", &r.Mutability, r.MutabilityFilter},
-		}
-		for _, pair := range aliases {
-			if pair.alias == "" {
-				continue
-			}
-			if *pair.canonical != "" && *pair.canonical != pair.alias {
-				return fmt.Errorf("%s: conflicting %s %q and deprecated %s %q", label, pair.canonicalName, *pair.canonical, pair.aliasName, pair.alias)
-			}
-			if *pair.canonical == "" {
-				*pair.canonical = pair.alias
-			}
-		}
-		return nil
-	})
-}
-
-func normalizedRuleCompatibilityCopy(rule Rule, label string) (Rule, error) {
-	return normalizedRuleCompatibilityCopyFrom(&rule, label)
+func normalizedRuleCopy(rule Rule, label string) (Rule, error) {
+	return cloneRuleGraph(&rule, label)
 }
 
 func prepareRuleForEvaluation(rule Rule, label string) (Rule, error) {
-	normalized, err := normalizedRuleCompatibilityCopy(rule, label)
+	normalized, err := normalizedRuleCopy(rule, label)
 	if err != nil {
 		return Rule{}, err
 	}
@@ -416,17 +366,6 @@ func prepareRuleForEvaluation(rule Rule, label string) (Rule, error) {
 		}
 	}
 	return normalized, nil
-}
-
-func normalizedRuleCompatibilityCopyFrom(rule *Rule, label string) (Rule, error) {
-	cloned, err := cloneRuleGraph(rule, label)
-	if err != nil {
-		return Rule{}, err
-	}
-	if err := normalizeRuleCompatibilityAliases(&cloned, label); err != nil {
-		return Rule{}, err
-	}
-	return cloned, nil
 }
 
 type ruleCloneState struct {
@@ -644,7 +583,7 @@ func (state *ruleCloneState) enterAttributeContainer(value interface{}, depth in
 	return func() { delete(state.activeContainers, identity) }, nil
 }
 
-func normalizedQueryBlockCompatibilityCopy(q *QueryBlock, prefix string) (QueryBlock, error) {
+func normalizedQueryBlockCopy(q *QueryBlock, prefix string) (QueryBlock, error) {
 	if q == nil {
 		return QueryBlock{}, nil
 	}
@@ -655,13 +594,13 @@ func normalizedQueryBlockCompatibilityCopy(q *QueryBlock, prefix string) (QueryB
 		return prefix + "." + field
 	}
 	cloned := *q
-	match, err := normalizedRuleCompatibilityCopyFrom(&q.Match, label("match"))
+	match, err := normalizedRuleCopy(q.Match, label("match"))
 	if err != nil {
 		return QueryBlock{}, err
 	}
 	cloned.Match = match
 	if q.Filter != nil {
-		filter, err := normalizedRuleCompatibilityCopyFrom(q.Filter, label("filter"))
+		filter, err := normalizedRuleCopy(*q.Filter, label("filter"))
 		if err != nil {
 			return QueryBlock{}, err
 		}
@@ -670,19 +609,19 @@ func normalizedQueryBlockCompatibilityCopy(q *QueryBlock, prefix string) (QueryB
 	return cloned, nil
 }
 
-func normalizedTemplateCompatibilityCopy(tmpl *Template) (*Template, error) {
+func normalizedTemplateCopy(tmpl *Template) (*Template, error) {
 	if tmpl == nil {
 		return nil, fmt.Errorf("empty template")
 	}
 	cloned := *tmpl
-	query, err := normalizedQueryBlockCompatibilityCopy(&tmpl.Query, "query")
+	query, err := normalizedQueryBlockCopy(&tmpl.Query, "query")
 	if err != nil {
 		return nil, err
 	}
 	cloned.Query = query
 	cloned.Queries = make([]QueryBlock, len(tmpl.Queries))
 	for i := range tmpl.Queries {
-		query, err := normalizedQueryBlockCompatibilityCopy(&tmpl.Queries[i], fmt.Sprintf("queries[%d]", i))
+		query, err := normalizedQueryBlockCopy(&tmpl.Queries[i], fmt.Sprintf("queries[%d]", i))
 		if err != nil {
 			return nil, err
 		}
@@ -1067,7 +1006,7 @@ func (r *Rule) IsEmpty() bool {
 	return len(r.All) == 0 && len(r.Any) == 0 && len(r.Sequence) == 0 &&
 		r.Not == nil && r.Contains == nil && r.Inside == nil &&
 		r.Kind == "" && r.Name == "" && len(r.Attr) == 0 &&
-		r.Regex == "" && r.SourceRegex == "" && r.ArgAny == nil &&
+		r.Regex == "" && r.ArgAny == nil &&
 		r.Extends == "" && r.Modifier == "" && len(r.Args) == 0 &&
 		r.TaintedFrom == "" && r.Version == "" && r.Preset == "" &&
 		r.Authorization == nil && r.Initializer == nil &&
@@ -1075,7 +1014,6 @@ func (r *Rule) IsEmpty() bool {
 		r.FuncName == "" &&
 		r.HasGuard == nil && r.IsStateVar == nil &&
 		r.Operator == "" && r.Visibility == "" && r.Mutability == "" &&
-		r.VisibilityFilter == "" && r.MutabilityFilter == "" &&
 		!r.UncheckedVar && r.StatementContains == nil
 }
 

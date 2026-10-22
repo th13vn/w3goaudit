@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
 	"runtime/debug"
@@ -30,202 +29,6 @@ query:
 	if tmpl.Meta.ID != "canonical-valid" || tmpl.Query.Scope != ScopeEntrypoint {
 		t.Fatalf("template = %#v, want valid canonical entrypoint template", tmpl)
 	}
-}
-
-func TestLegacyRuleJSONAliasesNormalizeWithoutEnteringWQL(t *testing.T) {
-	legacy := Rule{
-		SourceRegex:      `delegatecall\(`,
-		VisibilityFilter: "public,external",
-		MutabilityFilter: "payable",
-	}
-
-	raw, err := json.Marshal(legacy)
-	if err != nil {
-		t.Fatalf("json.Marshal: %v", err)
-	}
-	for _, key := range []string{`"source_regex"`, `"visibility_filter"`, `"mutability_filter"`} {
-		if !strings.Contains(string(raw), key) {
-			t.Fatalf("legacy Rule JSON = %s, want key %s", raw, key)
-		}
-	}
-
-	var decoded Rule
-	if err := json.Unmarshal(raw, &decoded); err != nil {
-		t.Fatalf("json.Unmarshal: %v", err)
-	}
-	tmpl := &Template{
-		Meta: TemplateMeta{ID: "legacy-json", Severity: "HIGH"},
-		Query: QueryBlock{
-			Scope:  ScopeFunction,
-			Filter: &decoded,
-			Match:  Rule{Kind: types.KindCallExternal},
-		},
-	}
-	if err := finalizeTemplate(tmpl, "legacy JSON IR"); err != nil {
-		t.Fatalf("finalizeTemplate: %v", err)
-	}
-	if got := tmpl.Query.Filter.Regex; got != legacy.SourceRegex {
-		t.Errorf("Regex = %q, want legacy SourceRegex %q", got, legacy.SourceRegex)
-	}
-	if got := tmpl.Query.Filter.Visibility; got != legacy.VisibilityFilter {
-		t.Errorf("Visibility = %q, want legacy VisibilityFilter %q", got, legacy.VisibilityFilter)
-	}
-	if got := tmpl.Query.Filter.Mutability; got != legacy.MutabilityFilter {
-		t.Errorf("Mutability = %q, want legacy MutabilityFilter %q", got, legacy.MutabilityFilter)
-	}
-}
-
-func TestLegacyRuleJSONAliasesRejectConflictingCanonicalValues(t *testing.T) {
-	tmpl := &Template{
-		Meta: TemplateMeta{ID: "legacy-conflict", Severity: "HIGH"},
-		Query: QueryBlock{
-			Scope: ScopeFunction,
-			Filter: &Rule{
-				Visibility:       "public",
-				VisibilityFilter: "external",
-			},
-			Match: Rule{Kind: types.KindCallExternal},
-		},
-	}
-	err := finalizeTemplate(tmpl, "conflicting JSON IR")
-	if err == nil || !strings.Contains(err.Error(), "conflicting") {
-		t.Fatalf("error = %v, want conflicting compatibility-field error", err)
-	}
-}
-
-func TestExecuteNormalizesLegacyProgrammaticRuleAliases(t *testing.T) {
-	db := buildDBFromSource(t, `
-contract C {
-    function run(address target) external payable { target.call(""); }
-}
-`).GetDatabase()
-	baseline := &Template{
-		Meta:  TemplateMeta{ID: "legacy-execute-baseline", Severity: "HIGH"},
-		Query: QueryBlock{Scope: ScopeFunction, Match: Rule{Contains: &Rule{Kind: types.KindCallLowlevelCall}}},
-	}
-	if findings := NewWithOptions(db, Options{}).Execute(baseline); len(findings) != 1 {
-		t.Fatalf("baseline low-level call findings = %d, want 1", len(findings))
-	}
-	tmpl := &Template{
-		Meta: TemplateMeta{ID: "legacy-execute", Severity: "HIGH"},
-		Query: QueryBlock{
-			Scope: ScopeFunction,
-			Filter: &Rule{
-				VisibilityFilter: "internal",
-				MutabilityFilter: "view",
-			},
-			Match: Rule{Contains: &Rule{
-				Kind:        types.KindCallLowlevelCall,
-				SourceRegex: "DOES_NOT_EXIST",
-			}},
-		},
-	}
-	if findings := NewWithOptions(db, Options{}).Execute(tmpl); len(findings) != 0 {
-		t.Fatalf("legacy programmatic constraints were ignored: findings = %+v", findings)
-	}
-}
-
-func TestDirectEvaluatorEntryPointsNormalizeLegacyAliasesWithoutMutation(t *testing.T) {
-	const file = "/virtual/DirectAliases.sol"
-	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
-	db.AddSourceFile(&types.SourceFile{Path: file, Content: "contract DirectAliases {}\n"})
-	contract := &types.Contract{
-		Name:              "DirectAliases",
-		SourceFile:        file,
-		Kind:              types.ContractKindContract,
-		LinearizedBases:   []string{"DirectAliases"},
-		LinearizedBaseIDs: []string{types.MakeContractID(file, "DirectAliases")},
-	}
-	root := types.NewASTNode(types.KindDeclFunction)
-	root.Name = "run"
-	root.SetAttribute("visibility", "external")
-	root.SetAttribute("mutability", "payable")
-	child := types.NewASTNode(types.KindCallExternal)
-	child.Name = "ping"
-	child.SetAttribute("visibility", "external")
-	child.SetAttribute("mutability", "payable")
-	root.AddChild(child)
-	fn := &types.Function{
-		Name:            "run",
-		ContractName:    contract.Name,
-		SourceFile:      file,
-		Visibility:      types.VisibilityExternal,
-		StateMutability: types.StateMutabilityPayable,
-		AST:             root,
-	}
-	contract.Functions = []*types.Function{fn}
-	db.AddContract(contract)
-	e := NewWithOptions(db, Options{})
-
-	t.Run("Verify alias-only mismatch", func(t *testing.T) {
-		rule := Rule{VisibilityFilter: "internal"}
-		if e.Verify(child, rule) {
-			t.Fatal("Verify ignored legacy visibility mismatch")
-		}
-		if rule.Visibility != "" {
-			t.Fatalf("Verify mutated caller rule: Visibility = %q", rule.Visibility)
-		}
-	})
-
-	t.Run("Verify nested alias and conflict", func(t *testing.T) {
-		aliasChild := &Rule{MutabilityFilter: "view"}
-		if e.Verify(root, Rule{Contains: aliasChild}) {
-			t.Fatal("Verify ignored nested legacy mutability mismatch")
-		}
-		if aliasChild.Mutability != "" {
-			t.Fatalf("Verify mutated nested caller rule: Mutability = %q", aliasChild.Mutability)
-		}
-
-		conflictChild := &Rule{Visibility: "external", VisibilityFilter: "internal"}
-		if e.Verify(root, Rule{Contains: conflictChild}) {
-			t.Fatal("Verify accepted nested canonical/legacy conflict")
-		}
-		if conflictChild.Visibility != "external" || conflictChild.VisibilityFilter != "internal" {
-			t.Fatalf("Verify mutated nested conflict rule: %#v", conflictChild)
-		}
-	})
-
-	functionCases := []struct {
-		name string
-		call func(Rule) bool
-	}{
-		{name: "VerifyAtFunction", call: func(rule Rule) bool { return e.VerifyAtFunction(fn, rule, contract) }},
-		{name: "VerifyAtFunctionWithCallees", call: func(rule Rule) bool { return e.VerifyAtFunctionWithCallees(fn, rule, contract) }},
-	}
-	for _, tc := range functionCases {
-		t.Run(tc.name+" alias-only mismatch", func(t *testing.T) {
-			rule := Rule{VisibilityFilter: "internal"}
-			if tc.call(rule) {
-				t.Fatalf("%s ignored legacy visibility mismatch", tc.name)
-			}
-			if rule.Visibility != "" {
-				t.Fatalf("%s mutated caller rule: Visibility = %q", tc.name, rule.Visibility)
-			}
-		})
-		t.Run(tc.name+" conflict", func(t *testing.T) {
-			rule := Rule{Visibility: "external", VisibilityFilter: "internal"}
-			if tc.call(rule) {
-				t.Fatalf("%s accepted canonical/legacy conflict", tc.name)
-			}
-		})
-	}
-
-	t.Run("VerifyAtContract alias-only mismatch", func(t *testing.T) {
-		rule := Rule{SourceRegex: "DOES_NOT_EXIST"}
-		if e.VerifyAtContract(contract, rule) {
-			t.Fatal("VerifyAtContract ignored legacy source regex mismatch")
-		}
-		if rule.Regex != "" {
-			t.Fatalf("VerifyAtContract mutated caller rule: Regex = %q", rule.Regex)
-		}
-	})
-
-	t.Run("VerifyAtContract conflict", func(t *testing.T) {
-		rule := Rule{Regex: "contract DirectAliases", SourceRegex: "DOES_NOT_EXIST"}
-		if e.VerifyAtContract(contract, rule) {
-			t.Fatal("VerifyAtContract accepted canonical/legacy conflict")
-		}
-	})
 }
 
 func TestCommaOnlyCSVValuesAreRejected(t *testing.T) {
@@ -335,41 +138,41 @@ func TestCyclicProgrammaticRulesFailClosedWithoutMutation(t *testing.T) {
 
 		switch cycleCase {
 		case "self":
-			rule := Rule{VisibilityFilter: "external"}
+			rule := Rule{Visibility: "external"}
 			rule.Not = &rule
 			if e.Verify(node, rule) {
 				t.Fatal("Verify accepted a self-referential Rule")
 			}
-			if rule.Not != &rule || rule.Visibility != "" || rule.VisibilityFilter != "external" {
+			if rule.Not != &rule || rule.Visibility != "external" {
 				t.Fatalf("Verify mutated self-referential caller Rule: %#v", rule)
 			}
 		case "two-node":
-			a := Rule{VisibilityFilter: "external"}
-			b := Rule{MutabilityFilter: "view"}
+			a := Rule{Visibility: "external"}
+			b := Rule{Mutability: "view"}
 			a.Not = &b
 			b.Not = &a
 			if e.Verify(node, a) {
 				t.Fatal("Verify accepted a two-node Rule cycle")
 			}
-			if a.Not != &b || b.Not != &a || a.Visibility != "" || b.Mutability != "" {
+			if a.Not != &b || b.Not != &a || a.Visibility != "external" || b.Mutability != "view" {
 				t.Fatalf("Verify mutated two-node caller cycle: a=%#v b=%#v", a, b)
 			}
 		case "slice-backedge":
-			rule := Rule{VisibilityFilter: "external"}
+			rule := Rule{Visibility: "external"}
 			rule.All = []Rule{{Not: &rule}}
 			if e.Verify(node, rule) {
 				t.Fatal("Verify accepted a Rule cycle through an All slice")
 			}
-			if rule.All[0].Not != &rule || rule.Visibility != "" {
+			if rule.All[0].Not != &rule || rule.Visibility != "external" {
 				t.Fatalf("Verify mutated slice-cycle caller Rule: %#v", rule)
 			}
 		case "args-backedge":
-			rule := Rule{VisibilityFilter: "external"}
+			rule := Rule{Visibility: "external"}
 			rule.Args = map[int]Rule{0: {Not: &rule}}
 			if e.Verify(node, rule) {
 				t.Fatal("Verify accepted a Rule cycle through Args")
 			}
-			if rule.Args[0].Not != &rule || rule.Visibility != "" {
+			if rule.Args[0].Not != &rule || rule.Visibility != "external" {
 				t.Fatalf("Verify mutated Args-cycle caller Rule: %#v", rule)
 			}
 		default:
@@ -393,7 +196,7 @@ func TestCyclicProgrammaticRulesFailClosedWithoutMutation(t *testing.T) {
 func TestCyclicProgrammaticAttributeContainersFailClosedWithoutMutation(t *testing.T) {
 	if cycleCase := os.Getenv("W3GOAUDIT_ATTR_GRAPH_CASE"); cycleCase != "" {
 		debug.SetMaxStack(1 << 20)
-		rule := Rule{VisibilityFilter: "external"}
+		rule := Rule{Visibility: "external"}
 		switch cycleCase {
 		case "self-map":
 			attributes := map[string]interface{}{}
@@ -440,7 +243,7 @@ func TestCyclicProgrammaticAttributeContainersFailClosedWithoutMutation(t *testi
 			t.Fatalf("unknown attribute cycle operation %q", operation)
 		}
 
-		if rule.Visibility != "" || rule.VisibilityFilter != "external" {
+		if rule.Visibility != "external" {
 			t.Fatalf("attribute graph path mutated caller rule: %#v", rule)
 		}
 		return
@@ -477,7 +280,7 @@ func TestRuleCompatibilityCopyBoundsNestedAttributeContainers(t *testing.T) {
 	}
 
 	atLimit := Rule{Attr: makeNestedAttributes(MaxRuleRecursionDepth)}
-	if _, err := normalizedRuleCompatibilityCopy(atLimit, "rule"); err != nil {
+	if _, err := normalizedRuleCopy(atLimit, "rule"); err != nil {
 		t.Fatalf("maximum supported attribute depth rejected: %v", err)
 	}
 	if err := finalizeTemplate(&Template{
@@ -488,7 +291,7 @@ func TestRuleCompatibilityCopyBoundsNestedAttributeContainers(t *testing.T) {
 	}
 
 	overLimit := Rule{Attr: makeNestedAttributes(MaxRuleRecursionDepth + 1)}
-	if _, err := normalizedRuleCompatibilityCopy(overLimit, "rule"); err == nil {
+	if _, err := normalizedRuleCopy(overLimit, "rule"); err == nil {
 		t.Fatal("compatibility copy accepted attributes deeper than MaxRuleRecursionDepth")
 	}
 	if err := finalizeTemplate(&Template{
@@ -503,7 +306,7 @@ func TestRuleCompatibilityCopyAllowsSharedAttributeDAGWithoutMutation(t *testing
 	shared := map[string]interface{}{"leaf": "original"}
 	rule := Rule{Attr: map[string]interface{}{"left": shared, "right": shared}}
 
-	cloned, err := normalizedRuleCompatibilityCopy(rule, "rule")
+	cloned, err := normalizedRuleCopy(rule, "rule")
 	if err != nil {
 		t.Fatalf("shared attribute DAG rejected: %v", err)
 	}
@@ -520,7 +323,7 @@ func TestRuleCompatibilityCopyAllowsSharedAttributeDAGWithoutMutation(t *testing
 func TestCyclicProgrammaticIsStateVarContainersFailClosedWithoutMutation(t *testing.T) {
 	if graphCase := os.Getenv("W3GOAUDIT_IS_STATE_VAR_GRAPH_CASE"); graphCase != "" {
 		debug.SetMaxStack(1 << 20)
-		rule := Rule{VisibilityFilter: "external"}
+		rule := Rule{Visibility: "external"}
 		switch graphCase {
 		case "self-map":
 			value := map[string]interface{}{}
@@ -563,7 +366,7 @@ func TestCyclicProgrammaticIsStateVarContainersFailClosedWithoutMutation(t *test
 		default:
 			t.Fatalf("unknown IsStateVar graph operation %q", operation)
 		}
-		if rule.IsStateVar == nil || rule.Visibility != "" || rule.VisibilityFilter != "external" {
+		if rule.IsStateVar == nil || rule.Visibility != "external" {
 			t.Fatalf("IsStateVar graph path mutated caller rule: %#v", rule)
 		}
 		return
@@ -588,7 +391,7 @@ func TestCyclicProgrammaticIsStateVarContainersFailClosedWithoutMutation(t *test
 func TestIsStateVarCompatibilityCopyAllowsDepthLimitAndSharedDAGWithoutMutation(t *testing.T) {
 	original := nestedInterfaceMap(MaxRuleRecursionDepth)
 	rule := Rule{IsStateVar: original}
-	cloned, err := normalizedRuleCompatibilityCopy(rule, "rule")
+	cloned, err := normalizedRuleCopy(rule, "rule")
 	if err != nil {
 		t.Fatalf("maximum supported IsStateVar depth rejected: %v", err)
 	}
@@ -612,7 +415,7 @@ func TestIsStateVarCompatibilityCopyAllowsDepthLimitAndSharedDAGWithoutMutation(
 
 	shared := map[string]interface{}{"leaf": "original"}
 	sharedRule := Rule{IsStateVar: map[string]interface{}{"left": shared, "right": shared}}
-	sharedClone, err := normalizedRuleCompatibilityCopy(sharedRule, "rule")
+	sharedClone, err := normalizedRuleCopy(sharedRule, "rule")
 	if err != nil {
 		t.Fatalf("shared IsStateVar DAG rejected: %v", err)
 	}
@@ -662,8 +465,8 @@ func databaseWithSingleASTNode(node *types.ASTNode) *types.Database {
 func TestRuleCompatibilityCopyEnforcesMaximumDepth(t *testing.T) {
 	makeNestedAll := func(depth int) Rule {
 		rule := Rule{
-			Kind:             types.KindCallExternal,
-			VisibilityFilter: "external",
+			Kind:       types.KindCallExternal,
+			Visibility: "external",
 		}
 		for level := 1; level < depth; level++ {
 			rule = Rule{All: []Rule{rule}}
@@ -681,31 +484,31 @@ func TestRuleCompatibilityCopyEnforcesMaximumDepth(t *testing.T) {
 	node.SetAttribute("visibility", "external")
 
 	atLimit := makeNestedAll(MaxRuleRecursionDepth)
-	if _, err := normalizedRuleCompatibilityCopy(atLimit, "rule"); err != nil {
+	if _, err := normalizedRuleCopy(atLimit, "rule"); err != nil {
 		t.Fatalf("maximum supported depth rejected: %v", err)
 	}
 	if !NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Verify(node, atLimit) {
 		t.Fatal("Verify rejected a matching Rule at MaxRuleRecursionDepth")
 	}
-	if leaf := deepest(&atLimit); leaf.Visibility != "" || leaf.VisibilityFilter != "external" {
+	if leaf := deepest(&atLimit); leaf.Visibility != "external" {
 		t.Fatalf("Verify mutated the maximum-depth caller Rule leaf: %#v", leaf)
 	}
 
 	overLimit := makeNestedAll(MaxRuleRecursionDepth + 1)
-	if _, err := normalizedRuleCompatibilityCopy(overLimit, "rule"); err == nil {
+	if _, err := normalizedRuleCopy(overLimit, "rule"); err == nil {
 		t.Fatal("compatibility copy accepted a Rule deeper than MaxRuleRecursionDepth")
 	}
 	if NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Verify(node, overLimit) {
 		t.Fatal("Verify accepted a Rule deeper than MaxRuleRecursionDepth")
 	}
-	if leaf := deepest(&overLimit); leaf.Visibility != "" || leaf.VisibilityFilter != "external" {
+	if leaf := deepest(&overLimit); leaf.Visibility != "external" {
 		t.Fatalf("Verify mutated the over-depth caller Rule leaf: %#v", leaf)
 	}
 }
 
 func TestTemplatePathsRejectOverDepthRulesWithoutMutation(t *testing.T) {
 	makeOverDepthRule := func() Rule {
-		rule := Rule{Kind: types.KindCallExternal, SourceRegex: "ping"}
+		rule := Rule{Kind: types.KindCallExternal, Regex: "ping"}
 		for level := 1; level <= MaxRuleRecursionDepth; level++ {
 			rule = Rule{All: []Rule{rule}}
 		}
@@ -725,7 +528,7 @@ func TestTemplatePathsRejectOverDepthRulesWithoutMutation(t *testing.T) {
 	if err := finalizeTemplate(finalized, "over-depth programmatic IR"); err == nil {
 		t.Fatal("finalizeTemplate accepted a Rule deeper than MaxRuleRecursionDepth")
 	}
-	if leaf := deepest(&finalized.Query.Match); leaf.Regex != "" || leaf.SourceRegex != "ping" {
+	if leaf := deepest(&finalized.Query.Match); leaf.Regex != "ping" {
 		t.Fatalf("failed finalization mutated caller template leaf: %#v", leaf)
 	}
 
@@ -736,7 +539,7 @@ func TestTemplatePathsRejectOverDepthRulesWithoutMutation(t *testing.T) {
 	if findings := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{}).Execute(executed); len(findings) != 0 {
 		t.Fatalf("Execute returned findings for over-depth Rule: %+v", findings)
 	}
-	if leaf := deepest(&executed.Query.Match); leaf.Regex != "" || leaf.SourceRegex != "ping" {
+	if leaf := deepest(&executed.Query.Match); leaf.Regex != "ping" {
 		t.Fatalf("failed Execute mutated caller template leaf: %#v", leaf)
 	}
 }

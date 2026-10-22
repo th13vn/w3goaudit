@@ -320,9 +320,9 @@ func newFinding(tmpl *Template, loc Location) *Finding {
 // matched site from an earlier branch is deduplicated; duplicates within one
 // branch and imprecise legacy findings remain. Branch order is deterministic.
 func (e *Engine) Execute(tmpl *Template) []*Finding {
-	normalized, err := normalizedTemplateCompatibilityCopy(tmpl)
+	normalized, err := normalizedTemplateCopy(tmpl)
 	if err != nil {
-		e.logf("Template compatibility normalization failed: %v", err)
+		e.logf("Template normalization failed: %v", err)
 		return nil
 	}
 	tmpl = normalized
