@@ -171,10 +171,7 @@ type Finding struct {
 
 // Location identifies where a finding was detected.
 //
-// Provenance depends on the LocationSource setting. With
-// LocationSourceMatchedNode (set via W3GOAUDIT_LOCATION_FROM_MATCHED_NODE=1 or
-// --location-source matched), every field is derived from the matched AST
-// node, the dangerous statement.
+// Every field is derived from the matched AST node, the dangerous statement.
 type Location struct {
 	File     string `json:"file"`
 	Contract string `json:"contract,omitempty"`

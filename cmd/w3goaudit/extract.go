@@ -32,7 +32,7 @@ Primary commands:
 The command set is intentionally small. Use --format=json for machine output
 or --format=md for a human-readable projection.`,
 	// Without an explicit RunE, cobra silently prints help (exit 0) for an
-	// unknown subcommand like `extract entryy`. Take over so a typo gets a
+	// unknown extract subcommand. Take over so a typo gets a
 	// clear error plus a near-miss suggestion, while a bare `extract` still
 	// shows help.
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -74,7 +74,7 @@ func init() {
 // resolveExtractDB loads the database for a name-taking extract subcommand.
 // args[0] is the contract/function name; an optional source path may follow as
 // args[1], in which case the database is built from it on the fly — the same
-// way the root scan and `extract main` accept a path. When no path is given,
+// way the root scan and canonical extracts accept a path. When no path is given,
 // --db must point at a pre-built database.
 func resolveExtractDB(cmd *cobra.Command, args []string) (*types.Database, error) {
 	dbPath, _ := cmd.Flags().GetString("db")
