@@ -11,6 +11,10 @@ import (
 	"github.com/th13vn/w3goaudit/pkg/logging"
 )
 
+// DatabaseCacheFormatVersion gates the current beta database representation.
+// Older cache files must be rebuilt; no migration or backfill is performed.
+const DatabaseCacheFormatVersion = "beta-20261022"
+
 // DatabaseOptions configures an in-memory Database instance.
 type DatabaseOptions struct {
 	Logger *logging.Logger
@@ -49,10 +53,9 @@ type SourceFile struct {
 	// Serialized so a `build → JSON → scan --db` round-trip is self-contained:
 	// source-text predicates (`regex`, `scope: source`) reproduce the
 	// same findings without depending on the original files still being present
-	// at their absolute paths. The engine still falls back to reading the file
-	// from disk when Content is empty (e.g. a database produced before this
-	// field was serialized), and warns when neither is available.
-	Content string `json:"content,omitempty"`
+	// at their absolute paths. Empty content is a valid empty snapshot; the
+	// analyzer and reports never replace it with live filesystem content.
+	Content string `json:"content"`
 
 	// AST is the raw parsed AST tree (stored for deep analysis).
 	//
@@ -88,7 +91,8 @@ type SourceFile struct {
 
 // Database represents the complete project database
 type Database struct {
-	logger *logging.Logger
+	logger             *logging.Logger
+	CacheFormatVersion string `json:"cacheFormatVersion"`
 
 	// ProjectRoot is the root directory of the project
 	ProjectRoot string `json:"projectRoot"`
@@ -428,14 +432,15 @@ func NewDatabaseWithOptions(opts DatabaseOptions) *Database {
 		logger = logging.Disabled()
 	}
 	return &Database{
-		SourceFiles:   make(map[string]*SourceFile),
-		Contracts:     make(map[string]*Contract),
-		CallGraph:     NewCallGraph(),
-		DataFlow:      NewDataFlowGraph(),
-		Semantics:     NewSemanticFacts(),
-		MainContracts: make(map[string]*MainContractEntry),
-		Diagnostics:   make([]Diagnostic, 0),
-		logger:        logger,
+		CacheFormatVersion: DatabaseCacheFormatVersion,
+		SourceFiles:        make(map[string]*SourceFile),
+		Contracts:          make(map[string]*Contract),
+		CallGraph:          NewCallGraph(),
+		DataFlow:           NewDataFlowGraph(),
+		Semantics:          NewSemanticFacts(),
+		MainContracts:      make(map[string]*MainContractEntry),
+		Diagnostics:        make([]Diagnostic, 0),
+		logger:             logger,
 	}
 }
 
@@ -448,15 +453,11 @@ func (db *Database) AddDiagnostic(diagnostic Diagnostic) {
 	db.Diagnostics = append(db.Diagnostics, diagnostic)
 }
 
-// NormalizeDiagnostics removes exact duplicate serialized records and applies
-// the stable diagnostic total order. It also enriches legacy schema-2.0.0
-// databases with identity diagnostics before any read-only consumer observes
-// them; LinearizedContracts itself deliberately remains pure.
+// NormalizeDiagnostics deduplicates records and applies the stable total order.
 func (db *Database) NormalizeDiagnostics() {
 	if db == nil {
 		return
 	}
-	db.recordLegacyIdentityDiagnostics()
 	if len(db.Diagnostics) == 0 {
 		if db.Diagnostics == nil {
 			db.Diagnostics = make([]Diagnostic, 0)
@@ -491,12 +492,6 @@ func (db *Database) AnalysisComplete() bool {
 	return true
 }
 
-func (db *Database) logf(format string, args ...any) {
-	if db != nil {
-		db.logger.Printf(format, args...)
-	}
-}
-
 // LoadFromJSONWithOptions loads a cached database with scan-local logging.
 func LoadFromJSONWithOptions(path string, opts LoadOptions) (*Database, error) {
 	logger := opts.Logger
@@ -513,49 +508,35 @@ func LoadFromJSONWithOptions(path string, opts LoadOptions) (*Database, error) {
 	if err := json.Unmarshal(data, &db); err != nil {
 		return nil, err
 	}
+	if db.CacheFormatVersion != DatabaseCacheFormatVersion {
+		return nil, fmt.Errorf("unsupported database cache format %q; rebuild the database", db.CacheFormatVersion)
+	}
+	if db.SourceFiles == nil || db.Contracts == nil || db.MainContracts == nil || db.CallGraph == nil || db.DataFlow == nil || db.Semantics == nil {
+		return nil, fmt.Errorf("database is missing canonical containers; rebuild the database")
+	}
+	var sourceFields struct {
+		SourceFiles map[string]map[string]json.RawMessage `json:"sourceFiles"`
+	}
+	if err := json.Unmarshal(data, &sourceFields); err != nil {
+		return nil, err
+	}
+	for file, source := range db.SourceFiles {
+		content, present := sourceFields.SourceFiles[file]["content"]
+		if source == nil || !present || string(content) == "null" {
+			return nil, fmt.Errorf("database source %q lacks a source snapshot; rebuild the database", file)
+		}
+	}
 	db.logger = logger
 
-	// Initialize maps if nil (defensive)
-	if db.SourceFiles == nil {
-		db.SourceFiles = make(map[string]*SourceFile)
-	}
-	if db.Contracts == nil {
-		db.Contracts = make(map[string]*Contract)
-	}
-	if db.MainContracts == nil {
-		db.MainContracts = make(map[string]*MainContractEntry)
-	}
-	if db.CallGraph == nil {
-		db.CallGraph = NewCallGraph()
-	}
-	if db.DataFlow == nil {
-		db.DataFlow = NewDataFlowGraph()
-	}
-	if db.Semantics == nil {
-		db.Semantics = NewSemanticFacts()
-	} else {
-		if db.Semantics.Symbols == nil {
-			db.Semantics.Symbols = make(map[string]*SemanticSymbol)
-		}
-		if db.Semantics.FunctionEffects == nil {
-			db.Semantics.FunctionEffects = make(map[string]*FunctionEffects)
-		}
-		if db.Semantics.ExternalBoundaries == nil {
-			db.Semantics.ExternalBoundaries = make([]*ExternalBoundaryFact, 0)
-		}
-		if db.Semantics.AuthorizationFacts == nil {
-			db.Semantics.AuthorizationFacts = make([]*AuthorizationFact, 0)
-		}
-		if db.Semantics.TransactionContextFacts == nil {
-			db.Semantics.TransactionContextFacts = make([]*TransactionContextFact, 0)
-		}
-	}
 	if db.Diagnostics == nil {
 		db.Diagnostics = make([]Diagnostic, 0)
 	}
 	for _, contract := range db.Contracts {
 		if contract == nil {
 			continue
+		}
+		if len(contract.LinearizedBases) > 1 && len(contract.LinearizedBaseIDs) == 0 {
+			return nil, fmt.Errorf("database contract %q lacks exact inheritance identities; rebuild the database", contract.ID)
 		}
 		for _, fn := range contract.Functions {
 			if fn == nil || fn.SourceFile == "" {
@@ -644,36 +625,12 @@ func (db *Database) UnresolvedBases() []string {
 	return out
 }
 
-// GetContractByName finds a contract by unqualified name.
-//
-// IMPORTANT: name collisions are common (e.g. a `Token` in `/src/Token.sol`
-// AND a `Token` in `/test/mocks/Token.sol`). Go map iteration is randomized,
-// so a naive "return first match" produces non-deterministic analysis.
-//
-// This implementation collects every candidate and returns the one with the
-// lexicographically smallest ID. Behaviour is therefore deterministic across
-// runs, but if you have a true ambiguity, prefer GetContractByID with the
-// fully-qualified ID (`absPath#ContractName`).
+// GetContractByName returns the sole declaration with this name, or nil on ambiguity.
 func (db *Database) GetContractByName(name string) *Contract {
-	var candidates []*Contract
-	for _, c := range db.Contracts {
-		if c.Name == name {
-			candidates = append(candidates, c)
-		}
-	}
-	if len(candidates) == 0 {
+	candidates := db.FindContractsByName(name)
+	if len(candidates) != 1 {
 		return nil
 	}
-	if len(candidates) == 1 {
-		return candidates[0]
-	}
-	sort.Slice(candidates, func(i, j int) bool {
-		return MakeContractID(candidates[i].SourceFile, candidates[i].Name) <
-			MakeContractID(candidates[j].SourceFile, candidates[j].Name)
-	})
-	db.logf("GetContractByName(%q): %d candidates, returning %s (lex-min)",
-		name, len(candidates),
-		MakeContractID(candidates[0].SourceFile, candidates[0].Name))
 	return candidates[0]
 }
 
@@ -720,68 +677,12 @@ func (db *Database) FindContractsByName(name string) []*Contract {
 	return out
 }
 
-// ResolveContractName resolves an unqualified contract name to a concrete
-// contract, preferring the candidate "closest" to fromFile when the name is
-// ambiguous (the same name defined in more than one file — e.g. a real `Token`
-// and a `test/mocks/Token`). Resolution order:
-//
-//  1. exactly one contract has the name → return it (the overwhelmingly common
-//     case — zero behaviour change versus a plain lookup);
-//  2. a contract defined in fromFile itself (an intra-file reference is
-//     unambiguous);
-//  3. a contract in the same directory as fromFile;
-//  4. a contract whose file a relative import in fromFile resolves to exactly;
-//  5. otherwise the lexicographically-smallest ID (GetContractByName's default).
-//
-// This is a deterministic heuristic, not full import-scope resolution (which
-// would require the resolved absolute path of every import — imports are stored
-// as raw strings). It is never worse than the bare lex-min pick and strictly
-// more precise when a collision exists and fromFile gives a usable scope. Pass
-// fromFile = "" (or a path with no contracts) to get the plain lex-min result.
+// ResolveContractName uses same-file and resolved import evidence. Ambiguity returns nil.
 func (db *Database) ResolveContractName(name, fromFile string) *Contract {
-	candidates := db.FindContractsByName(name) // sorted lex-min by ID
-	switch len(candidates) {
-	case 0:
-		return nil
-	case 1:
-		return candidates[0]
-	}
-	if fromFile != "" {
-		for _, candidate := range candidates {
-			if candidate.SourceFile == fromFile {
-				return candidate
-			}
-		}
-		fromDir := filepath.Dir(fromFile)
-		for _, candidate := range candidates {
-			if filepath.Dir(candidate.SourceFile) == fromDir {
-				return candidate
-			}
-		}
-		if sf := db.SourceFiles[fromFile]; sf != nil {
-			for _, imp := range sf.Imports {
-				resolved := imp
-				if !filepath.IsAbs(resolved) {
-					resolved = filepath.Join(fromDir, imp)
-				}
-				resolved = filepath.Clean(resolved)
-				for _, candidate := range candidates {
-					if filepath.Clean(candidate.SourceFile) == resolved {
-						return candidate
-					}
-				}
-			}
-		}
-	}
-
-	// 5. Deterministic lex-min fallback (matches GetContractByName).
-	db.logf("ResolveContractName(%q, from=%q): %d candidates, lex-min fallback %s",
-		name, fromFile, len(candidates), candidates[0].ID)
-	return candidates[0]
+	contract, _ := db.ResolveContractNameExact(name, fromFile)
+	return contract
 }
 
-// ExactResolutionStatus distinguishes a resolved exact identity from missing
-// and ambiguous source-scoped bindings without changing the historical
 // ResolveContractNameExact signature.
 type ExactResolutionStatus uint8
 
@@ -942,11 +843,7 @@ func (db *Database) resolveImportBindingContracts(sf *SourceFile, name, fromDir 
 	return out, true
 }
 
-// LinearizedContracts returns a contract's C3 method-resolution order as exact
-// objects. New databases use LinearizedBaseIDs directly. Databases serialized
-// before exact IDs were added retain schema 2.0.0 and fall back to the legacy
-// display-name slice: the first self entry is always the supplied object, while
-// inherited names are resolved relative to that contract's source file.
+// LinearizedContracts returns exact C3 objects; display names never reconstruct edges.
 func (db *Database) LinearizedContracts(contract *Contract) []*Contract {
 	if db == nil || contract == nil {
 		return nil
@@ -960,81 +857,7 @@ func (db *Database) LinearizedContracts(contract *Contract) []*Contract {
 		}
 		return out
 	}
-	return db.linearizedContractsFromNames(contract)
-}
-
-func (db *Database) linearizedContractsFromNames(contract *Contract) []*Contract {
-	names := contract.LinearizedBases
-	if len(names) == 0 {
-		return []*Contract{contract}
-	}
-
-	out := make([]*Contract, 0, len(names))
-	seen := make(map[string]bool, len(names))
-	for i, name := range names {
-		var base *Contract
-		if i == 0 && name == contract.Name {
-			base = contract
-		} else {
-			base, _ = db.ResolveContractNameExact(name, contract.SourceFile)
-		}
-		if base == nil || seen[base.ID] {
-			continue
-		}
-		seen[base.ID] = true
-		out = append(out, base)
-	}
-	return out
-}
-
-// recordLegacyIdentityDiagnostics validates name-only MROs from older
-// schema-2.0.0 caches before report generation. New databases carry exact
-// LinearizedBaseIDs and skip this compatibility pass entirely.
-func (db *Database) recordLegacyIdentityDiagnostics() {
-	if db == nil {
-		return
-	}
-	for _, contract := range db.Contracts {
-		if contract == nil || len(contract.LinearizedBaseIDs) > 0 {
-			continue
-		}
-		for i, name := range contract.LinearizedBases {
-			if name == "" || (i == 0 && name == contract.Name) {
-				continue
-			}
-			_, status := db.ResolveContractNameExactWithStatus(name, contract.SourceFile)
-			if status == ExactResolutionResolved {
-				continue
-			}
-			db.AddDiagnostic(Diagnostic{
-				Code:     DiagnosticIdentity,
-				Severity: DiagnosticWarning,
-				Phase:    "types",
-				Message: fmt.Sprintf(
-					"legacy linearized base %q from %q is unresolved (%s)",
-					name, contract.SourceFile, exactResolutionStatusLabel(status),
-				),
-				File:       contract.SourceFile,
-				Symbol:     name,
-				Incomplete: true,
-			})
-		}
-	}
-}
-
-func exactResolutionStatusLabel(status ExactResolutionStatus) string {
-	switch status {
-	case ExactResolutionResolved:
-		return "resolved"
-	case ExactResolutionAmbiguous:
-		return "ambiguous"
-	case ExactResolutionBindingMissing:
-		return "binding missing"
-	case ExactResolutionMissing:
-		return "missing"
-	default:
-		return "unknown"
-	}
+	return []*Contract{contract}
 }
 
 // MakeContractID creates a unique contract ID: absPath#ContractName

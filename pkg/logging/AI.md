@@ -15,12 +15,9 @@ cross-talk between concurrent scans.
 - `(*Logger).Printf()` writes one newline-terminated message. Writes through a
   logger are mutex-serialized, so concurrent stages cannot interleave output.
 
-## Compatibility Boundary
+## Construction
 
-The historical package globals in `pkg/reader`, `pkg/builder`, `pkg/engine`,
-`pkg/types`, and `pkg/report` remain as deprecated wrappers. Legacy constructors
-continue to use those wrappers. New `WithOptions` constructors use only their
-injected logger and do not read or mutate package-global logging state.
+All components use option-based constructors and injected loggers. Package-global verbose APIs were removed.
 
 ## Change Checklist
 

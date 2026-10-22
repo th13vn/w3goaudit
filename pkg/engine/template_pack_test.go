@@ -566,7 +566,7 @@ func TestAuthoritativeCorrectnessDocsDescribeRelationships(t *testing.T) {
 		},
 		"docs/sdk.md": {
 			`(?s)####\s+1\.\s+Empty\s+Source\s+Files.{0,500}\*\*Correct\s+Handling:\*\*.{0,200}inputPath\s*:=\s*path.{0,160}projectRoot,\s*err\s*:=\s*reader\.DetectProjectRoot\(inputPath\).{0,180}if\s+err\s*!=\s*nil.{0,260}if\s+err\s*:=\s*r\.ResolveImports\(projectRoot\);\s*err\s*!=\s*nil`,
-			`(?is)SourceFile\.Content.{0,120}current\s+cached\s+excerpts.{0,80}workflows.{0,160}disk\s+is\s+only\s+a\s+legacy\s+fallback`,
+			`(?s)SourceFile.Content.{0,120}current cached excerpts.{0,80}workflows.{0,200}only.{0,40}Database.SourceFiles`,
 			`(?is)serialized\s+AST.{0,180}Database\.RestoreASTParents.{0,100}parent\s+links`,
 		},
 		"docs/internals.md": {

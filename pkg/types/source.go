@@ -1,28 +1,19 @@
 package types
 
 import (
-	"os"
 	"strings"
 )
 
 // GetFunctionSource returns the raw Solidity source lines for a function.
-// Uses StartLine/EndLine (1-based) and reads directly from the source file.
-// Falls back to the in-memory Content field if available; reads from disk otherwise.
+// Uses StartLine/EndLine (1-based) against the analyzed source snapshot.
 // Returns empty string if source is not available.
 func (db *Database) GetFunctionSource(fn *Function) string {
 	if fn == nil {
 		return ""
 	}
 	// Prefer the file recorded on the function itself. Resolving the owning
-	// contract by name is ambiguous under collisions (e.g. a mock `Token` and a
-	// real `Token`) and can slice a different file's source. Fall back to
-	// name resolution only for databases built before SourceFile was recorded.
+	// contract by name is ambiguous under collisions and is not supported.
 	sourceFile := fn.SourceFile
-	if sourceFile == "" {
-		if contract := db.GetContractByName(fn.ContractName); contract != nil {
-			sourceFile = contract.SourceFile
-		}
-	}
 	if sourceFile == "" {
 		return ""
 	}
@@ -39,23 +30,16 @@ func (db *Database) GetModifierSource(contract *Contract, mod *Modifier) string 
 }
 
 // GetSourceLines returns lines [startLine, endLine] (1-based, inclusive) of the
-// given source file. Prefers the in-memory Content (serialized in the cached
-// database) and falls back to reading from disk. Returns "" when unavailable.
+// given source snapshot. Returns "" when unavailable; it never reads live disk.
 func (db *Database) GetSourceLines(sourceFilePath string, startLine, endLine int) string {
 	if sourceFilePath == "" || startLine <= 0 || endLine <= 0 {
 		return ""
 	}
 
-	var content string
-	if sf, ok := db.SourceFiles[sourceFilePath]; ok && sf != nil && sf.Content != "" {
-		content = sf.Content
-	} else {
-		data, err := os.ReadFile(sourceFilePath)
-		if err != nil {
-			return ""
-		}
-		content = string(data)
+	if db == nil || db.SourceFiles[sourceFilePath] == nil {
+		return ""
 	}
+	content := db.SourceFiles[sourceFilePath].Content
 
 	lines := strings.Split(content, "\n")
 	start := startLine - 1 // convert to 0-based

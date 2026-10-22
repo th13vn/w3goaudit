@@ -148,20 +148,6 @@ func findContractSummaryByReport(summary *SummaryReport, idx contractReportIndex
 	return nil
 }
 
-func contractExternalEdgeCount(db *types.Database, mc *ContractSummary) int {
-	if db == nil || db.CallGraph == nil || mc == nil {
-		return 0
-	}
-	prefix := types.MakeContractID(mc.SourceFile, mc.Name) + "."
-	n := 0
-	for _, edge := range db.CallGraph.Edges {
-		if edge != nil && strings.HasPrefix(edge.From, prefix) && isReportExternalCall(edge.Type) {
-			n++
-		}
-	}
-	return n
-}
-
 func isReportExternalCall(callType types.CallType) bool {
 	switch callType {
 	case types.CallTypeExternal, types.CallTypeSelf, types.CallTypeTransferETH, types.CallTypeLowLevel, types.CallTypeLowLevelCall, types.CallTypeLowLevelDelegate, types.CallTypeLowLevelStatic:

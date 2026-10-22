@@ -68,7 +68,7 @@ func FormatContractReportMarkdown(contract *ContractSummary, findings []*engine.
 	if facts, available := newContractBoundaryIndex(db).factsFor(contract); available {
 		renderContractBoundaryFacts(&sb, facts, projectRoot, rootPrefix)
 	} else {
-		renderLegacyContractInteractions(&sb, contractInteractionRows(db, contract), projectRoot, rootPrefix)
+		sb.WriteString("_External-boundary facts unavailable. Rebuild from source; no call-graph substitute is inferred._\n\n")
 	}
 
 	sb.WriteString("## Entry-Point Workflows\n\n")
@@ -272,14 +272,14 @@ func (index contractBoundaryIndex) count(contract *ContractSummary) int {
 	if facts, available := index.factsFor(contract); available {
 		return len(facts)
 	}
-	return contractExternalEdgeCount(index.db, contract)
+	return 0
 }
 
 func (index contractBoundaryIndex) columnHeading() string {
 	if index.available {
 		return "External boundaries"
 	}
-	return "External interaction edges (legacy)"
+	return "External boundaries unavailable"
 }
 
 func boundaryReachableFromAny(fact *types.ExternalBoundaryFact, entries map[string]bool) bool {
@@ -418,32 +418,6 @@ func boundaryLocation(projectRoot string, sourceRange types.SemanticSourceRange)
 		}
 	}
 	return location
-}
-
-func renderLegacyContractInteractions(sb *strings.Builder, rows []contractInteractionRow, projectRoot, rootPrefix string) {
-	fmt.Fprintf(sb, "_Rich external-boundary facts are unavailable for this cache; showing the call-graph fallback. Rebuild from source for full evidence in [data/interactions.json](%sdata/interactions.json)._\n\n", rootPrefix)
-	if len(rows) == 0 {
-		sb.WriteString("_No external interaction edges are reachable from the recorded entry points._\n\n")
-		return
-	}
-	sb.WriteString("| Entry | Caller | Type | Target | Resolution | Location |\n")
-	sb.WriteString("|-------|--------|------|--------|------------|----------|\n")
-	for _, row := range rows {
-		resolution := "resolved"
-		if !row.Resolved {
-			resolution = "unresolved"
-		}
-		file, _, _ := types.ParseFunctionID(row.Caller)
-		location := normalizedContractSource(projectRoot, file)
-		if row.Line > 0 {
-			location += fmt.Sprintf(":%d", row.Line)
-			if row.Col > 0 {
-				location += fmt.Sprintf(":%d", row.Col)
-			}
-		}
-		fmt.Fprintf(sb, "| `%s` | `%s` | `%s` | `%s` | %s | `%s` |\n", row.Entry, row.Caller, row.Type, row.Target, resolution, location)
-	}
-	sb.WriteString("\n")
 }
 
 func stripFirstMarkdownHeading(document string) string {

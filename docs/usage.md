@@ -334,7 +334,7 @@ human auditor and stable machine consumers:
                             # findings, architecture, state, interactions, workflows
 ```
 
-**Naming and compatibility:**
+**Naming and artifact discovery:**
 
 - The default folder name is the scanned project directory name (or the `.sol`
   file stem). `-o/--output` overrides the full path. If the default would equal
@@ -353,7 +353,7 @@ human auditor and stable machine consumers:
   equivalent `--db` scans.
 - `data/manifest.json` is written last. `projectRoot` is the detected
   project root; `scanTarget` is the selected file/directory represented by the
-  database; `target` is a compatibility alias of `scanTarget`. It exposes
+  database. It exposes
   `analysisComplete`, diagnostic counts, separate declaration-category counts,
   and only those optional HTML paths that were actually emitted. Canonical
   discovery uses `files.audit`, optional `files.auditHtml`, and
@@ -484,15 +484,15 @@ import (
 )
 
 func main() {
-    r := reader.New()
+    r := reader.NewWithOptions(reader.Options{})
     sources, err := r.Read("./contracts/")
     if err != nil { log.Fatal(err) }
 
-    b := builder.New()
+    b := builder.NewWithOptions(builder.Options{})
     db, err := b.Build(sources)
     if err != nil { log.Fatal(err) }
 
-    e := engine.New(db)
+    e := engine.NewWithOptions(db, engine.Options{})
     tmpl, err := engine.LoadTemplate("./template.yaml")
     if err != nil { log.Fatal(err) }
 
@@ -561,7 +561,7 @@ Machine-readable mirror; each carries `schemaVersion: "2.0.0"`.
 | `data/overview.json` | `{ schemaVersion, tool, generatedAt, projectRoot, scanTarget, analysisComplete, diagnosticCounts, stats, overview }` |
 | `data/findings.json` | `{ schemaVersion, tool, generatedAt, counts, findings[] }`        |
 | `data/diagnostics.json` | `{ schemaVersion, generatedAt, analysisComplete, counts, diagnostics[] }`; always emitted |
-| `data/interactions.json` | Timestamp-free external-boundary evidence; unavailable legacy caches are labeled instead of guessed |
+| `data/interactions.json` | Timestamp-free external-boundary evidence; unavailable in-memory fact families are labeled instead of guessed |
 | `data/workflows.json` | Numbered function flows with conditions, ordered steps, state reads/writes, results and explicit limits; diagram-free machine data |
 | `data/hunter.json` | Timestamp-free entry-point reading order projected from boundary and authorization facts |
 | `data/authorization.json` | Versioned authorization facts for exact function/scope consumers |

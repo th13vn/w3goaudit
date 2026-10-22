@@ -34,7 +34,7 @@ Reader -> Builder -> Database -> Engine -> Report
 
 ## Current invariants
 
-- Core v0.8.0 pairs with unchanged official pack v3.0.1 and W3Solidity v0.2.0. Output schema remains 2.0.0. Private candidate and incident lanes are ignored, not embedded, and excluded from published history and release archives.
+- Core v0.8.0 pairs with unchanged official pack v3.0.1 and W3Solidity v0.2.0. Output schema remains 2.0.0; beta CLI/SDK compatibility is not retained. Database cacheFormatVersion is beta-20261022. Private candidate and incident lanes are ignored, not embedded, and excluded from published history and release archives.
 
 - The root command is the scan: w3goaudit path. There is no scan subcommand.
 - Use the Go version declared in go.mod. Do not duplicate it in scripts or docs.

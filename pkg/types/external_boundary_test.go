@@ -196,23 +196,13 @@ func TestQueryExternalBoundariesFiltersByExactModifierScopeID(t *testing.T) {
 	}
 }
 
-func TestLoadFromJSONInitializesLegacySemanticContainersWithoutEnablingBoundaryFacts(t *testing.T) {
+func TestLegacyCacheIsRejectedForBoundaries(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy.json")
-	if err := os.WriteFile(path, []byte(`{"semantics":{}}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"semantics":{}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	db, err := LoadFromJSONWithOptions(path, LoadOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if db.Semantics.Symbols == nil || db.Semantics.FunctionEffects == nil || db.Semantics.ExternalBoundaries == nil {
-		t.Fatalf("legacy semantic containers were not initialized: %+v", db.Semantics)
-	}
-	if db.Semantics.ExternalBoundaryVersion != "" {
-		t.Fatalf("legacy cache gained boundary capability version %q", db.Semantics.ExternalBoundaryVersion)
-	}
-	if _, err := db.QueryExternalBoundaries(ExternalBoundaryQuery{Limit: 1}); !errors.Is(err, ErrExternalBoundaryFactsUnavailable) {
-		t.Fatalf("legacy boundary query error = %v, want unavailable", err)
+	if _, err := LoadFromJSONWithOptions(path, LoadOptions{}); err == nil {
+		t.Fatal("legacy cache accepted")
 	}
 }
 

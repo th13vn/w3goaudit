@@ -138,46 +138,6 @@ func exactFunctionID(contract *types.Contract, fn *types.Function) string {
 	return types.MakeFunctionID(contract.SourceFile, contract.Name, key)
 }
 
-// linearizedContractsBaseFirst returns the selected contract's exact C3 chain
-// in storage-layout order. Using Database.LinearizedContracts is essential:
-// resolving the display-only LinearizedBases names with GetContractByName can
-// cross-wire an exact extract query to an unrelated same-named base contract.
-func linearizedContractsBaseFirst(db *types.Database, contract *types.Contract) []*types.Contract {
-	if db == nil || contract == nil {
-		return nil
-	}
-	derivedFirst := db.LinearizedContracts(contract)
-	baseFirst := make([]*types.Contract, 0, len(derivedFirst))
-	for i := len(derivedFirst) - 1; i >= 0; i-- {
-		baseFirst = append(baseFirst, derivedFirst[i])
-	}
-	return baseFirst
-}
-
-// linearizedContractAt returns the exact object corresponding to one
-// display-name MRO entry. LinearizedBases may retain unresolved names while
-// LinearizedBaseIDs is compact, so the slices must never be zipped by index.
-func linearizedContractAt(db *types.Database, contract *types.Contract, index int) *types.Contract {
-	if db == nil || contract == nil || index < 0 || index >= len(contract.LinearizedBases) {
-		return nil
-	}
-	if index == 0 && contract.LinearizedBases[index] == contract.Name {
-		return contract
-	}
-	displayName := contract.LinearizedBases[index]
-	var match *types.Contract
-	for _, candidate := range db.LinearizedContracts(contract) {
-		if candidate == nil || candidate.Name != displayName {
-			continue
-		}
-		if match != nil && match.ID != candidate.ID {
-			return nil
-		}
-		match = candidate
-	}
-	return match
-}
-
 func resolveFunctionID(db *types.Database, id string) (*types.Function, *types.Contract) {
 	filePath, contractName, selector := types.ParseFunctionID(id)
 	if contractName == "" || selector == "" {

@@ -28,7 +28,7 @@ func TestHTMLFindingsEscaped(t *testing.T) {
 			Location:   engine.Location{File: "/x/Token.sol", Contract: "Token", Function: "f", Line: 1},
 		},
 	}
-	html := FormatFindingsAsHTML(findings, minimalDB())
+	html := canonicalFindingsHTML(findings, minimalDB())
 
 	if strings.Contains(html, "<script>alert(1)</script>") {
 		t.Error("raw <script> from finding Title leaked into HTML unescaped (XSS)")
@@ -71,11 +71,11 @@ func TestUnknownSeverityRendered(t *testing.T) {
 			Location:   engine.Location{File: "/x/A.sol", Contract: "A", Function: "g", Line: 2},
 		},
 	}
-	md := FormatFindingsAsMarkdown(findings, minimalDB())
+	md := canonicalFindingsMarkdown(findings, minimalDB())
 	if !strings.Contains(md, "Odd severity finding") {
 		t.Error("finding with unknown severity vanished from Markdown report")
 	}
-	html := FormatFindingsAsHTML(findings, minimalDB())
+	html := canonicalFindingsHTML(findings, minimalDB())
 	if !strings.Contains(html, "Odd severity finding") {
 		t.Error("finding with unknown severity vanished from HTML report")
 	}
@@ -102,7 +102,7 @@ func TestReportDeterministic(t *testing.T) {
 	}
 	a = append(a, mk("", "LOW", "Anonymous", 6), mk("", "LOW", "Anonymous", 5))
 	b = append(b, mk("", "LOW", "Anonymous", 5), mk("", "LOW", "Anonymous", 6))
-	if FormatFindingsAsMarkdown(a, minimalDB()) != FormatFindingsAsMarkdown(b, minimalDB()) {
+	if canonicalFindingsMarkdown(a, minimalDB()) != canonicalFindingsMarkdown(b, minimalDB()) {
 		t.Error("Markdown report differs when input finding order differs (non-deterministic)")
 	}
 }
@@ -117,7 +117,7 @@ func TestOverviewHTMLEscaped(t *testing.T) {
 		GeneratedAt: time.Unix(0, 0),
 		Stats:       &types.DatabaseStats{},
 		MainContracts: []*ContractSummary{{
-			Name:       "Vault",
+			Name:       "Vault<script>alert(1)</script>",
 			SourceFile: "/x/Vault.sol",
 			StateVariables: []*StateSummary{{
 				Name:      "data",
@@ -126,7 +126,8 @@ func TestOverviewHTMLEscaped(t *testing.T) {
 			}},
 		}},
 	}
-	out := report.ToHTML()
+	db := minimalDB()
+	out := FormatAuditHTML(ToolMeta{Name: "test"}, report, nil, db)
 	if strings.Contains(out, "<script>alert(1)</script>") {
 		t.Error("overview HTML leaked raw <script> from a state-variable type name (XSS)")
 	}

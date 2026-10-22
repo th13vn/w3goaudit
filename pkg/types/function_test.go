@@ -40,7 +40,7 @@ func TestFunctionCallArgCountJSONPresence(t *testing.T) {
 		raw  string
 		want int
 	}{
-		{name: "missing is unknown", raw: `{"target":"helper","callType":"internal"}`, want: -1},
+		{name: "explicit unknown", raw: `{"target":"helper","callType":"internal","argCount":-1}`, want: -1},
 		{name: "explicit zero", raw: `{"target":"helper","callType":"internal","argCount":0}`, want: 0},
 		{name: "positive", raw: `{"target":"helper","callType":"internal","argCount":2}`, want: 2},
 	}
@@ -80,7 +80,7 @@ func TestFunctionCallArgCountJSONPresence(t *testing.T) {
 	}
 }
 
-func TestLoadFromJSONMissingFunctionCallArgCountIsUnknown(t *testing.T) {
+func TestLoadFromJSONMissingFunctionCallArgCountIsRejected(t *testing.T) {
 	db := NewDatabaseWithOptions(DatabaseOptions{})
 	contract := &Contract{
 		Name:       "C",
@@ -119,13 +119,8 @@ func TestLoadFromJSONMissingFunctionCallArgCountIsUnknown(t *testing.T) {
 		t.Fatalf("write legacy database: %v", err)
 	}
 
-	loaded, err := LoadFromJSONWithOptions(path, LoadOptions{})
-	if err != nil {
-		t.Fatalf("LoadFromJSON: %v", err)
-	}
-	got := loaded.GetContractByID(contract.ID).Functions[0].Calls[0].ArgCount
-	if got != -1 {
-		t.Fatalf("legacy missing ArgCount = %d, want -1", got)
+	if _, err := LoadFromJSONWithOptions(path, LoadOptions{}); err == nil {
+		t.Fatal("missing argCount accepted")
 	}
 }
 

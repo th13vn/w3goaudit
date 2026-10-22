@@ -28,12 +28,12 @@ reporter, SDK, and extension.
 - Columns are one-based Unicode code points. Byte offsets are zero-based,
   half-open UTF-8 ranges. Synthetic nodes omit spans.
 - AST and declaration copies are deterministic and safe to serialize.
-- Versioned fact slices return normalized deep copies. Legacy caches report an
-  unavailable capability instead of weaker guessed evidence.
+- Versioned fact slices return normalized deep copies. Serialized caches require
+  the current cacheFormatVersion; old caches must be rebuilt.
 - Bounded queries require caller limits and exact identities.
 - Unknown or ambiguous semantic evidence remains unknown.
-- `TypeInfo.StructID` is optional additive evidence for exact storage-struct declarations and aggregate receivers. Old caches without it remain readable and conservative.
-- Workflow facts keep body graph references separate from runtime flow pages. Legacy caches report workflow unavailable instead of an empty complete result.
+- `TypeInfo.StructID` is optional additive evidence for exact storage-struct declarations and aggregate receivers. Old cache formats are rejected instead of backfilled.
+- Workflow facts keep body graph references separate from runtime flow pages. Missing in-memory capabilities are unavailable, not empty complete results.
 - Runtime flows carry ordered `stateReads` and `stateWrites` reference IDs. These are observed accesses on the listed route, not a proof of commit; revert and unknown routes retain their status and omissions.
 - `FreeFunctions` inventories source-unit declarations separately from contracts. Workflow binding scratch state is not serialized; bound conditions and stored flow IDs survive cache round-trips.
 - `Contract.Initializers` retains deployment-time state assignments independently of runtime function bodies.

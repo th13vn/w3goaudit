@@ -95,37 +95,6 @@ func TestLinearizedContractsLegacyNameFallbackKeepsExactSelf(t *testing.T) {
 	}
 }
 
-func TestLinearizedContractsLegacyFallbackOmitsAmbiguousBase(t *testing.T) {
-	db := buildFixture(t, identityCollisionFixture)
-	derivedFile := filepath.Join(fixtureAbs(t, identityCollisionFixture), "unrelated", "Derived.sol")
-	derived := &types.Contract{
-		Name:            "Derived",
-		SourceFile:      derivedFile,
-		LinearizedBases: []string{"Derived", "Token"},
-	}
-	db.AddSourceFile(&types.SourceFile{Path: derivedFile})
-	db.AddContract(derived)
-	db.NormalizeDiagnostics()
-	diagnosticsBefore := len(db.Diagnostics)
-
-	got := db.LinearizedContracts(derived)
-	if len(got) != 1 || got[0] != derived {
-		t.Fatalf("legacy ambiguous MRO = %v, want exact self only", exactContractIDs(got))
-	}
-	if len(db.Diagnostics) != diagnosticsBefore {
-		t.Fatalf("LinearizedContracts mutated diagnostics: before=%d after=%d", diagnosticsBefore, len(db.Diagnostics))
-	}
-	found := false
-	for _, diagnostic := range db.Diagnostics {
-		if diagnostic.Code == types.DiagnosticIdentity && diagnostic.File == derivedFile && diagnostic.Symbol == "Token" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("diagnostics = %#v, want ambiguous legacy Token identity", db.Diagnostics)
-	}
-}
-
 func TestCallGraphAttachesSameLineOverloadsByExactDeclarationAndType(t *testing.T) {
 	db, file := buildSourceText(t, "pragma solidity ^0.8.20;\ncontract Overloads { function onlyUint() internal {} function onlyAddress() internal {} function hit(uint256 x) internal { onlyUint(); } function hit(address x) internal { onlyAddress(); } function callTyped(uint256 x, address y) external { hit(x); hit(y); } function pick(uint128 x) internal {} function pick(uint256 x) internal {} function callAmbiguous() external { pick(1); } }\n")
 	contract := db.GetContractByID(types.MakeContractID(file, "Overloads"))

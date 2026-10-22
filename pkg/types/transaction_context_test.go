@@ -39,20 +39,13 @@ func TestNormalizeTransactionContextFactsSortsDeduplicatesAndCopies(t *testing.T
 	}
 }
 
-func TestLegacyDatabaseHasNoTransactionContextCapability(t *testing.T) {
+func TestLegacyCacheIsRejectedForTransactionContext(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "legacy.json")
-	if err := os.WriteFile(path, []byte("{\"semantics\":{}}"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"semantics":{}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	db, err := LoadFromJSONWithOptions(path, LoadOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if db.Semantics == nil || db.Semantics.TransactionContextVersion != "" {
-		t.Fatalf("legacy transaction context capability = %+v", db.Semantics)
-	}
-	if _, err := db.TransactionContextFactsSnapshot(); err != ErrTransactionContextFactsUnavailable {
-		t.Fatalf("legacy snapshot error = %v, want %v", err, ErrTransactionContextFactsUnavailable)
+	if _, err := LoadFromJSONWithOptions(path, LoadOptions{}); err == nil {
+		t.Fatal("legacy cache accepted")
 	}
 }
 

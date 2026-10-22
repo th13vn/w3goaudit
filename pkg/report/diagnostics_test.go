@@ -244,86 +244,6 @@ func TestWriteBundleRemovesLegacyAIReviewArtifactDirectory(t *testing.T) {
 	}
 }
 
-func TestLegacyFixedClockBundleDoesNotMutateDatabase(t *testing.T) {
-	legacy := types.NewDatabaseWithOptions(types.DatabaseOptions{})
-	legacy.ProjectRoot = "/repo"
-	consumerFile := "/repo/C.sol"
-	legacy.AddSourceFile(&types.SourceFile{Path: consumerFile, Imports: []string{"@dep/I.sol"}})
-	for _, file := range []string{"/repo/a/I.sol", "/repo/z/I.sol"} {
-		iface := &types.Contract{
-			Name:       "I",
-			SourceFile: file,
-			Kind:       types.ContractKindInterface,
-			Functions:  []*types.Function{{Name: "ping", Selector: "ping()", ContractName: "I", SourceFile: file}},
-		}
-		legacy.AddContract(iface)
-	}
-	body := types.NewASTNode(types.KindDeclFunction)
-	legacy.AddContract(&types.Contract{
-		Name:            "C",
-		SourceFile:      consumerFile,
-		Kind:            types.ContractKindContract,
-		LinearizedBases: []string{"C", "I"},
-		Functions: []*types.Function{{
-			Name: "ping", Selector: "ping()", ContractName: "C", SourceFile: consumerFile, AST: body,
-		}},
-	})
-
-	cache := filepath.Join(t.TempDir(), "legacy.json")
-	raw, err := json.Marshal(legacy)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(cache, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	db, err := types.LoadFromJSONWithOptions(cache, types.LoadOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(db.Diagnostics) != 1 || db.Diagnostics[0].Code != types.DiagnosticIdentity {
-		t.Fatalf("legacy identity diagnostics were not enriched at load time: %#v", db.Diagnostics)
-	}
-	before, err := json.Marshal(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	now := time.Date(2026, 7, 14, 1, 2, 3, 0, time.UTC)
-	summary := NewGeneratorWithOptions(db, GeneratorOptions{Now: func() time.Time { return now }}).GenerateSummary()
-	base := t.TempDir()
-	left, right := filepath.Join(base, "left"), filepath.Join(base, "right")
-	for _, out := range []string{left, right} {
-		if err := WriteBundle(out, db, summary, nil, ToolMeta{Name: "w3goaudit", Version: "test"}, BundleOptions{Now: func() time.Time { return now }}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	after, err := json.Marshal(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(before, after) {
-		t.Fatal("WriteBundle mutated the loaded legacy database")
-	}
-	for _, rel := range []string{
-		"data/database.json", "data/findings.json", "data/overview.json",
-		"data/diagnostics.json", "data/interactions.json", "data/authorization.json", "data/manifest.json", "data/nav.json",
-		"data/explorer.json", "results.sarif",
-	} {
-		a, err := os.ReadFile(filepath.Join(left, rel))
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, err := os.ReadFile(filepath.Join(right, rel))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(a, b) {
-			t.Fatalf("legacy fixed-clock artifact differs: %s", rel)
-		}
-	}
-}
-
 func TestExplicitProjectRootsRemainIsolated(t *testing.T) {
 	leftDB, rightDB := types.NewDatabaseWithOptions(types.DatabaseOptions{}), types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	leftDB.ProjectRoot, rightDB.ProjectRoot = "/left", "/right"
@@ -336,8 +256,8 @@ func TestExplicitProjectRootsRemainIsolated(t *testing.T) {
 		Location: engine.Location{File: "/right/test/B.sol", Line: 1},
 	}}
 
-	left := FormatFindingsAsMarkdown(leftFinding, leftDB)
-	right := FormatFindingsAsMarkdown(rightFinding, rightDB)
+	left := canonicalFindingsMarkdown(leftFinding, leftDB)
+	right := canonicalFindingsMarkdown(rightFinding, rightDB)
 	if !strings.Contains(left, "src/A.sol") || strings.Contains(left, "/legacy") || strings.Contains(left, "/right") {
 		t.Fatalf("left report used the wrong root:\n%s", left)
 	}

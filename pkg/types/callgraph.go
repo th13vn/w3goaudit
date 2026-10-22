@@ -119,41 +119,17 @@ func (cg *CallGraph) EnsureIndex() {
 	}
 }
 
-// GetCallees returns all functions called by the given function.
-// Performs prefix matching: exact match OR the key starts with funcID+"." or funcID+"(".
-// This handles both "name-only" lookups (funcID = "path#Contract.withdraw") and
-// the full-signature keys stored in the graph ("path#Contract.withdraw(uint256)").
+// GetCallees returns edges from one exact function identity.
 func (cg *CallGraph) GetCallees(funcID string) []*CallEdge {
 	cg.EnsureIndex()
-	if edges, ok := cg.outgoing[funcID]; ok {
-		return edges
-	}
-	// Prefix-match: find all keys that start with funcID followed by "(" (full sig)
-	prefix := funcID + "("
-	var result []*CallEdge
-	for k, edges := range cg.outgoing {
-		if len(k) > len(prefix) && k[:len(prefix)] == prefix {
-			result = append(result, edges...)
-		}
-	}
-	return result
+	return cg.outgoing[funcID]
 }
 
 // GetCallers returns all functions that call the given function.
-// Same prefix-matching logic as GetCallees.
+// The function identity must match exactly.
 func (cg *CallGraph) GetCallers(funcID string) []*CallEdge {
 	cg.EnsureIndex()
-	if edges, ok := cg.incoming[funcID]; ok {
-		return edges
-	}
-	prefix := funcID + "("
-	var result []*CallEdge
-	for k, edges := range cg.incoming {
-		if len(k) > len(prefix) && k[:len(prefix)] == prefix {
-			result = append(result, edges...)
-		}
-	}
-	return result
+	return cg.incoming[funcID]
 }
 
 // GetExternalCalls returns all external calls from a function

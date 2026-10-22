@@ -2,89 +2,9 @@ package report
 
 import (
 	"fmt"
-	"path/filepath"
 	"sort"
 	"strings"
 )
-
-// ToMarkdown converts the summary report to Markdown format
-func (r *SummaryReport) ToMarkdown() string {
-	var sb strings.Builder
-
-	// Header
-	sb.WriteString("# Project Summary Report\n\n")
-	sb.WriteString(fmt.Sprintf("**Generated:** %s  \n", r.GeneratedAt.Format("2006-01-02 15:04:05")))
-	if r.GitInfo != nil && r.GitInfo.RemoteURL != "" {
-		sb.WriteString(fmt.Sprintf("**Repository:** [%s](%s)  \n", r.GitInfo.RemoteURL, r.GitInfo.RemoteURL))
-		sb.WriteString(fmt.Sprintf("**Branch:** `%s`  \n", r.GitInfo.Branch))
-	} else if r.ProjectRoot != "" {
-		sb.WriteString(fmt.Sprintf("**Project Root:** `%s`  \n", r.ProjectRoot))
-	}
-	if r.Stats.Framework != "" && r.Stats.Framework != "unknown" {
-		sb.WriteString(fmt.Sprintf("**Framework:** `%s`  \n", r.Stats.Framework))
-	}
-	sb.WriteString("\n")
-
-	// Project Metrics
-	if r.Stats != nil {
-		sb.WriteString("## Project Metrics\n\n")
-		sb.WriteString("| Metric | Value |\n")
-		sb.WriteString("|--------|-------|\n")
-		sb.WriteString(fmt.Sprintf("| Source Files | %d |\n", r.Stats.TotalFiles))
-		sb.WriteString(fmt.Sprintf("| nSLOC | %d |\n", r.Stats.NSLOC))
-		sb.WriteString(fmt.Sprintf("| Total Contracts | %d |\n", r.Stats.TotalContracts+r.Stats.TotalInterfaces+r.Stats.TotalLibraries))
-		sb.WriteString(fmt.Sprintf("| - Contracts | %d |\n", r.Stats.TotalContracts))
-		sb.WriteString(fmt.Sprintf("| - Interfaces | %d |\n", r.Stats.TotalInterfaces))
-		sb.WriteString(fmt.Sprintf("| - Libraries | %d |\n", r.Stats.TotalLibraries))
-		sb.WriteString(fmt.Sprintf("| Total Functions | %d |\n", r.Stats.TotalFunctions))
-		sb.WriteString(fmt.Sprintf("| Entry Functions | %d |\n", r.Stats.TotalEntryFunctions))
-		sb.WriteString(fmt.Sprintf("| Main Contracts | %d |\n", len(r.MainContracts)))
-		sb.WriteString("\n---\n\n")
-	}
-
-	// Main Contracts
-	for _, contract := range r.MainContracts {
-		sb.WriteString(contract.toMarkdownWithGit(r.GitInfo, r.ProjectRoot))
-		sb.WriteString("\n---\n\n")
-	}
-
-	return sb.String()
-}
-
-// toMarkdownWithGit converts a contract summary to Markdown format with git URL support
-func (c *ContractSummary) toMarkdownWithGit(gitInfo *GitInfo, projectRoot string) string {
-	var sb strings.Builder
-
-	// Contract header
-	sb.WriteString(fmt.Sprintf("## %s\n\n", c.Name))
-
-	// File path - use git URL if available
-	fileDisplay := c.SourceFile
-	if gitInfo != nil && gitInfo.RemoteURL != "" && projectRoot != "" {
-		if relPath, err := filepath.Rel(projectRoot, c.SourceFile); err == nil {
-			relPath = strings.ReplaceAll(relPath, "\\", "/")
-			gitURL := gitInfo.RemoteURL + "/blob/" + gitInfo.Branch + "/" + relPath
-			fileDisplay = fmt.Sprintf("[%s](%s)", relPath, gitURL)
-		}
-	}
-	sb.WriteString(fmt.Sprintf("**File:** %s  \n", fileDisplay))
-	if c.Version != "" {
-		sb.WriteString(fmt.Sprintf("**Version:** `%s`  \n", c.Version))
-	}
-	sb.WriteString(fmt.Sprintf("**Entry Points:** %d  \n", c.EntryFunctionCount))
-	sb.WriteString(fmt.Sprintf("**State Variables:** %d  \n", c.StateVariableCount))
-	sb.WriteString("\n")
-
-	// Rest of the contract rendering (append from line 60 onwards)
-	sb.WriteString(c.renderRestOfContract())
-
-	return sb.String()
-}
-
-// ToMarkdown converts a contract summary to Markdown format (backward compatible)
-func (c *ContractSummary) ToMarkdown() string {
-	return c.toMarkdownWithGit(nil, "")
-}
 
 // renderRestOfContract renders the rest of contract (inheritance, functions, etc)
 func (c *ContractSummary) renderRestOfContract() string {

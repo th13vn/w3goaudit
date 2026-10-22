@@ -91,8 +91,8 @@ func TestDuplicateContractNamesStayDistinct(t *testing.T) {
 			t.Fatal("GetContractByName is not deterministic across calls")
 		}
 	}
-	if first == nil || first.ID != "/src/Vault.sol#Vault" {
-		t.Errorf("GetContractByName picked %v, want the lex-min ID", first)
+	if first != nil {
+		t.Errorf("GetContractByName picked %v, want nil for ambiguity", first)
 	}
 
 	// Exact resolution from an unrelated file must abstain rather than guess.

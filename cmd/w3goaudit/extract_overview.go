@@ -19,7 +19,9 @@ var extractOverviewCmd = &cobra.Command{
 		}
 		summary := report.NewGeneratorWithOptions(db, report.GeneratorOptions{}).GenerateSummary()
 		out, _ := cmd.Flags().GetString("output")
-		return writeExtract(report.BuildOverviewJSON(report.ToolMeta{Name: "w3goaudit", Version: Version}, summary, db.GetStats()), func() string { return summary.ToMarkdown() }, out, resolveExtractFormat(cmd))
+		return writeExtract(report.BuildOverviewJSON(report.ToolMeta{Name: "w3goaudit", Version: Version}, summary, db.GetStats()), func() string {
+			return report.FormatAuditMarkdown(report.ToolMeta{Name: "w3goaudit", Version: Version}, summary, nil, db)
+		}, out, resolveExtractFormat(cmd))
 	},
 }
 

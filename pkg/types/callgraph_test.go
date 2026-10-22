@@ -64,11 +64,11 @@ func TestCallGraphCalleesAndCallers(t *testing.T) {
 func TestCallGraphPrefixLookupAcceptsBareName(t *testing.T) {
 	cg := newTestCallGraph()
 
-	if got := cg.GetCallees("/p.sol#C.b"); len(got) != 2 {
-		t.Errorf("bare-name GetCallees = %d edges, want 2", len(got))
+	if got := cg.GetCallees("/p.sol#C.b"); len(got) != 0 {
+		t.Errorf("bare-name GetCallees = %d edges, want 0", len(got))
 	}
-	if got := cg.GetCallers("/p.sol#C.c"); len(got) != 1 {
-		t.Errorf("bare-name GetCallers = %d edges, want 1", len(got))
+	if got := cg.GetCallers("/p.sol#C.c"); len(got) != 0 {
+		t.Errorf("bare-name GetCallers = %d edges, want 0", len(got))
 	}
 	// A prefix that is not followed by "(" must not match a longer name.
 	if got := cg.GetCallees("/p.sol#C."); len(got) != 0 {

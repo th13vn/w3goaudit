@@ -60,9 +60,8 @@ func TestGetContractByNameDeterministicLexMin(t *testing.T) {
 		db.AddContract(srcToken)
 
 		got := db.GetContractByName("Token")
-		if got != srcToken {
-			t.Fatalf("iteration %d: GetContractByName returned %q, want lex-min %q",
-				i, got.ID, srcID)
+		if got != nil {
+			t.Fatalf("iteration %d: ambiguous lookup returned %q", i, got.ID)
 		}
 	}
 }
@@ -113,28 +112,28 @@ func TestResolveContractNameScopePreference(t *testing.T) {
 	}
 
 	// 2. Same-directory reference (a Vault.sol in /src referring to Token).
-	if got := newDB().ResolveContractName("Token", "/src/Vault.sol"); got != srcToken {
-		t.Fatalf("same-dir: got %q, want %q", id(got), srcToken.ID)
+	if got := newDB().ResolveContractName("Token", "/src/Vault.sol"); got != nil {
+		t.Fatalf("same-dir proximity resolved %q", id(got))
 	}
 
 	// 3. Import-basename match: referrer in an unrelated dir imports the mock.
 	db := newDB()
-	db.AddSourceFile(&SourceFile{Path: "/test/Suite.sol", Imports: []string{"./mocks/Token.sol"}})
+	db.AddSourceFile(&SourceFile{Path: "/test/Suite.sol", ImportBindings: []ImportBinding{{ImportPath: "./mocks/Token.sol", ResolvedFile: "/test/mocks/Token.sol"}}})
 	if got := db.ResolveContractName("Token", "/test/Suite.sol"); got != mockToken {
 		t.Fatalf("import-basename: got %q, want %q", id(got), mockToken.ID)
 	}
 
 	// 4. No usable scope → deterministic lex-min fallback (/src/Token.sol).
-	if got := newDB().ResolveContractName("Token", ""); got != srcToken {
-		t.Fatalf("lex-min fallback: got %q, want %q", id(got), srcToken.ID)
+	if got := newDB().ResolveContractName("Token", ""); got != nil {
+		t.Fatalf("ambiguous no-scope lookup resolved %q", id(got))
 	}
 
 	// 5. Single match ignores scope entirely.
 	single := NewDatabaseWithOptions(DatabaseOptions{})
 	v := makeContract("/src/Vault.sol", "Vault")
 	single.AddContract(v)
-	if got := single.ResolveContractName("Vault", "/anywhere/Else.sol"); got != v {
-		t.Fatalf("single match: got %q, want %q", id(got), v.ID)
+	if got := single.ResolveContractName("Vault", "/anywhere/Else.sol"); got != nil {
+		t.Fatalf("unrelated source-scoped lookup resolved %q", id(got))
 	}
 	if got := single.ResolveContractName("Ghost", "/x.sol"); got != nil {
 		t.Fatal("unknown name must resolve to nil")

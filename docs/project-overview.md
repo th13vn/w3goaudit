@@ -98,7 +98,7 @@ w3goaudit/
 │       ├── root.go         # The scan command (progress → summary → result folder)
 │       ├── scan_options.go # Immutable scan options + source/cache strict-import policy
 │       ├── build.go        # Build subcommand
-│       ├── extract.go      # Extract subcommand (11 sub-subcommands)
+│       ├── extract.go      # Canonical overview/source/evidence/diff commands
 │       ├── scan_filters.go # Template loading/precedence + severity/include/exclude filters
 │       ├── config_cli.go   # Apply ~/.w3goaudit config defaults; --update-templates
 │       ├── update.go       # --update (go install …@latest self-update)
@@ -221,7 +221,7 @@ w3goaudit/
   aliases don't double-load the same file
 - UTF-8 BOM stripping so pragma/import regexes work on BOM-prefixed sources
 
-**Entry Point:** `reader.New().Read(path)` then `reader.ResolveImports(projectRoot)`
+**Entry Point:** `reader.NewWithOptions(reader.Options{}).Read(path)` then `reader.ResolveImports(projectRoot)`
 
 **Code:** [pkg/reader/](../pkg/reader)
 
@@ -302,7 +302,7 @@ etc.). WQL templates can use those attributes without more syntax, and call
 classification can distinguish primitive-address ETH transfers from
 interface/contract methods with the same names.
 
-**Entry Point:** `builder.New().Build(sources)`
+**Entry Point:** `builder.NewWithOptions(builder.Options{}).Build(sources)`
 
 **Code:** [pkg/builder/](../pkg/builder)
 
@@ -381,7 +381,7 @@ alter the scanner's official finding set.
 per-scan context fields. SDK callers wanting parallelism must allocate one
 engine per goroutine.
 
-**Entry Point:** `engine.New(db).Execute(template)`
+**Entry Point:** `engine.NewWithOptions(db, engine.Options{}).Execute(template)`
 
 **Code:** [pkg/engine/](../pkg/engine)
 
@@ -410,7 +410,7 @@ type Database struct {
 
 type MainContractEntry struct {
     EntryFunctions    []string  // resolved exact function IDs
-    LinearizedBases   []string  // compatibility/display names
+    LinearizedBases   []string  // display names
     LinearizedBaseIDs []string  // exact C3 file#Contract identities
 }
 
@@ -440,7 +440,7 @@ type Contract struct {
     Events           []*Event
     Modifiers        []*Modifier
     BaseContracts    []string
-    LinearizedBases  []string  // compatibility/display names
+    LinearizedBases  []string  // display names
     LinearizedBaseIDs []string // exact C3 identities, derived first
     InheritanceWeight int
     IsAbstract       bool
@@ -496,7 +496,7 @@ byte offsets.
 - `data/authorization.json` — versioned authorization evidence for exact function/scope consumers
 - `data/interactions.json` — timestamp-free semantic external-boundary evidence
   with schema `2.0.0`, independent fact version `1.1.0`, non-null arrays, and
-  explicit legacy-cache unavailability
+  explicit fact-family availability
 - `data/nav.json`, `data/explorer.json`, `data/xref.json` — extension-facing
   data layer for the VSCode Solidity extension: a flat symbol navigation index
   (defs, caller edges, interface→implementation), a per-main-contract explorer
@@ -752,17 +752,10 @@ function _processWithdraw() internal {
   such as `require(ok)` do not become authorization barriers, so ordinary
   wrappers remain traversable; ambiguous overloaded helpers remain fail-closed.
 
-**Extract Subcommands (11 total)**
-- Canonical order widest→narrowest: `main`, `entry`, `inheritance`, `statevar`, `selector`, `involve`, `workflow`, `bundle`, `context`, `source`, `diff`
-- `source` — raw Solidity source lines for a named function
-- `context` — combined context bundle (source + call edges + state vars + inheritance)
-- `workflow` — full transitive source for an entry function (BFS call graph, report-ready)
-- Output defaults to **Markdown**; every subcommand except `diff` accepts an optional
-  trailing source `[path]` to build the database on the fly, so `--db` is not strictly required
-- Exact contract/function IDs, selectors, and 4-byte signatures are accepted;
-  ambiguous short names fail with sorted candidates. Inherited state/context/
-  bundle data walks exact `LinearizedBaseIDs`, not display names.
-
+**Extract commands**
+- Exactly four commands: overview, source, evidence, and diff.
+- JSON is the default; --format=md selects the human projection.
+- Source and evidence accept exact identities; ambiguous queries fail closed.
 
 **Reporting**
 - One **result folder** per scan: README.md, audit.md, always-on
@@ -781,12 +774,7 @@ function _processWithdraw() internal {
     indentation (`.`, `..`, `...`) and line numbers per hop; Markdown also
     renders `All matched sites` plus full function excerpts for
     `Finding.Related`
-- Finding locations default to matched-node attribution. Every `Location` field
-  describes the dangerous statement. SDK callers or
-  `W3GOAUDIT_LOCATION_FROM_MATCHED_NODE=verifier` can select the legacy verifier
-  mode, which keeps contract/function identity from the verifier context while
-  using the matched node's file and line. Both modes preserve precise primary
-  node spans, reachability, and fix-here context.
+- Finding locations always identify the matched statement. Entry context lives in entryPoint and reachability.
 
 **Configuration & Distribution**
 - `~/.w3goaudit/config.yml` (defaults overridable by flags), managed by `pkg/home`
@@ -809,7 +797,7 @@ function _processWithdraw() internal {
 - `QueryExternalBoundaries` with mandatory limit 1–200
 - Database caching (load/save JSON)
 - Scan-local immutable logger/options APIs; package-global logging wrappers are
-  deprecated compatibility surfaces
+  removed
 
 ---
 

@@ -4,6 +4,24 @@ All notable changes to w3goaudit are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/). Output changes note the `data/*.json`
 `schemaVersion`.
 
+## Unreleased
+
+Beta breaking cleanup. The result artifact schema 2.0.0 is retained, but legacy
+CLI, SDK and cache compatibility is intentionally removed. No release is implied.
+
+- Extract exposes only overview, source, evidence and diff. JSON is the default
+  and uses the report schema constant; unsupported formats are errors.
+- Package-global logging, compatibility constructors, verifier location mode,
+  evaluator aliases and split report renderers are removed. Use option-based
+  constructors and the canonical audit renderers.
+- Manifest output contains only canonical artifact fields. W3Solidity requires
+  manifest-declared nav, explorer, findings, xref and workflows artifacts.
+- Database caches require cacheFormatVersion beta-20261022 and embedded source
+  snapshots. Missing function source identities, argument counts and exact MRO
+  metadata require rebuilding. Source reads never fall back to live disk.
+- Name collisions and call-graph lookup fail closed instead of lexicographic or
+  name-prefix compatibility selection.
+
 ## v0.8.0 - 2026-10-18
 
 Release candidate. Output schema 2.0.0 and existing CLI/SDK signatures remain

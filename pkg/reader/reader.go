@@ -46,8 +46,6 @@ type UnresolvedImport struct {
 	Reason     string
 }
 
-// New creates a Reader that preserves the legacy package-global verbose
-// configuration. New code should use NewWithOptions for scan-local logging.
 // NewWithOptions creates a Reader with scan-local configuration.
 func NewWithOptions(opts Options) *Reader {
 	logger := opts.Logger

@@ -2,6 +2,8 @@
 package engine
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -16,6 +18,20 @@ import (
 	"github.com/th13vn/w3goaudit/pkg/types"
 	"gopkg.in/yaml.v3"
 )
+
+// UnmarshalJSON rejects unknown evaluator fields rather than silently dropping
+// removed aliases or misspelled constraints. Nested rules use the same decoder.
+func (rule *Rule) UnmarshalJSON(data []byte) error {
+	type canonicalRule Rule
+	var decoded canonicalRule
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&decoded); err != nil {
+		return err
+	}
+	*rule = Rule(decoded)
+	return nil
+}
 
 // Scope defines the context for template matching
 type Scope string

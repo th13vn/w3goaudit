@@ -88,11 +88,7 @@ func TestDiagnosticsAnalysisCompleteAndLegacyJSON(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"projectRoot":"/project"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := LoadFromJSONWithOptions(path, LoadOptions{})
-	if err != nil {
-		t.Fatalf("LoadFromJSON legacy database: %v", err)
-	}
-	if loaded.ScanTarget != "" || loaded.Diagnostics == nil || len(loaded.Diagnostics) != 0 {
-		t.Fatalf("loaded legacy metadata = target %q diagnostics %#v", loaded.ScanTarget, loaded.Diagnostics)
+	if _, err := LoadFromJSONWithOptions(path, LoadOptions{}); err == nil {
+		t.Fatal("legacy database accepted without current cache format")
 	}
 }

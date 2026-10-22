@@ -2,40 +2,12 @@ package report
 
 import (
 	"fmt"
-	"path"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/th13vn/w3goaudit/pkg/engine"
-	"github.com/th13vn/w3goaudit/pkg/types"
 )
-
-// This file renders the folder-level human documents of a result folder:
-//
-//	README.md   — the landing page (FormatFolderReadme)
-//	summary.md  — metrics + findings-by-severity + rules-hit (FormatSummaryMarkdown)
-//	overview.md — project metrics + a navigable IN-SCOPE CONTRACT INDEX
-//	              (FormatOverviewMarkdown) — NOT a per-contract dump
-//	contracts/<path>/<Name>/README.md — the per-contract landing (FormatContractReadme)
-//
-// The per-contract architectural detail (inheritance, functions, state vars)
-// that used to be inlined into overview.md now lives in each contract's own
-// README so the top-level overview stays a scannable index.
-
-// contractFolderRel returns the slash path of a contract's folder relative to
-// the result-folder root, mirroring the source layout:
-//
-//	contracts/<relative-source-path-without-ext>/<ContractName>
-//
-// e.g. src/vault/Vault.sol :: VulnerableVault ->
-//
-//	contracts/src/vault/Vault/VulnerableVault
-func contractFolderRel(projectRoot string, mc *ContractSummary) string {
-	rel := relPathForReport(projectRoot, mc.SourceFile)
-	rel = strings.TrimSuffix(rel, filepath.Ext(rel))
-	return path.Join("contracts", filepath.ToSlash(rel), sanitizeName(mc.Name))
-}
 
 // findingsForContract returns the findings whose primary location is inside the
 // given main contract (matched by contract name and defining source file).
@@ -196,25 +168,6 @@ func FormatFolderReadme(tool ToolMeta, summary *SummaryReport, findings []*engin
 	return sb.String()
 }
 
-// FormatSummaryMarkdown renders summary.md — a compact, machine-and-human
-// friendly digest: project metrics, findings by severity, and a rules-hit table.
-func FormatSummaryMarkdown(tool ToolMeta, summary *SummaryReport, findings []*engine.Finding) string {
-	var sb strings.Builder
-	sb.WriteString("# Scan Summary\n\n")
-	fmt.Fprintf(&sb, "**Tool:** `%s %s`  \n", tool.Name, tool.Version)
-	writeDocHeader(&sb, summary)
-
-	renderProjectMetrics(&sb, summary)
-
-	sb.WriteString("## Findings by Severity\n\n")
-	renderSeverityCounts(&sb, findings)
-
-	sb.WriteString("## Rules Hit\n\n")
-	renderRulesHit(&sb, findings)
-
-	return sb.String()
-}
-
 // renderRulesHit writes a table of the templates that produced findings, sorted
 // by severity then by occurrence count (descending).
 func renderRulesHit(sb *strings.Builder, findings []*engine.Finding) {
@@ -265,117 +218,4 @@ func renderRulesHit(sb *strings.Builder, findings []*engine.Finding) {
 		fmt.Fprintf(sb, "| %s | `%s` | %s | %d |\n", sevTitle(r.severity), id, mdCell(r.title), r.count)
 	}
 	sb.WriteString("\n")
-}
-
-// FormatOverviewMarkdown renders overview.md as a navigable index: project
-// metrics plus one row per in-scope main contract (with a link into its folder),
-// rather than dumping every contract's full detail inline.
-func FormatOverviewMarkdown(summary *SummaryReport, findings []*engine.Finding, db *types.Database) string {
-	var sb strings.Builder
-	sb.WriteString("# Project Overview\n\n")
-	writeDocHeader(&sb, summary)
-	renderProjectMetrics(&sb, summary)
-	renderAnalysisStatus(&sb, summary)
-
-	sb.WriteString("## Contracts\n\n")
-	if len(summary.MainContracts) == 0 {
-		sb.WriteString("_No main contracts._\n")
-		return sb.String()
-	}
-
-	sb.WriteString("| Contract | Source | Version | Entry Pts | State Vars | Findings | Detail |\n")
-	sb.WriteString("|----------|--------|---------|-----------|------------|----------|--------|\n")
-	for _, mc := range summary.MainContracts {
-		src := relPathForReport(summary.ProjectRoot, mc.SourceFile)
-		src = filepath.ToSlash(src)
-		version := mc.Version
-		if version == "" {
-			version = "—"
-		}
-		nf := len(findingsForContract(findings, mc))
-		link := contractFolderRel(summary.ProjectRoot, mc) + "/README.md"
-		fmt.Fprintf(&sb, "| `%s` | `%s` | `%s` | %d | %d | %d | [detail](%s) |\n",
-			mc.Name, src, version, mc.EntryFunctionCount, mc.StateVariableCount, nf, link)
-	}
-	sb.WriteString("\n")
-	return sb.String()
-}
-
-// FormatContractReadme renders the per-contract README.md: a header, the
-// findings that land in this contract, the architectural detail (inheritance,
-// functions, state variables), and links to the sibling detail files.
-//
-// rootPrefix is the relative path back to the result-folder root (e.g.
-// "../../../../") so links to top-level files resolve regardless of how deep
-// the mirrored source path nests this contract's folder.
-func FormatContractReadme(mc *ContractSummary, findings []*engine.Finding, gitInfo *GitInfo, projectRoot, rootPrefix string) string {
-	var sb strings.Builder
-
-	fmt.Fprintf(&sb, "# %s\n\n", mc.Name)
-
-	// File path — link to the repo when a git URL is available.
-	fileDisplay := relPathForReport(projectRoot, mc.SourceFile)
-	if gitInfo != nil && gitInfo.RemoteURL != "" && projectRoot != "" {
-		if relPath, err := filepath.Rel(projectRoot, mc.SourceFile); err == nil {
-			relPath = filepath.ToSlash(relPath)
-			// Fall back to a sensible default ref when the branch is unknown, so
-			// the link isn't a broken `…/blob//path`.
-			ref := gitInfo.Branch
-			if ref == "" {
-				ref = "HEAD"
-			}
-			gitURL := gitInfo.RemoteURL + "/blob/" + ref + "/" + relPath
-			fileDisplay = fmt.Sprintf("[%s](%s)", relPath, gitURL)
-		}
-	}
-	fmt.Fprintf(&sb, "**File:** %s  \n", fileDisplay)
-	if mc.Version != "" {
-		fmt.Fprintf(&sb, "**Version:** `%s`  \n", mc.Version)
-	}
-	fmt.Fprintf(&sb, "**Entry Points:** %d  \n", mc.EntryFunctionCount)
-	fmt.Fprintf(&sb, "**State Variables:** %d  \n", mc.StateVariableCount)
-	sb.WriteString("\n")
-
-	// Findings landing in this contract.
-	sb.WriteString("## Findings in this contract\n\n")
-	cf := findingsForContract(findings, mc)
-	if len(cf) == 0 {
-		sb.WriteString("_No findings._\n\n")
-	} else {
-		sort.SliceStable(cf, func(i, j int) bool {
-			ri, rj := SeverityRank(normalizeSeverity(cf[i].Severity)), SeverityRank(normalizeSeverity(cf[j].Severity))
-			if ri != rj {
-				return ri < rj
-			}
-			return cf[i].Location.Line < cf[j].Location.Line
-		})
-		sb.WriteString("| Severity | Finding | Function | Line |\n")
-		sb.WriteString("|----------|---------|----------|------|\n")
-		for _, f := range cf {
-			fn := f.Location.Function
-			if fn == "" {
-				fn = "—"
-			}
-			title := f.Title
-			if title == "" {
-				title = f.TemplateID
-			}
-			fmt.Fprintf(&sb, "| %s | %s | `%s` | %d |\n",
-				sevTitle(normalizeSeverity(f.Severity)), mdCell(title), fn, f.Location.Line)
-		}
-		fmt.Fprintf(&sb, "\nSee [findings.md](%sfindings.md) for full detail.\n\n", rootPrefix)
-	}
-
-	// Detail file links.
-	sb.WriteString("## Detail\n\n")
-	sb.WriteString("- [state-changes.md](state-changes.md) — state-variable write matrix\n")
-	if len(mc.EntryFunctions) > 0 {
-		sb.WriteString("- [workflows/](workflows/) — per-entry-point context (auth, guards, effects, call graph)\n")
-	}
-	sb.WriteString("\n")
-
-	// Architectural detail (inheritance, functions, state variables).
-	sb.WriteString(mc.renderRestOfContract())
-
-	return sb.String()
 }

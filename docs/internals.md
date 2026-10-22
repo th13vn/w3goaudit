@@ -57,8 +57,8 @@ integrated engine with a user-extensible query language.
 ```
 
 The CLI uses `NewWithOptions` constructors with one immutable
-`pkg/logging.Logger`; deprecated global verbose wrappers remain only for legacy
-SDK constructors. The data flow is `Reader` → `Builder` → `*types.Database` →
+`pkg/logging.Logger`. Package-global verbose wrappers were removed.
+The data flow is `Reader` → `Builder` → `*types.Database` →
 `Engine` → `[]*Finding` → `report.WriteBundle(...)`.
 
 The **Database is the contract** between front-half (parse/build) and back-half
@@ -208,7 +208,7 @@ ancestors). Output is derived-first. Pinned by `TestC3DiamondMatchesSolc`,
 resolution, and `super` resolution all walk `LinearizedBases` derived-first to
 pick the *runtime* implementation.
 
-`LinearizedBases` is display/compatibility data and may retain unresolved base
+`LinearizedBases` is display-only data and may retain unresolved base
 names. `LinearizedBaseIDs` is the compact exact chain, so the slices are not
 assumed to be index-aligned. Display consumers map a name only when one exact
 contract of that name exists in the selected contract's exact MRO.
@@ -349,8 +349,8 @@ instead of reconstructing weaker evidence.
 
 Lookup hardening:
 - `GetContractByID` — O(1), use when you have an ID.
-- `GetContractByName` / `ResolveContractName` — deterministic compatibility
-  helpers for callers that knowingly accept name-only behavior.
+- `GetContractByName` / `ResolveContractName` — unique-name and source-scoped
+  helpers that return nil on ambiguity.
 - `ResolveContractNameExact(name, fromFile)` — exact-only: use the current file
   plus occurrence-level `ImportBindings` and canonical resolved imports, then
   return ambiguity rather than guessing. Named aliases expose only their local
@@ -366,11 +366,9 @@ Lookup hardening:
 - `QueryExternalBoundaries(query)` — validates exact contract, scope, function,
   and entry identities, requires a limit between 1 and
   `MaxExternalBoundaryQueryLimit` (200), and returns deterministic deep-copy
-  pages. Legacy caches return `ErrExternalBoundaryFactsUnavailable`.
+  pages. In-memory databases without boundary facts return `ErrExternalBoundaryFactsUnavailable`.
 
-When a legacy cache has only display `LinearizedBases`, normalization records
-one incomplete `identity.unresolved` diagnostic for every base entry that exact
-source/import resolution reports missing, binding-missing, or ambiguous.
+Serialized caches require cacheFormatVersion beta-20261022, embedded source snapshots and exact inheritance identities. Old caches must be rebuilt. No fields are backfilled.
 
 Core inheritance, call graph, engine, report, navigation, state, workflow, and
 extract paths use exact objects/IDs. Same-directory proximity is never accepted
@@ -478,9 +476,8 @@ from common usage, kept for JSON back-compat — see the field comment.
 
 Round-trips (serialized): `SourceFile.Content`, `SourceFile.ImportBindings`,
 `Function.AST`, `CallGraph.Edges`, `Database.Semantics`, `LinearizedBases`.
-`FunctionCall.argCount` is presence-aware: an absent legacy field decodes to
-`-1`, while explicit zero is always serialized and survives repeated round
-trips.
+`FunctionCall.argCount` is required. Missing or null values are rejected. Unknown
+arity is explicit `-1`, and zero survives repeated round trips.
 Each additive `ImportBinding` carries `importPath`, optional canonical
 `resolvedFile`, optional `unitAlias`, and optional `symbols[]` entries with
 `symbol` plus local `alias`. **Not** serialized: `SourceFile.AST`
@@ -566,7 +563,7 @@ contract evicts the previous (bounded memory, since each contract is visited onc
 `Verify(node, rule)` is the heart. Order (fail-fast):
 `matchAtomic` → `left`/`right` → `args` → `unchecked_var` → `statement_contains`
 → `all`/`any`/`not` → `sequence` → `contains`/`inside`. Guarded by
-`MaxRuleRecursionDepth = 64` against pathological nesting. Before compatibility
+`MaxRuleRecursionDepth = 64` against pathological nesting. Before canonical
 normalization, a deep-copy pass applies the same bound across pointer, slice,
 and `Args` map Rule shapes while tracking active source pointers for cycles.
 Supported nested `Attr` maps and slices, including values supplied through
@@ -867,14 +864,11 @@ Formatters:
 - **Canonical Markdown** (`FormatAuditMarkdown`) — project summary, all
   findings, rules, contract and state indexes; contract reports combine
   architecture, state, exact interactions, and workflows.
-- **Standalone Markdown** (`FormatFindingsAsMarkdown`) — grouped by severity/template, one
-  `<details>` per occurrence, a dotted reachability trace block, and
-  `renderRelatedLocationsMarkdown` ("All matched sites" + full-function excerpts).
 - **JSON** — additive structured fields (`reachability`, `entryPoint`,
   `primaryAst`, `related`), all `omitempty` so old consumers parse unchanged.
 - **Interactions JSON** (`BuildInteractionsJSON`) — schema `2.0.0`, fact version
   `1.1.0`, no timestamp, normalized deep-copy facts, explicit analysis quality,
-  and arrays that never serialize as `null`. Legacy caches use
+  and arrays that never serialize as `null`. In-memory databases without facts use
   `available: false` with a rebuild limitation.
 - **SARIF 2.1.0** (`FormatFindingsAsSARIF`) — **relative** `artifactLocation.uri`
   with `uriBaseId: srcRoot` (portable across machines), one `relatedLocations[]`
@@ -889,7 +883,7 @@ Formatters:
 
 Generator call graphs, state matrices, and workflow closure share one exact
 call resolver. Recorded contract IDs/full selectors are verified first;
-legacy metadata searches exact runtime-MRO objects and succeeds only for one
+unresolved metadata searches exact runtime-MRO objects and succeeds only for one
 distinct selector at the known or unknown arity. Ambiguity is omitted.
 
 Determinism: function lists and "Defined in" groupings are sorted; Mermaid node

@@ -12,12 +12,13 @@ import (
 )
 
 func TestHTMLIsOfflineAndSourceExcerptUsesExactFunction(t *testing.T) {
-	html := (&SummaryReport{
+	summary := &SummaryReport{
 		ProjectRoot:   "/repo",
 		GeneratedAt:   time.Unix(0, 0),
 		Stats:         &types.DatabaseStats{},
 		MainContracts: []*ContractSummary{},
-	}).ToHTML()
+	}
+	html := FormatAuditHTML(ToolMeta{Name: "test"}, summary, nil, types.NewDatabaseWithOptions(types.DatabaseOptions{}))
 	if strings.Contains(html, `<script src="http`) || !strings.Contains(html, "vis-network") {
 		t.Fatal("HTML is not self-contained")
 	}
@@ -27,7 +28,9 @@ func TestHTMLIsOfflineAndSourceExcerptUsesExactFunction(t *testing.T) {
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := extractFullFunctionForLocation(engine.Location{File: path, Function: "withdraw", Line: 5}, nil)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	db.AddSourceFile(&types.SourceFile{Path: path, Content: src})
+	got := extractFullFunctionForLocation(engine.Location{File: path, Function: "withdraw", Line: 5}, db)
 	if strings.Contains(got, "withdrawAll") || !strings.Contains(got, "function withdraw()") || !strings.Contains(got, "uint x = 1") {
 		t.Fatal(got)
 	}
@@ -75,7 +78,9 @@ uint leaked = 2;
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := extractFullFunctionForLocation(engine.Location{File: path, Function: "target", Line: 7}, nil)
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	db.AddSourceFile(&types.SourceFile{Path: path, Content: source})
+	got := extractFullFunctionForLocation(engine.Location{File: path, Function: "target", Line: 7}, db)
 	if !strings.Contains(got, "uint kept = 1") || strings.Contains(got, "function later") || strings.Contains(got, "uint leaked") {
 		t.Fatalf("function boundary crossed string/comment markers:\n%s", got)
 	}

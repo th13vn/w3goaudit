@@ -1,7 +1,8 @@
 # Upgrading to W3GoAudit 0.8
 
-W3GoAudit 0.8.0 keeps output schema 2.0.0, existing SDK signatures and the root
-scan command. It pairs with official pack 3.0.1 and W3Solidity 0.2.0. This is a
+The beta-dev W3GoAudit 0.8.0 uses output schema 2.0.0 and the root scan command.
+SDK and CLI compatibility are intentionally not preserved during beta.
+It pairs with official pack 3.0.1 and W3Solidity 0.2.0. This is a
 release candidate until the owner tags and publishes it.
 
 ## Install the engine, then rebuild cached results
@@ -36,7 +37,8 @@ Use extract evidence for bounded structured packets and source-bound paging.
 Run extract evidence --help for function, contract, state, flow, finding and
 occurrence targets and budget flags. Human diagrams stay in reports.
 
-Rebuild database caches with the beta binary. Caches missing required canonical
+Rebuild database caches with the beta binary. The current `cacheFormatVersion`
+is `beta-20261022`. Caches missing required canonical
 fields are rejected instead of being reinterpreted. Only `overview`, `source`,
 `evidence`, and `diff` are supported extract commands. Repeated evidence queries
 must use the returned cursor without changing the source or query.

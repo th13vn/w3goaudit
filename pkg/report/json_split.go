@@ -93,9 +93,7 @@ func summaryAnalysisComplete(summary *SummaryReport) bool {
 	if summary == nil {
 		return false
 	}
-	// Compatibility for callers that construct SummaryReport literals without
-	// the additive completeness fields: zero diagnostics means complete.
-	return summary.AnalysisComplete || diagnosticCountTotal(summary.DiagnosticCounts) == 0
+	return summary.AnalysisComplete
 }
 
 func buildFindingsCounts(findings []*engine.Finding) FindingsCounts {

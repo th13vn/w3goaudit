@@ -43,8 +43,8 @@ func TestFormatContractReportMarkdownConsolidatesDeepDive(t *testing.T) {
 		last = pos
 	}
 	for _, want := range []string{
-		"../../audit.md#finding-high-call-", "balance", "balance > 0", "lowlevel_call",
-		"unresolved", "withdraw()", "<details>", "Auth / Access Control", "State Effects",
+		"../../audit.md#finding-high-call-", "balance", "balance > 0", "External-boundary facts unavailable",
+		"withdraw()", "<details>", "Auth / Access Control", "State Effects",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("contract report missing %q:\n%s", want, got)
@@ -152,7 +152,7 @@ func TestContractReportBoundsSemanticInteractionRows(t *testing.T) {
 	}
 }
 
-func TestContractReportUsesCallGraphInteractionFallbackForLegacyCache(t *testing.T) {
+func TestContractReportDoesNotSubstituteCallGraphForUnavailableFacts(t *testing.T) {
 	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	file := "/repo/C.sol"
 	entryID := types.MakeFunctionID(file, "C", "entry()")
@@ -163,7 +163,7 @@ func TestContractReportUsesCallGraphInteractionFallbackForLegacyCache(t *testing
 	mc := &ContractSummary{Name: "C", SourceFile: file, EntryFunctions: []*FunctionSummary{{Name: "entry", Selector: "entry()"}}}
 
 	got := FormatContractReportMarkdown(mc, nil, db, nil, "/repo", "../", "contracts/C__C.md")
-	for _, want := range []string{"Rich external-boundary facts are unavailable", "call-graph fallback", "lowlevel_call", "unresolved", "../data/interactions.json"} {
+	for _, want := range []string{"External-boundary facts unavailable", "Rebuild from source", "no call-graph substitute"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("legacy interaction fallback missing %q:\n%s", want, got)
 		}

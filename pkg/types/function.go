@@ -219,9 +219,8 @@ type FunctionCall struct {
 	Arguments []*ASTNode `json:"arguments,omitempty"`
 }
 
-// UnmarshalJSON preserves the distinction between legacy calls that omitted
-// argCount (unknown, -1) and genuine zero-argument calls. The ordinary int
-// zero value cannot represent both states.
+// UnmarshalJSON requires argCount. Unknown arity must be explicit -1; omitted
+// fields may not silently become real zero-argument calls.
 func (call *FunctionCall) UnmarshalJSON(data []byte) error {
 	type functionCallAlias FunctionCall
 	decoded := struct {
@@ -235,7 +234,10 @@ func (call *FunctionCall) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	if len(decoded.ArgCount) == 0 {
-		return nil
+		return fmt.Errorf("function call lacks argCount; rebuild the database")
+	}
+	if string(decoded.ArgCount) == "null" {
+		return fmt.Errorf("function call argCount is null; rebuild the database")
 	}
 	return json.Unmarshal(decoded.ArgCount, &call.ArgCount)
 }

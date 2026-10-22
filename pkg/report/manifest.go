@@ -71,13 +71,6 @@ type ContractRef struct {
 	Findings int    `json:"findings"`
 }
 
-// BuildManifest assembles a compatibility manifest using the current UTC time.
-// Use BuildManifestAt with the database when exact scan scope, diagnostics,
-// declaration categories, and optional artifact indexing are required.
-func BuildManifest(tool ToolMeta, summary *SummaryReport, findings []*engine.Finding, contracts []ContractRef) *ManifestJSON {
-	return BuildManifestAt(time.Now().UTC(), tool, summary, findings, contracts, nil, false)
-}
-
 // BuildManifestAt assembles the manifest from the summary, findings, database,
 // and pre-computed per-contract folder references at a caller-supplied time.
 func BuildManifestAt(now time.Time, tool ToolMeta, summary *SummaryReport, findings []*engine.Finding, contracts []ContractRef, db *types.Database, html bool) *ManifestJSON {

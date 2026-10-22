@@ -15,7 +15,6 @@ import provenance to the builder.
 | resolver.go | Filesystem and suffix fallback resolution |
 | fallback.go | Last-resort source matching |
 | git.go | Repository metadata and links |
-| verbose.go | Compatibility logging wrappers |
 
 ## Invariants
 

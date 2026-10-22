@@ -40,12 +40,7 @@ Limits and unsupported constructs keep `analysisComplete: false`. State access
 IDs describe observed operations, not committed effects. Revert rolls back
 the call; unknown external behavior is not a successful route.
 
-Legacy caches emit `available: false` and a rebuild limitation. Consumers
-must not interpret this as an empty complete inventory. Machine records do
-not contain Mermaid, images, or diagram layout. Human call graphs remain in
-This artifact is emitted by the core now. The current W3Solidity release does
-not load workflow records yet. The extension integration must use structured
-workflow data, not Mermaid or Markdown.
+Serialized caches require the current cache format and source snapshots. Obsolete caches are rejected with a rebuild instruction. In-memory databases without workflow facts report available: false, not a complete empty inventory. W3Solidity reads structured workflow records; Mermaid remains human-only.
 
 AI and CLI consumers can request the same bounded records with `extract evidence`.
 The packet uses typed function or contract targets, shared flow IDs, deduplicated
@@ -65,7 +60,7 @@ limitations.
 Its `schemaVersion` remains `"2.0.0"` and `factsVersion` is `"1.1.0"` when
 `ExternalBoundaryFactsVersion` is available. Each fact carries an exact
 function-or-modifier `scopeId` plus `scopeKind`; modifier facts leave the
-function-only `functionId` absent. A legacy cache emits `available: false`, an
+function-only `functionId` absent. An in-memory database without boundary facts emits `available: false`, an
 empty `interactions` array, and a rebuild limitation rather than a guessed
 index. Agent code needing filters and pagination should use the bounded
 `Database.QueryExternalBoundaries` SDK surface, whose maximum limit is 200.
@@ -183,7 +178,7 @@ work changes how entries are ranked without moving the schema consumers pin.
 `factsVersions` reports the version of each input fact family.
 
 The document is timestamp-free and fail-closed. When either fact family is
-unavailable — a legacy cache, for instance — it emits `available: false`,
+unavailable, it emits `available: false`,
 `count: 0`, an empty `entries` array, and a rebuild limitation, rather than a
 ranking derived from partial evidence.
 

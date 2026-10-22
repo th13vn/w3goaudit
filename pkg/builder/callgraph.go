@@ -37,10 +37,6 @@ type callGraphSymbolSnapshot struct {
 
 type callGraphSymbolScope map[string]callGraphSymbolSnapshot
 
-func newCallGraphBuilder(db *types.Database, logf func(string, ...any)) *CallGraphBuilder {
-	return newCallGraphBuilderWithLocators(db, logf, nil)
-}
-
 func newCallGraphBuilderWithLocators(db *types.Database, logf func(string, ...any), locators map[string]*sourceLocator) *CallGraphBuilder {
 	if locators == nil {
 		locators = make(map[string]*sourceLocator)

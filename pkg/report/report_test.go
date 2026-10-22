@@ -283,10 +283,10 @@ func TestSarifLineFloor(t *testing.T) {
 	}
 }
 
-func TestFormatFindingsAsMarkdown(t *testing.T) {
+func TestCanonicalFindingsMarkdown(t *testing.T) {
 	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	db.ProjectRoot = "/repo"
-	md := FormatFindingsAsMarkdown(sampleFindings(), db)
+	md := canonicalFindingsMarkdown(sampleFindings(), db)
 
 	wantContains := []string{
 		"# Security Findings",
@@ -312,8 +312,8 @@ func TestFormatFindingsAsMarkdown(t *testing.T) {
 
 func TestFormatFindingsAsMarkdownEmpty(t *testing.T) {
 	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
-	md := FormatFindingsAsMarkdown(nil, db)
-	if !strings.Contains(md, "No security issues found.") {
+	md := canonicalFindingsMarkdown(nil, db)
+	if !strings.Contains(md, "This does not certify that the project is safe.") {
 		t.Errorf("empty findings markdown missing no-issues message:\n%s", md)
 	}
 }

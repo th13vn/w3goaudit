@@ -2,7 +2,6 @@ package engine
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -603,11 +602,6 @@ func (e *Engine) executeOnSourceFiles(tmpl *Template) []*Finding {
 		}
 		content := sf.Content
 		if content == "" {
-			if data, err := os.ReadFile(path); err == nil {
-				content = string(data)
-			}
-		}
-		if content == "" {
 			// Neither the serialized Content nor the on-disk file is available.
 			// Don't fail silently: a source-text template that matches nothing
 			// here is a false negative, not a clean result. This typically means
@@ -692,11 +686,8 @@ func (e *Engine) lookupSourceLine(path string, line int) (string, string) {
 }
 
 func (e *Engine) sourceContent(path string) string {
-	if sf := e.db.SourceFiles[path]; sf != nil && sf.Content != "" {
+	if sf := e.db.SourceFiles[path]; sf != nil {
 		return sf.Content
-	}
-	if data, err := os.ReadFile(path); err == nil {
-		return string(data)
 	}
 	return ""
 }
@@ -766,10 +757,6 @@ func (e *Engine) astNodeSource(node *types.ASTNode) string {
 	if e.currentFunction != nil {
 		if e.currentFunction.SourceFile != "" {
 			return e.sourceSnippet(e.currentFunction.SourceFile, node.StartLine, node.EndLine)
-		}
-		// Compatibility for schema-2.0.0 caches written before Function.SourceFile.
-		if contract := e.db.GetContractByName(e.currentFunction.ContractName); contract != nil {
-			return e.sourceSnippet(contract.SourceFile, node.StartLine, node.EndLine)
 		}
 	}
 	return ""

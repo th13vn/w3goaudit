@@ -13,7 +13,7 @@ The command composes Reader, Builder, Database, Engine, and Report.
 | scan_console.go | Progress and console output |
 | helpers.go | Source/cache loading, logger, warnings |
 | build.go | Database-only build command |
-| extract*.go | Source, context, workflow, bundle, diff and bounded evidence extracts |
+| extract*.go | Canonical overview, source, evidence and diff commands |
 | config_cli.go | Config and template update handling |
 | scan_filters.go | Template and severity filters |
 | completion.go | Shell completion |

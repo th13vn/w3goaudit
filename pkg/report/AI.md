@@ -13,7 +13,7 @@ contract deep dives, extraction bundles, and manifest indexing.
 | generation.go | Staged report publication and rollback while retaining the caller-owned run log |
 | manifest.go | Artifact index, counts, versions, references |
 | folder_docs.go, project_docs.go, contract_docs.go, workflow_render.go | Markdown reports and numbered workflow audit sections |
-| markdown.go, html.go, audit_html.go, workflow_html.go | Human-readable Markdown/HTML rendering; call graphs are human-only |
+| markdown.go, audit_html.go, workflow_html.go | Canonical Markdown/HTML rendering; call graphs are human-only |
 | sarif.go | SARIF 2.1.0 output |
 | scan_formats.go, console.go | Console and format policy |
 | diagnostics.go | Analysis-quality diagnostics |
@@ -37,7 +37,7 @@ Manifest discovery is canonical. Timestamps may vary, but ordering, identities,
 findings, evidence, and references are deterministic. Portable URIs are relative
 to srcRoot; absolute checkout paths do not belong in portable artifacts.
 
-Finding locations identify the matched statement by default. Entry hops travel
+Finding locations identify the matched statement. Entry hops travel
 in entryPoint and reachability. SARIF declares columnKind unicodeCodePoints.
 Managed paths are created in a sibling stage and published with rollback. The output folder cannot
 overlap the source scope.

@@ -3,7 +3,6 @@ package report
 import (
 	"bufio"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/th13vn/w3goaudit/pkg/engine"
@@ -196,18 +195,14 @@ func readSourceLines(path string, db *types.Database) (map[int]string, int, erro
 // reportSourceContent returns the exact source snapshot stored in the database
 // whenever available. This keeps --db reports tied to the content that was
 // actually analyzed even if the original file is later changed or deleted.
-// Legacy databases without serialized content fall back to the filesystem.
+// Missing snapshots return an error instead of reading live filesystem content.
 func reportSourceContent(path string, db *types.Database) (string, error) {
 	if db != nil {
-		if source := db.SourceFiles[path]; source != nil && source.Content != "" {
+		if source := db.SourceFiles[path]; source != nil {
 			return source.Content, nil
 		}
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	return string(data), nil
+	return "", fmt.Errorf("source snapshot %q unavailable; rebuild the database", path)
 }
 
 type reportLexState struct {

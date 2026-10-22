@@ -226,16 +226,16 @@ architecture and inheritance, state writers and reaching entries, exact
 external interactions, and a collapsible workflow for every entry function.
 Its External Interactions table contains at most 50 deterministic semantic
 rows, one per fact, and links to the unabridged `data/interactions.json`. A
-legacy cache is labeled and falls back to the weaker call-graph view.
+database without current boundary facts is marked unavailable; no weaker call-graph substitute is inferred.
 
 `data/manifest.json` distinguishes the detected `projectRoot` from the original
-`scanTarget` (`target` is the compatibility alias), separates declaration
+`scanTarget`, separates declaration
 category counts, exposes `analysisComplete`/diagnostic counts, and indexes every
 emitted artifact. Finding/content ordering is deterministic; generated
 timestamps vary unless SDK callers inject a fixed report/bundle clock.
 `files.data.interactions` discovers `data/interactions.json`. That artifact has
 no timestamp, keeps `interactions`/`limitations` as arrays, and reports
-`available: false` plus a rebuild limitation for a legacy database that lacks
+`available: false` plus a rebuild limitation for an in-memory database that lacks
 the fact capability. The output schema version 2.0.0 remains unchanged; the
 fact surface has its own `factsVersion: "1.1.0"`. Existing editor-facing
 shapes remain unchanged, so W3Solidity can ignore the additive manifest field.
@@ -276,8 +276,7 @@ written to stderr.
 `extract` subcommands are listed widest-scope first (project → contract →
 function → utility). Like the scan, each one (except `diff`) can **build from a
 source path** — `extract <name> ./contracts/` — or load a pre-built database
-with `--db`. Extract output defaults to **markdown**; pass `--format=json` (or
-`-o file.json`) for the machine-readable shape.
+with `--db`. Extract output defaults to **JSON**; pass `--format=md` for a human-readable projection.
 
 Contract queries accept an exact `file#Contract` ID or a unique name. Function
 queries accept an exact function ID, `Contract.selector`, a full selector, a
@@ -357,7 +356,7 @@ import (
 )
 
 // Read sources
-r := reader.New()
+r := reader.NewWithOptions(reader.Options{})
 inputPath := "./contracts/"
 projectRoot, err := reader.DetectProjectRoot(inputPath)
 if err != nil {
@@ -373,14 +372,14 @@ if err := r.ResolveImports(projectRoot); err != nil {
 sources = r.GetAllSources()
 
 // Build database
-b := builder.New()
+b := builder.NewWithOptions(builder.Options{})
 db, err := b.Build(sources)
 if err != nil {
     log.Fatal(err)
 }
 
 // Execute template
-e := engine.New(db)
+e := engine.NewWithOptions(db, engine.Options{})
 tmpl, err := engine.LoadTemplate("./template.yaml")
 if err != nil {
     log.Fatal(err)
@@ -634,4 +633,4 @@ To report a vulnerability **in the tool itself**, see
 
 The short command set is `extract overview`, `extract source`, `extract evidence`, and `extract diff`. The evidence command is the shared record for manual audit, AI and W3Solidity. It lists numbered flows with the conditions that lead to each route, source citations, state reads and writes, and known external boundaries. Use `--max-flows`, `--max-nodes`, `--depth`, `--max-bytes`, and `--cursor` for bounded pages.
 
-The older `main`, `entry`, `inheritance`, `statevar`, `selector`, `involve`, `workflow`, `bundle`, and `context` commands remain callable as compatibility commands. They are hidden from the default help and are not new integration formats.
+Only the four commands above are supported. Removed commands fail as unknown commands.

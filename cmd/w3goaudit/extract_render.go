@@ -9,11 +9,12 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/th13vn/w3goaudit/pkg/report"
 	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
 // ExtractSchemaVersion matches the result-folder schema used by data/*.json.
-const ExtractSchemaVersion = "2.0.0"
+const ExtractSchemaVersion = report.SchemaVersion
 
 // ExtractFormat selects the output format for an extract subcommand.
 type ExtractFormat string
@@ -28,7 +29,7 @@ const (
 func resolveExtractFormat(cmd *cobra.Command) ExtractFormat {
 	if fmtFlag, _ := cmd.Flags().GetString("format"); fmtFlag != "" {
 		switch strings.ToLower(fmtFlag) {
-		case "md", "markdown":
+		case "md":
 			return FormatMD
 		case "json":
 			return FormatJSON
@@ -49,7 +50,19 @@ func resolveExtractFormat(cmd *cobra.Command) ExtractFormat {
 // addExtractFormatFlag registers `--format` consistently across all extract
 // subcommands so the flag name and help text stay aligned.
 func addExtractFormatFlag(cmd *cobra.Command) {
-	cmd.Flags().String("format", "", "Output format: json (default) or md. Inferred from -o extension if unset.")
+	cmd.Flags().Var(new(extractFormatFlag), "format", "Output format: json (default) or md. Inferred from -o extension if unset.")
+}
+
+type extractFormatFlag string
+
+func (format *extractFormatFlag) String() string { return string(*format) }
+func (format *extractFormatFlag) Type() string   { return "string" }
+func (format *extractFormatFlag) Set(value string) error {
+	if value != "json" && value != "md" {
+		return fmt.Errorf("format must be json or md")
+	}
+	*format = extractFormatFlag(value)
+	return nil
 }
 
 // writeExtract is the single sink every extract subcommand uses. It picks
@@ -142,25 +155,4 @@ func renderSourceMarkdown(o SourceOutput, db *types.Database) string {
 	sb.WriteString(strings.TrimRight(o.SourceCode, "\n"))
 	sb.WriteString("\n```\n")
 	return sb.String()
-}
-
-// Small helpers
-// ─────────────────────────────────────────────────────────────────────────────
-
-// defaultStr returns s if non-empty, otherwise the fallback. Used for
-// rendering optional metadata without leaving empty cells in markdown
-// tables.
-func defaultStr(s, fallback string) string {
-	if s == "" {
-		return fallback
-	}
-	return s
-}
-
-// yesNo renders a bool as a short markdown-table-friendly string.
-func yesNo(b bool) string {
-	if b {
-		return "yes"
-	}
-	return "—"
 }

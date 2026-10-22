@@ -168,7 +168,7 @@ inline equivalent of `LoadTemplate` for SDK consumers that hold YAML in memory.
 > or:-composed template carries every executable block in
 > `Template.Queries` (`Queries[0] == Query`).
 
-Programmatic evaluator IR is copied before compatibility normalization.
+Programmatic evaluator IR is deep-copied before validation and normalization.
 Self-referential/cyclic `Rule` pointers and Rule graphs deeper than 64 levels
 fail closed in direct evaluator calls, `Execute`, and template finalization;
 supported nested `Attr` maps and slices, including containers passed through
@@ -178,8 +178,7 @@ without mutating caller-owned rules or templates.
 
 All four exported direct evaluator entry points (`Verify`,
 `VerifyAtFunction`, `VerifyAtFunctionWithCallees`, and `VerifyAtContract`)
-deep-copy and normalize the supplied programmatic `Rule`, including deprecated
-spelling aliases for general fields, before applying the same regex, kind,
+deep-copy and normalize canonical programmatic rules before applying the same regex, kind,
 preset, taint source, visibility, mutability, and version validation used by
 loaded templates. Semantic authorization and initializer facts are available
 only through the dedicated parameterized preset fields; `Rule.Attr` is an AST
@@ -285,7 +284,7 @@ type ExternalBoundaryFact struct {
 
 type MainContractEntry struct {
     EntryFunctions    []string  // exact resolved function IDs
-    LinearizedBases   []string  // compatibility/display names
+    LinearizedBases   []string  // display names
     // Compact exact derived-first C3 chain. Preserves resolvable relative order;
     // not index-aligned with LinearizedBases when display entries are unresolved.
     LinearizedBaseIDs []string
@@ -297,7 +296,7 @@ type Contract struct {
     Kind              ContractKind  // contract, interface, library, abstract
     SourceFile        string
     BaseContracts     []string
-    LinearizedBases   []string  // compatibility/display names
+    LinearizedBases   []string  // display names
     // Compact exact derived-first C3 chain. Preserves resolvable relative order;
     // not index-aligned with LinearizedBases when display entries are unresolved.
     LinearizedBaseIDs []string
@@ -340,7 +339,7 @@ type FunctionCall struct {
     ResolvedFunction   string
     CallType           CallType
     Resolved           bool
-    ArgCount           int // -1 absent/unknown legacy JSON; 0 is a real call
+    ArgCount           int // -1 explicitly unknown; field is required; 0 is a real call
     Arguments          []*ASTNode // modifier invocation arguments, when recorded
 }
 ```
@@ -363,15 +362,15 @@ type FunctionCall struct {
 > These line/column fields are not LSP positions. LSP lines and characters are
 > zero-based and commonly use UTF-16 code units.
 >
-> `FunctionCall.argCount` is presence-aware in JSON. A legacy object with no
-> field loads as `-1`; newly serialized zero-argument calls emit
+> `FunctionCall.argCount` is required in JSON. Missing or null values are rejected.
+> Unknown arity is explicit `-1`; zero-argument calls emit
 > `"argCount": 0`, and zero survives repeated round trips.
 > Resolved modifier invocations may also carry detached simplified argument
 > ASTs in `FunctionCall.arguments`; parent links are restored after cache loads.
 
 **Exported Functions:**
 ```go
-func NewDatabase() *Database
+func NewDatabaseWithOptions(opts DatabaseOptions) *Database
 func (db *Database) GetContract(id string) *Contract
 func (db *Database) GetContractByName(name string) *Contract
 func (db *Database) GetAllFunctions() []*Function
@@ -383,7 +382,7 @@ func (db *Database) LinearizedContracts(contract *Contract) []*Contract
 func (db *Database) AnalysisComplete() bool
 func (db *Database) GetStats() *DatabaseStats
 func (f *Function) ComparesCallerIdentity(databases ...*Database) bool
-func LoadFromJSON(path string) (*Database, error)  // Load pre-built database from JSON
+func LoadFromJSONWithOptions(path string, opts LoadOptions) (*Database, error)  // Load pre-built database from JSON
 func LoadFromJSONWithOptions(path string, opts LoadOptions) (*Database, error)
 func MakeContractID(filePath, contractName string) string
 func MakeFunctionID(filePath, contractName, funcSelector string) string
@@ -406,14 +405,11 @@ func MakeFunctionID(filePath, contractName, funcSelector string) string
 
 **Exported Functions:**
 ```go
-func NewGenerator(db *types.Database) *Generator
 func NewGeneratorWithOptions(db *types.Database, opts GeneratorOptions) *Generator
 func (g *Generator) GenerateSummary() *SummaryReport
 func FormatAuditMarkdown(tool ToolMeta, summary *SummaryReport, findings []*engine.Finding, db *types.Database) string
 func FormatAuditHTML(tool ToolMeta, summary *SummaryReport, findings []*engine.Finding, db *types.Database) string
 func FormatContractReportMarkdown(contract *ContractSummary, findings []*engine.Finding, db *types.Database, gitInfo *GitInfo, projectRoot, rootPrefix, reportPath string) string
-func FormatFindingsAsMarkdown(findings []*engine.Finding, db *types.Database) string
-func FormatFindingsAsHTML(findings []*engine.Finding, db *types.Database) string
 func FormatFindingsAsSARIF(findings []*engine.Finding, tool ToolMeta, projectRoot string) (string, error)
 
 // WriteBundle renders README.md, audit.md, results.sarif, machine JSON
@@ -442,11 +438,7 @@ func IsKnownSeverity(s string) bool
 
 `FormatAuditMarkdown`, `FormatAuditHTML`, and
 `FormatContractReportMarkdown` are the canonical consolidated renderers.
-`SummaryReport.ToMarkdown`, `SummaryReport.ToHTML`,
-`FormatFindingsAsMarkdown`, `FormatFindingsAsHTML`,
-`FormatSummaryMarkdown`, `FormatOverviewMarkdown`, and
-`FormatContractReadme` remain standalone compatibility APIs for existing SDK
-callers; `WriteBundle` no longer emits their former split files.
+The split report renderers were removed. Use the canonical renderers or WriteBundle.
 
 **What It Does:**
 - Format findings as Markdown/HTML/SARIF/JSON
@@ -459,11 +451,11 @@ callers; `WriteBundle` no longer emits their former split files.
 `WriteBundle` always emits `data/diagnostics.json` and
 `data/interactions.json`. `BuildInteractionsJSON` returns a deterministic deep
 copy of the complete versioned boundary fact set, or `available: false` with a
-rebuild limitation for legacy caches. It intentionally stores no timestamp and
+rebuild limitation for unavailable fact families. It intentionally stores no timestamp and
 always emits array-shaped `interactions` and `limitations`. Its manifest
 indexes the artifact at `files.data.interactions`; output schema remains
 `2.0.0`. The manifest distinguishes `projectRoot` from the represented
-`scanTarget` (`target` remains the compatibility alias), reports
+`scanTarget`, reports
 `analysisComplete`/diagnostic counts, separates
 contract/interface/library/declaration counts, and indexes optional HTML only
 when emitted. Finding/content order is deterministic. Real timestamps vary;
@@ -591,7 +583,7 @@ import (
 
 func main() {
     // 1. Read source files
-    r := reader.New()
+    r := reader.NewWithOptions(reader.Options{})
     inputPath := "./contracts/"
     projectRoot, err := reader.DetectProjectRoot(inputPath)
     if err != nil { log.Fatal(err) }
@@ -605,14 +597,14 @@ func main() {
     sources = r.GetAllSources()
     
     // 2. Build database
-    b := builder.New()
+    b := builder.NewWithOptions(builder.Options{})
     db, err := b.Build(sources)
     if err != nil {
         log.Fatal(err)
     }
     
     // 3. Load template
-    e := engine.New(db)
+    e := engine.NewWithOptions(db, engine.Options{})
     tmpl, err := engine.LoadTemplate("./template.yaml")
     if err != nil {
         log.Fatal(err)
@@ -656,7 +648,7 @@ graph TD
 
 **Step 1: Initialize Reader**
 ```go
-r := reader.New()
+r := reader.NewWithOptions(reader.Options{})
 ```
 
 **Step 2: Read Source Files**
@@ -685,7 +677,7 @@ that construct `SourceFile` values manually must populate canonical
 
 **Step 3: Build Database**
 ```go
-b := builder.New()
+b := builder.NewWithOptions(builder.Options{})
 db, err := b.Build(sources)
 if err != nil {
     return fmt.Errorf("build failed: %w", err)
@@ -694,7 +686,7 @@ if err != nil {
 
 **Step 4: Create Engine**
 ```go
-e := engine.New(db)
+e := engine.NewWithOptions(db, engine.Options{})
 ```
 
 **Step 5: Load Templates**
@@ -743,7 +735,7 @@ Creates a new Reader instance.
 
 **Example:**
 ```go
-r := reader.New()
+r := reader.NewWithOptions(reader.Options{})
 ```
 
 ---
@@ -849,7 +841,7 @@ Creates a new Builder instance.
 
 **Example:**
 ```go
-b := builder.New()
+b := builder.NewWithOptions(builder.Options{})
 ```
 
 ---
@@ -912,7 +904,7 @@ Creates a new Engine with a database.
 
 **Example:**
 ```go
-e := engine.New(db)
+e := engine.NewWithOptions(db, engine.Options{})
 ```
 
 ---
@@ -1030,8 +1022,7 @@ func LoadTemplatesLenient(dir string) ([]*Template, error)
 Use these only for mixed or ad-hoc directories where invalid templates should
 be skipped intentionally. Even lenient loading returns an error when no valid
 templates are found. `Logger` optionally supplies the immutable scan-local
-logger from `pkg/logging`; nil preserves the deprecated package-global logging
-behavior for legacy callers. The installation import block above already
+logger from `pkg/logging`; nil disables logging. The installation import block above already
 imports that package as `logging`.
 
 **Example:**
@@ -1330,12 +1321,7 @@ contract := db.GetContract("/path/to/file.sol#MyToken")
 func (db *Database) GetContractByName(name string) *Contract
 ```
 
-Gets the contract matching the name. On a name collision (the same name in more
-than one file) it returns the candidate with the lexicographically-smallest ID,
-so the result is deterministic across runs. Prefer `GetContractByID` when you
-already hold a fully-qualified `absPath#Name` ID. For identity-sensitive
-resolution from a referring file, use `ResolveContractNameExact`; use
-`ResolveContractName` only when compatibility fallback is acceptable.
+Returns the sole contract with this name, or nil when missing or ambiguous. Use GetContractByID for exact identities and ResolveContractNameExact for source-scoped lookup.
 
 **Parameters:**
 - `name` (string) - Contract name
@@ -1355,17 +1341,12 @@ contract := db.GetContractByName("MyToken")
 func (db *Database) ResolveContractName(name, fromFile string) *Contract
 ```
 
-Resolves an unqualified contract name to a concrete contract, preferring the
-candidate "closest" to `fromFile` when the name is ambiguous: same file → same
-directory → a relative import in `fromFile` that resolves exactly → else the
-lexicographically-smallest ID. Used internally by C3 linearization and
-legacy/name-compatible callers. Identity-sensitive core paths do not rely on
-this heuristic.
+Resolves through the canonical exact resolver. Only same-file declarations and resolved import provenance qualify. Ambiguity returns nil; directory proximity and lexicographic selection are not used.
 
 **Parameters:**
 - `name` (string) - Unqualified contract name
 - `fromFile` (string) - Absolute source path of the referring contract (pass
-  `""` to fall back to plain lex-min behaviour)
+  an empty value for unique global lookup)
 
 **Returns:** `*Contract` (nil if no contract has that name)
 
@@ -1405,8 +1386,7 @@ records such as unresolved imports/bases, parser recovery/skips, invalid source
 ranges, and unresolved exact identity. A parsed known-arity call never resolves
 a unique same-name declaration of the wrong arity; exact target fields remain
 empty and one `identity.unresolved` diagnostic records the target and observed
-arity. Legacy name-only MRO caches also record one incomplete identity
-diagnostic for every missing, binding-missing, or ambiguous base entry.
+arity. Caches with display-only MRO metadata are rejected and must be rebuilt.
 `AnalysisComplete()` reports whether any
 diagnostic marks known coverage loss. Diagnostics, `ScanTarget`, source content,
 and exact MRO IDs serialize in the database, so source and equivalent
@@ -1415,8 +1395,7 @@ warning/diagnostic artifacts.
 
 `SourceFile.Content` supplies current cached excerpts and workflows after the
 original file changes or disappears. Report and extraction code reads
-`Database.SourceFiles[path].Content` first; disk is only a legacy fallback for
-caches that predate embedded content. Serialized AST data is restored independently, and
+only `Database.SourceFiles[path].Content`. Missing snapshots require rebuilding the cache. Serialized AST data is restored independently, and
 `Database.RestoreASTParents` rebuilds AST parent links after JSON loading.
 
 ---
@@ -1426,20 +1405,20 @@ caches that predate embedded content. Serialized AST data is restored independen
 #### NewGenerator
 
 ```go
-func NewGenerator(db *types.Database) *Generator
+func NewGeneratorWithOptions(db *types.Database, opts GeneratorOptions) *Generator
 ```
 
 Creates a report generator.
 
 Generator call graphs, state matrices, and workflow reachability share one
 private exact call resolver. Recorded contract IDs and full selectors are
-verified directly; legacy metadata searches only exact runtime-MRO objects and
+verified directly; unresolved call metadata searches only exact runtime-MRO objects and
 succeeds only when the known or unknown arity leaves one distinct selector.
 Ambiguity and mismatch omit the edge.
 
 **Example:**
 ```go
-gen := report.NewGenerator(db)
+gen := report.NewGeneratorWithOptions(db, report.GeneratorOptions{})
 ```
 
 ---
@@ -1461,8 +1440,8 @@ Generates a comprehensive project summary.
 **Example:**
 ```go
 summary := gen.GenerateSummary()
-markdown := summary.ToMarkdown()
-html := summary.ToHTML()
+markdown := report.FormatAuditMarkdown(tool, summary, findings, db)
+html := report.FormatAuditHTML(tool, summary, findings, db)
 ```
 
 ---
@@ -1503,7 +1482,7 @@ if len(sources) == 0 {
     return fmt.Errorf("no Solidity files found in %s", path)
 }
 
-b := builder.New()
+b := builder.NewWithOptions(builder.Options{})
 db, err := b.Build(sources)
 if err != nil {
     return fmt.Errorf("build failed: %w", err)
@@ -1517,7 +1496,7 @@ if err != nil {
 **Problem:**
 ```go
 var db *types.Database = nil
-e := engine.New(db)  // CRASH on Execute!
+e := engine.NewWithOptions(db, engine.Options{})  // CRASH on Execute!
 ```
 
 **Error:** Panic when executing templates
@@ -1532,7 +1511,7 @@ if db == nil {
     return errors.New("database is nil")
 }
 
-e := engine.New(db)
+e := engine.NewWithOptions(db, engine.Options{})
 ```
 
 ---
@@ -1562,7 +1541,7 @@ findings := e.Execute(tmpl)
 
 **Problem:**
 ```go
-b := builder.New()
+b := builder.NewWithOptions(builder.Options{})
 db, err := b.Build(nil)  // What happens?
 ```
 
@@ -1720,7 +1699,7 @@ db, _ := b.Build(sources)  // Out of memory!
 call edges remain exact. Reuse a saved database for later scans rather than
 splitting one project into semantically incomplete batches.
 ```go
-db, err := types.LoadFromJSON("./cache/complete-project.json")
+db, err := types.LoadFromJSONWithOptions("./cache/complete-project.json", types.LoadOptions{})
 ```
 
 ---
@@ -1764,7 +1743,7 @@ func main() {
 
 func getOrBuildDatabase(srcPath, cachePath string) (*types.Database, error) {
     // Try loading from cache using LoadFromJSON
-    db, err := types.LoadFromJSON(cachePath)
+    db, err := types.LoadFromJSONWithOptions(cachePath, types.LoadOptions{})
     if err == nil {
         fmt.Println("Loaded database from cache:", cachePath)
         return db, nil
@@ -1772,7 +1751,7 @@ func getOrBuildDatabase(srcPath, cachePath string) (*types.Database, error) {
     
     // Build fresh if cache doesn't exist
     fmt.Println("Building fresh database...")
-    r := reader.New()
+    r := reader.NewWithOptions(reader.Options{})
     inputPath := srcPath
     projectRoot, err := reader.DetectProjectRoot(inputPath)
     if err != nil { return nil, err }
@@ -1785,7 +1764,7 @@ func getOrBuildDatabase(srcPath, cachePath string) (*types.Database, error) {
     }
     sources = r.GetAllSources()
     
-    b := builder.New()
+    b := builder.NewWithOptions(builder.Options{})
     db, err = b.Build(sources)
     if err != nil {
         return nil, err
@@ -1805,7 +1784,7 @@ func getOrBuildDatabase(srcPath, cachePath string) (*types.Database, error) {
 }
 
 func runTemplates(db *types.Database, dir string) []*engine.Finding {
-    e := engine.New(db)
+    e := engine.NewWithOptions(db, engine.Options{})
     templates, err := engine.LoadTemplates(dir)
     if err != nil {
         return nil
@@ -1906,7 +1885,6 @@ err = report.WriteBundle(out, db, summary, findings, tool, report.BundleOptions{
 })
 ```
 
-`reader.New`, `builder.New`, `engine.New`, `types.NewDatabase`, and
 Use the options constructors. Package-global verbose wrappers were removed.
 
 ---
@@ -1935,7 +1913,7 @@ func main() {
 
 func runSecurityScan() int {
     // Read contracts
-    r := reader.New()
+    r := reader.NewWithOptions(reader.Options{})
     inputPath := "./contracts/"
     projectRoot, err := reader.DetectProjectRoot(inputPath)
     if err != nil { return 1 }
@@ -1956,7 +1934,7 @@ func runSecurityScan() int {
     }
     
     // Build database
-    b := builder.New()
+    b := builder.NewWithOptions(builder.Options{})
     db, err := b.Build(sources)
     if err != nil {
         fmt.Fprintf(os.Stderr, "Error building database: %v\n", err)
@@ -1964,7 +1942,7 @@ func runSecurityScan() int {
     }
     
     // Load templates
-    e := engine.New(db)
+    e := engine.NewWithOptions(db, engine.Options{})
     templates, err := engine.LoadTemplates("./templates/official/")
     if err != nil {
         fmt.Fprintf(os.Stderr, "Error loading templates: %v\n", err)
@@ -2032,7 +2010,7 @@ import (
 
 func main() {
     // Setup
-    r := reader.New()
+    r := reader.NewWithOptions(reader.Options{})
     inputPath := "./contracts/"
     projectRoot, err := reader.DetectProjectRoot(inputPath)
     if err != nil { log.Fatal(err) }
@@ -2041,11 +2019,11 @@ func main() {
     if err := r.ResolveImports(projectRoot); err != nil { log.Fatal(err) }
     sources = r.GetAllSources()
     
-    b := builder.New()
+    b := builder.NewWithOptions(builder.Options{})
     db, err := b.Build(sources)
     if err != nil { log.Fatal(err) }
     
-    e := engine.New(db)
+    e := engine.NewWithOptions(db, engine.Options{})
     templates, err := engine.LoadTemplates("./templates/official/")
     if err != nil {
         log.Fatal(err)
@@ -2217,7 +2195,7 @@ only for scratch rule folders where skipping invalid files is intentional.
 ```go
 // GOOD:
 func analyzeProject(path string) error {
-    r := reader.New()
+    r := reader.NewWithOptions(reader.Options{})
     defer func() {
         // Clear loaded sources to free memory
         r.SourceFiles = nil
