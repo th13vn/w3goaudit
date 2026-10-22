@@ -338,7 +338,7 @@ contract Child is Parent {}`,
 			if err := os.WriteFile(childPath, []byte(tc.child), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			r := reader.New()
+			r := reader.NewWithOptions(reader.Options{})
 			sources, err := r.Read(childPath)
 			if err != nil {
 				t.Fatal(err)
@@ -347,7 +347,7 @@ contract Child is Parent {}`,
 			if err := r.ResolveImports(root); err != nil {
 				t.Fatal(err)
 			}
-			db, err := New().Build(r.GetAllSources())
+			db, err := NewWithOptions(Options{}).Build(r.GetAllSources())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -403,7 +403,7 @@ contract TypedTarget {
 		t.Fatal(err)
 	}
 
-	r := reader.New()
+	r := reader.NewWithOptions(reader.Options{})
 	if _, err := r.Read(childPath); err != nil {
 		t.Fatalf("Read child: %v", err)
 	}
@@ -419,7 +419,7 @@ contract TypedTarget {
 			vendorPath = source.Path
 		}
 	}
-	db, err := New().Build(sources)
+	db, err := NewWithOptions(Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -616,13 +616,13 @@ func buildSourceText(t *testing.T, source string) (*types.Database, string) {
 	if err := os.WriteFile(file, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := reader.New()
+	r := reader.NewWithOptions(reader.Options{})
 	sources, err := r.Read(file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	file = sources[0].Path
-	db, err := New().Build(sources)
+	db, err := NewWithOptions(Options{}).Build(sources)
 	if err != nil {
 		t.Fatal(err)
 	}

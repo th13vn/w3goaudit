@@ -26,11 +26,6 @@ type InheritanceBuilder struct {
 	memoIDs      map[string][]string
 }
 
-// NewInheritanceBuilder creates a new inheritance builder
-func NewInheritanceBuilder(db *types.Database) *InheritanceBuilder {
-	return newInheritanceBuilder(db, VerboseLog)
-}
-
 func newInheritanceBuilder(db *types.Database, logf func(string, ...any)) *InheritanceBuilder {
 	return &InheritanceBuilder{
 		db:           db,

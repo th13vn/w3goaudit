@@ -26,32 +26,15 @@ type Builder struct {
 	modifierASTs map[*types.Modifier]*ast.ModifierDefinition // Store modifier AST nodes for processing
 	locators     map[string]*sourceLocator
 	logger       *logging.Logger
-	legacy       bool
 }
 
-// New creates a Builder that preserves the legacy package-global verbose
-// configuration. New code should use NewWithOptions for scan-local logging.
-func New() *Builder {
-	return newBuilder(Options{}, true)
-}
-
-// NewWithOptions creates a Builder with scan-local configuration. A nil logger
-// is treated as disabled and never falls back to package globals.
+// NewWithOptions creates a Builder with scan-local configuration.
 func NewWithOptions(opts Options) *Builder {
-	return newBuilder(opts, false)
-}
-
-func newBuilder(opts Options, legacy bool) *Builder {
 	logger := opts.Logger
-	if logger == nil && !legacy {
+	if logger == nil {
 		logger = logging.Disabled()
 	}
-	var db *types.Database
-	if legacy {
-		db = types.NewDatabase()
-	} else {
-		db = types.NewDatabaseWithOptions(types.DatabaseOptions{Logger: logger})
-	}
+	db := types.NewDatabaseWithOptions(types.DatabaseOptions{Logger: logger})
 	db.ProjectRoot = opts.ProjectRoot
 	db.ScanTarget = opts.ScanTarget
 	db.Diagnostics = append(db.Diagnostics, opts.Diagnostics...)
@@ -61,15 +44,10 @@ func newBuilder(opts Options, legacy bool) *Builder {
 		modifierASTs: make(map[*types.Modifier]*ast.ModifierDefinition),
 		locators:     make(map[string]*sourceLocator),
 		logger:       logger,
-		legacy:       legacy,
 	}
 }
 
 func (b *Builder) logf(format string, args ...any) {
-	if b != nil && b.legacy {
-		VerboseLog(format, args...)
-		return
-	}
 	if b != nil {
 		b.logger.Printf(format, args...)
 	}

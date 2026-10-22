@@ -158,7 +158,7 @@ func TestWorkflowHelperModifierBindingAndPost(t *testing.T) {
 }
 
 func TestWorkflowImportedFreeFunctionAlias(t *testing.T) {
-	db, e := New().Build([]*types.SourceFile{
+	db, e := NewWithOptions(Options{}).Build([]*types.SourceFile{
 		{Path: "/repo/Math.sol", Content: `pragma solidity ^0.8.20; function choose(bool x) pure returns(bool){return x;}`},
 		{Path: "/repo/C.sol", Content: `pragma solidity ^0.8.20; import {choose as picked} from "./Math.sol"; contract C {uint value;function run(bool x) external {if(picked(x))value=1;}}`, ResolvedImports: []string{"/repo/Math.sol"}, ImportBindings: []types.ImportBinding{{ImportPath: "./Math.sol", ResolvedFile: "/repo/Math.sol", Symbols: []types.ImportSymbolBinding{{Symbol: "choose", Alias: "picked"}}}}},
 	})
@@ -258,7 +258,7 @@ func TestWorkflowYulLocalShadowDoesNotReplaceCallerInput(t *testing.T) {
 }
 
 func TestWorkflowNamespaceFreeFunctionImport(t *testing.T) {
-	db, e := New().Build([]*types.SourceFile{
+	db, e := NewWithOptions(Options{}).Build([]*types.SourceFile{
 		{Path: "/repo/Math.sol", Content: `pragma solidity ^0.8.20; function choose(bool x) pure returns(bool){return x;}`},
 		{Path: "/repo/C.sol", Content: `pragma solidity ^0.8.20; import * as M from "./Math.sol"; contract C {uint value;function run(bool x) external {if(M.choose(x))value=1;}}`, ResolvedImports: []string{"/repo/Math.sol"}, ImportBindings: []types.ImportBinding{{ImportPath: "./Math.sol", ResolvedFile: "/repo/Math.sol", UnitAlias: "M"}}},
 	})

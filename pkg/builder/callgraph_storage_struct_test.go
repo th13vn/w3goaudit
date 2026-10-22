@@ -63,14 +63,14 @@ func TestStorageStructUsingImportedAliases(t *testing.T) {
 			if err := os.WriteFile(entry, []byte(src), 0600); err != nil {
 				t.Fatal(err)
 			}
-			r := reader.New()
+			r := reader.NewWithOptions(reader.Options{})
 			if _, err := r.Read(root); err != nil {
 				t.Fatal(err)
 			}
 			if err := r.ResolveImports(root); err != nil {
 				t.Fatal(err)
 			}
-			db, err := New().Build(r.GetAllSources())
+			db, err := NewWithOptions(Options{}).Build(r.GetAllSources())
 			if err != nil {
 				t.Fatal(err)
 			}

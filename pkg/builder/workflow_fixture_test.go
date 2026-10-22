@@ -11,11 +11,11 @@ import (
 func buildWorkflowFixture(t *testing.T, name string) *types.Database {
 	t.Helper()
 	path := filepath.Join("../../test-data/core/workflow-audit", name)
-	sources, err := reader.New().Read(path)
+	sources, err := reader.NewWithOptions(reader.Options{}).Read(path)
 	if err != nil {
 		t.Fatalf("reader.Read(%q): %v", path, err)
 	}
-	db, err := New().Build(sources)
+	db, err := NewWithOptions(Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("Build(%q): %v", path, err)
 	}

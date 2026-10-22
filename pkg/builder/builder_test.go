@@ -17,7 +17,7 @@ import (
 // so contract/function IDs are in absolute-path#Name form.
 func buildFixture(t *testing.T, rel string) *types.Database {
 	t.Helper()
-	r := reader.New()
+	r := reader.NewWithOptions(reader.Options{})
 	sources, err := r.Read(rel)
 	if err != nil {
 		t.Fatalf("reader.Read(%q): %v", rel, err)
@@ -25,7 +25,7 @@ func buildFixture(t *testing.T, rel string) *types.Database {
 	if len(sources) == 0 {
 		t.Fatalf("reader.Read(%q): no sources", rel)
 	}
-	db, err := New().Build(sources)
+	db, err := NewWithOptions(Options{}).Build(sources)
 	if err != nil {
 		t.Fatalf("Build(%q): %v", rel, err)
 	}
@@ -419,7 +419,7 @@ func TestComplexDiamondOverrideAndStateOrder(t *testing.T) {
 // order, no Solidity reversal — this tests the merge primitive in isolation) and
 // asserts the textbook result.
 func TestC3MergeCanonicalClassicExample(t *testing.T) {
-	ib := NewInheritanceBuilder(nil) // c3Merge does not touch the database
+	ib := newInheritanceBuilder(nil, func(string, ...any) {}) // c3Merge does not touch the database
 	lists := [][]string{
 		{"K1", "A", "B", "C", "O"}, // L[K1]
 		{"K2", "D", "B", "E", "O"}, // L[K2]
@@ -436,7 +436,7 @@ func TestC3MergeCanonicalClassicExample(t *testing.T) {
 // TestC3MergeInputUnmutated guards that c3Merge works on copies and does not
 // drain the caller's slices (the old implementation mutated in place).
 func TestC3MergeInputUnmutated(t *testing.T) {
-	ib := NewInheritanceBuilder(nil)
+	ib := newInheritanceBuilder(nil, func(string, ...any) {})
 	first := []string{"B", "A"}
 	lists := [][]string{first, {"C", "A"}, {"B", "C"}}
 	_ = ib.c3Merge(lists)
@@ -886,12 +886,12 @@ func TestBuildIsDeterministic(t *testing.T) {
 	const dir = "../../test-data/core/build-database"
 
 	build := func() []byte {
-		r := reader.New()
+		r := reader.NewWithOptions(reader.Options{})
 		sources, err := r.Read(dir)
 		if err != nil {
 			t.Fatalf("reader.Read(%q): %v", dir, err)
 		}
-		db, err := New().Build(sources)
+		db, err := NewWithOptions(Options{}).Build(sources)
 		if err != nil {
 			t.Fatalf("Build(%q): %v", dir, err)
 		}
@@ -933,11 +933,11 @@ contract Token {
 	}
 
 	build := func() []byte {
-		sources, err := reader.New().Read(dir)
+		sources, err := reader.NewWithOptions(reader.Options{}).Read(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		db, err := New().Build(sources)
+		db, err := NewWithOptions(Options{}).Build(sources)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -13,7 +13,7 @@ import (
 // buildFromSource is a small helper: parse+build a database from one source.
 func buildFromSource(t *testing.T, src string) *types.Database {
 	t.Helper()
-	db, err := New().Build([]*types.SourceFile{{Path: "/tmp/T.sol", Content: src}})
+	db, err := NewWithOptions(Options{}).Build([]*types.SourceFile{{Path: "/tmp/T.sol", Content: src}})
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}

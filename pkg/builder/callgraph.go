@@ -37,11 +37,6 @@ type callGraphSymbolSnapshot struct {
 
 type callGraphSymbolScope map[string]callGraphSymbolSnapshot
 
-// NewCallGraphBuilder creates a new call graph builder
-func NewCallGraphBuilder(db *types.Database) *CallGraphBuilder {
-	return newCallGraphBuilder(db, VerboseLog)
-}
-
 func newCallGraphBuilder(db *types.Database, logf func(string, ...any)) *CallGraphBuilder {
 	return newCallGraphBuilderWithLocators(db, logf, nil)
 }

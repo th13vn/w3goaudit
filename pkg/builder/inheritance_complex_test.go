@@ -29,7 +29,7 @@ func TestGetInheritedFunctionsUsesExactMROAndDerivedOverride(t *testing.T) {
 	db.AddContract(derived)
 	derived.LinearizedBaseIDs = []string{derived.ID, base.ID, grand.ID}
 
-	got := NewInheritanceBuilder(db).GetInheritedFunctions("Derived")
+	got := newInheritanceBuilder(db, func(string, ...any) {}).GetInheritedFunctions("Derived")
 	want := []*types.Function{baseOnly, grandOnly}
 	if len(got) != len(want) {
 		t.Fatalf("inherited functions = %#v, want %#v", got, want)
@@ -45,7 +45,7 @@ func TestGetInheritedFunctionsRejectsAmbiguousContractName(t *testing.T) {
 	db := types.NewDatabase()
 	db.AddContract(&types.Contract{Name: "Derived", SourceFile: "/repo/a/Derived.sol"})
 	db.AddContract(&types.Contract{Name: "Derived", SourceFile: "/repo/b/Derived.sol"})
-	if got := NewInheritanceBuilder(db).GetInheritedFunctions("Derived"); got != nil {
+	if got := newInheritanceBuilder(db, func(string, ...any) {}).GetInheritedFunctions("Derived"); got != nil {
 		t.Fatalf("GetInheritedFunctions returned %#v for ambiguous contract name, want nil", got)
 	}
 }
