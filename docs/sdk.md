@@ -1044,32 +1044,14 @@ templates, err := engine.LoadTemplatesWithOptions(
 
 ---
 
-#### SetLocationSource
+#### Finding locations
 
-```go
-func (e *Engine) SetLocationSource(src LocationSource)
-```
-
-Selects how `Finding.Location` is computed.
-
-| Value | Behavior |
-|---|---|
-| `LocationSourceDefault` | The zero value; resolves to `LocationSourceMatchedNode`. Distinct so `SetLocationSource(LocationSourceVerifier)` means "verifier, explicitly" rather than being indistinguishable from an unset field. |
-| `LocationSourceMatchedNode` *(default)* | Every field of `Location` is derived from the matched AST node's enclosing function/modifier — the dangerous statement. Matches SARIF / Slither / Semgrep conventions. |
-| `LocationSourceVerifier` | `Function`/`Contract` come from the verifier-function context while `File`/`Line` come from the matched node. That combination describes two places at once for an interprocedural match, so a finding could name a function the reported line is not inside. Retained for consumers that index findings by entry point. |
-
-The env var `W3GOAUDIT_LOCATION_FROM_MATCHED_NODE` (`matched`/`1`/`true`, or
-`verifier`/`0`/`false`; the older `WGAUDIT_` spelling is a compatibility alias)
-takes precedence over the API call so CI/scripts can flip the mode without
-touching code. The CLI equivalent is `--location-source matched|verifier`. The
-structured fields on `Finding` (`Reachability`,
-`PrimaryAST`, `EntryPoint`, `Related`) are populated **regardless** of this setting —
-only `Location` itself changes.
+Finding locations always identify the matched AST node. Entry context is carried
+in `Reachability`, `PrimaryAST`, `EntryPoint`, and `Related`.
 
 **Example:**
 ```go
-e := engine.New(db)
-e.SetLocationSource(engine.LocationSourceMatchedNode)
+e := engine.NewWithOptions(db, engine.Options{})
 findings := e.ExecuteAll(templates)
 // findings[i].Location.Function now names the host of the dangerous
 // statement; findings[i].EntryPoint names the auditor-actionable fix site.

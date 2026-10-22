@@ -18,10 +18,9 @@ var extractCmd = &cobra.Command{
 	Long: `Extract specific information from a contract database.
 
 Like the root scan, every subcommand can build the database on the fly from a
-source path, or load a pre-built one with --db. Output defaults to markdown
-(human/LLM-friendly); pass --format=json (or -o file.json) for the
-machine-readable shape. The format is also inferred from the -o extension
-(.md → markdown, .json → json).
+source path, or load a pre-built one with --db. Output defaults to JSON; pass
+--format=md for a human-readable projection. The format is also inferred from
+the -o extension (.md → markdown, .json → json).
 
 Primary commands:
   overview  Contracts, functions, state and coverage

@@ -404,7 +404,6 @@ func TestAuthoritativeWQLDocsUseCanonicalVocabulary(t *testing.T) {
 			"overview.md contains the full report",
 		},
 		"docs/usage.md": {
-			"`--fail-on`, `--location-source`, and `--log`",
 			"All main contracts with their pragma version, stats, Mermaid call graphs, inheritance, entry-point tables",
 			"overview.md contains the full report",
 		},
@@ -621,7 +620,6 @@ func TestAuthoritativeCorrectnessDocsDescribeRelationships(t *testing.T) {
 		},
 		"docs/usage.md": {
 			`(?is)overview\.md.{0,120}all\s+main\s+contracts.{0,120}call\s+graphs`,
-			`(?is)location-source.{0,50}(?:removed|no\s+longer\s+available)`,
 		},
 		"docs/extension-output.md": {
 			`(?s)"signature"\s*:\s*"transfer\(address,uint256\)"`,
