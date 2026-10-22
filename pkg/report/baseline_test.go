@@ -21,9 +21,11 @@ func TestBaselineProvenanceCountsRuntimeTruncation(t *testing.T) {
 }
 
 func TestFindingBaselineCountsNewOccurrences(t *testing.T) {
-	findings := []*engine.Finding{{FindingID: "group", OccurrenceID: "old"}, {FindingID: "group", OccurrenceID: "new"}}
-	if got := CountNewFindings(findings, map[string]bool{"old": true}); got != 1 {
-		t.Fatalf("new=%d", got)
+	p := &ScanProvenance{IdentityVersion: "2"}
+	f := []*engine.Finding{{OccurrenceID: "old"}, {OccurrenceID: "new"}}
+	comparison := CompareFindingBaseline(f, p, &BaselineDocument{Provenance: p, Findings: f[:1]})
+	if len(comparison.New) != 1 || comparison.New[0] != "new" {
+		t.Fatalf("new = %+v", comparison.New)
 	}
 }
 
@@ -51,17 +53,16 @@ func TestBaselineRejectsChangedRulesScopeAndCoverage(t *testing.T) {
 	}
 }
 
-func TestLoadFindingBaselineReadsFindingsJSON(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "findings.json")
-	if err := os.WriteFile(path, []byte(`{"findings":[{"findingId":"g","occurrenceId":"o"}]}`), 0o644); err != nil {
+func TestLoadBaselineDocumentReadsFindingsJSON(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "findings.json")
+	if err := os.WriteFile(file, []byte(`{"findings":[{"findingId":"g","occurrenceId":"o"}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	seen, err := LoadFindingBaseline(path)
+	doc, err := LoadBaselineDocument(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !seen["o"] {
+	if len(doc.Findings) != 1 || doc.Findings[0].OccurrenceID != "o" {
 		t.Fatal("occurrence missing")
 	}
 }

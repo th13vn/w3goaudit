@@ -10,7 +10,7 @@ import (
 )
 
 func TestReportExportsOnlyCanonicalRenderers(t *testing.T) {
-	removed := map[string]bool{"FormatFindingsAsMarkdown": true, "FormatFindingsAsHTML": true, "FormatSummaryMarkdown": true, "FormatOverviewMarkdown": true, "FormatContractReadme": true, "BuildManifest": true}
+	removed := map[string]bool{"FormatFindingsAsMarkdown": true, "FormatFindingsAsHTML": true, "FormatSummaryMarkdown": true, "FormatOverviewMarkdown": true, "FormatContractReadme": true, "BuildManifest": true, "LoadFindingBaseline": true, "CountNewFindings": true}
 	files, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
