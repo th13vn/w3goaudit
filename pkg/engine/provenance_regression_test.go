@@ -186,39 +186,34 @@ query:
 		db   *types.Database
 	}{{"source", db}, {"cache", cached}} {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, mode := range []LocationSource{LocationSourceMatchedNode, LocationSourceVerifier} {
-				eng := NewWithOptions(tc.db, Options{})
-				eng.SetLocationSource(mode)
-				findings := eng.Execute(tmpl)
-				if len(findings) != 1 {
-					t.Fatalf("findings = %d, want 1", len(findings))
-				}
-				f := findings[0]
-				if f.Location.File != helperFile {
-					t.Fatalf("mode %v location = %+v, want caller file %s", mode, f.Location, helperFile)
-				}
-				if mode == LocationSourceMatchedNode && (f.Location.Contract != "Helper" || f.Location.Function != "dispatch") {
-					t.Fatalf("location = %+v, want Helper.dispatch", f.Location)
-				}
-				if mode == LocationSourceVerifier && (f.Location.Contract != "Entry" || f.Location.Function != "execute") {
-					t.Fatalf("legacy identity = %+v", f.Location)
-				}
-				if f.Location.Line != 5 || f.Location.Col != 9 {
-					t.Fatalf("caller span = %+v", f.Location)
-				}
-				content := sources[helperFile]
-				if f.Location.StartByte < 0 || f.Location.EndByte > len(content) || f.Location.EndByte <= f.Location.StartByte {
-					t.Fatalf("invalid byte range: %+v", f.Location)
-				}
-				if got := content[f.Location.StartByte:f.Location.EndByte]; got != "AddressLike.functionCall(target, data)" {
-					t.Fatalf("caller excerpt = %q", got)
-				}
-				if f.PrimaryAST == nil || f.PrimaryAST.Name != "call" || f.EntryPoint == nil || f.EntryPoint.Function != "execute" {
-					t.Fatalf("inner evidence/entry lost: %+v", f)
-				}
-				if f.Reachability == nil || len(f.Reachability.Steps) != 3 || f.Reachability.Steps[2].File != libraryFile {
-					t.Fatalf("inner trace lost: %+v", f.Reachability)
-				}
+			eng := NewWithOptions(tc.db, Options{})
+
+			findings := eng.Execute(tmpl)
+			if len(findings) != 1 {
+				t.Fatalf("findings = %d, want 1", len(findings))
+			}
+			f := findings[0]
+			if f.Location.File != helperFile {
+				t.Fatalf("location = %+v, want caller file %s", f.Location, helperFile)
+			}
+			if f.Location.Contract != "Helper" || f.Location.Function != "dispatch" {
+				t.Fatalf("location = %+v, want Helper.dispatch", f.Location)
+			}
+			if f.Location.Line != 5 || f.Location.Col != 9 {
+				t.Fatalf("caller span = %+v", f.Location)
+			}
+			content := sources[helperFile]
+			if f.Location.StartByte < 0 || f.Location.EndByte > len(content) || f.Location.EndByte <= f.Location.StartByte {
+				t.Fatalf("invalid byte range: %+v", f.Location)
+			}
+			if got := content[f.Location.StartByte:f.Location.EndByte]; got != "AddressLike.functionCall(target, data)" {
+				t.Fatalf("caller excerpt = %q", got)
+			}
+			if f.PrimaryAST == nil || f.PrimaryAST.Name != "call" || f.EntryPoint == nil || f.EntryPoint.Function != "execute" {
+				t.Fatalf("inner evidence/entry lost: %+v", f)
+			}
+			if f.Reachability == nil || len(f.Reachability.Steps) != 3 || f.Reachability.Steps[2].File != libraryFile {
+				t.Fatalf("inner trace lost: %+v", f.Reachability)
 			}
 		})
 	}
@@ -381,7 +376,7 @@ func TestMatchedNodeLocationUsesPrimarySpanAndFinalTraceHost(t *testing.T) {
 			verifierFn := &types.Function{Name: "entry", ContractName: "Derived", SourceFile: "/derived.sol", StartLine: 2}
 			verifierContract := &types.Contract{Name: "Derived", SourceFile: "/derived.sol"}
 			engine := NewWithOptions(types.NewDatabaseWithOptions(types.DatabaseOptions{}), Options{})
-			engine.SetLocationSource(LocationSourceMatchedNode)
+
 			loc := engine.buildLocation(trace, verifierFn, verifierContract, verifierContract.SourceFile)
 
 			if loc.File != tc.finalHost.SourceFile || loc.Contract != tc.finalHost.ContractName || loc.Function != tc.finalHost.Name {

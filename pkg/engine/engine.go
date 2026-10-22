@@ -58,11 +58,6 @@ type Engine struct {
 	// want this capture pay zero cost.
 	match *matchTrace
 
-	// locationOverride is set by SetLocationSource and consulted via
-	// locationSource(); W3GOAUDIT_LOCATION_FROM_MATCHED_NODE takes precedence.
-	// WGAUDIT_LOCATION_FROM_MATCHED_NODE remains a legacy alias.
-	locationOverride LocationSource
-
 	// contractASTContract / contractASTRoot are a SINGLE-slot memo of the
 	// synthetic `decl.contract` AST for the contract currently being processed.
 	// The execute loop handles one contract end-to-end (filter → match → related-
@@ -300,61 +295,7 @@ type EntryRef struct {
 	AuthReasons []string `json:"authReasons,omitempty"`
 }
 
-// LocationSource selects how Finding.Location is computed.
-type LocationSource int
-
-const (
-	// LocationSourceDefault is the zero value and resolves to
-	// LocationSourceMatchedNode. Having a distinct zero value lets
-	// SetLocationSource(LocationSourceVerifier) mean "verifier, explicitly"
-	// rather than being indistinguishable from an unset field.
-	LocationSourceDefault LocationSource = iota
-
-	// LocationSourceVerifier reports Function/Contract from the verifier-function
-	// context (the entry point that started the match) while File/Line come from
-	// the matched AST node.
-	//
-	// That combination describes two different places at once: an interprocedural
-	// finding read `LongPath.userCmd` while pointing at `ProxyCaller.sol:163`, a
-	// line inside a different contract, so jumping to the location landed where the
-	// named function does not exist. Retained for consumers that index findings by
-	// entry point; select with --location-source verifier.
-	LocationSourceVerifier
-
-	// LocationSourceMatchedNode is the DEFAULT. Every Location field describes the
-	// dangerous statement: the precise range from the matched AST node, and host
-	// identity from the final trace hop or enclosing declaration. The entry point is
-	// not lost — it is carried by Finding.EntryPoint (the auditor-actionable "fix
-	// here" hop) and Finding.Reachability. Matches SARIF / Slither / Semgrep
-	// conventions.
-	LocationSourceMatchedNode
-)
-
-// locationSource returns the effective provenance for this scan.
-func (e *Engine) locationSource() LocationSource {
-	// Primary env var matches the tool name; the older WGAUDIT_* name is kept as
-	// a backward-compatible alias.
-	envVal := os.Getenv("W3GOAUDIT_LOCATION_FROM_MATCHED_NODE")
-	if envVal == "" {
-		envVal = os.Getenv("WGAUDIT_LOCATION_FROM_MATCHED_NODE")
-	}
-	switch {
-	case envVal == "1", strings.EqualFold(envVal, "true"), strings.EqualFold(envVal, "matched"):
-		return LocationSourceMatchedNode
-	case envVal == "0", strings.EqualFold(envVal, "false"), strings.EqualFold(envVal, "verifier"):
-		return LocationSourceVerifier
-	}
-	if e.locationOverride != LocationSourceDefault {
-		return e.locationOverride
-	}
-	return LocationSourceMatchedNode
-}
-
-// SetLocationSource overrides the location provenance for this Engine instance.
-// The CLI uses this when --location-source is passed; tests use it directly.
-// LocationSourceDefault restores the default (matched-node). The env var still
-// takes precedence so it can be set in CI without touching code.
-func (e *Engine) SetLocationSource(src LocationSource) { e.locationOverride = src }
+// Finding.Location always identifies the matched AST node.
 
 // newFinding constructs a Finding with metadata propagated from tmpl.Meta.
 // All Engine.executeOn* methods route through this helper so optional fields
@@ -1198,7 +1139,7 @@ func (e *Engine) buildLocation(trace *matchTrace, verifierFn *types.Function, ve
 	if loc, ok := e.libraryCallLocation(trace, verifierFn); ok {
 		return loc
 	}
-	if trace != nil && trace.Primary != nil && e.locationSource() == LocationSourceMatchedNode {
+	if trace != nil && trace.Primary != nil {
 		var hostName, hostContract, hostFile string
 		if len(trace.Chain) > 0 {
 			idx := len(trace.Chain) - 1
@@ -1288,9 +1229,6 @@ func (e *Engine) libraryCallLocation(trace *matchTrace, verifierFn *types.Functi
 	}
 	caller := trace.OuterLibraryFunction
 	loc := Location{File: caller.SourceFile, Contract: caller.ContractName, Function: caller.Name, Line: trace.OuterLibraryCall.StartLine}
-	if e.locationSource() == LocationSourceVerifier && verifierFn != nil {
-		loc.Contract, loc.Function = verifierFn.ContractName, verifierFn.Name
-	}
 	applyNodeSpan(&loc, trace.OuterLibraryCall)
 	return loc, true
 }

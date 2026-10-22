@@ -816,7 +816,7 @@ contract Vault {
 
 // TestVerifierAttributionRemainsAvailable keeps the old shape reachable for any
 // consumer that indexes findings by entry point.
-func TestVerifierAttributionRemainsAvailable(t *testing.T) {
+func TestMatchedNodeAttributionIsCanonical(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 library TransferHelper {
@@ -849,13 +849,13 @@ contract Vault {
 	}
 
 	engine := NewWithOptions(db, Options{})
-	engine.SetLocationSource(LocationSourceVerifier)
+
 	findings := engine.Execute(tmpl)
 	if len(findings) == 0 {
 		t.Fatal("expected a finding")
 	}
-	if findings[0].Location.Function != "withdraw" {
-		t.Errorf("verifier mode Location.Function = %q, want the entry function withdraw",
+	if findings[0].Location.Function != "safeEtherSend" {
+		t.Errorf("matched-node Location.Function = %q, want the matched function safeEtherSend",
 			findings[0].Location.Function)
 	}
 }

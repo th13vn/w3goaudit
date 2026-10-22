@@ -25,13 +25,12 @@ type scanOptions struct {
 	OutputPath      string
 	OutputBaseDir   string
 
-	Severity       string
-	MinSeverity    string
-	LocationSource string
-	BaselinePath   string
-	FailOnNew      bool
-	Include        string
-	Exclude        string
+	Severity     string
+	MinSeverity  string
+	BaselinePath string
+	FailOnNew    bool
+	Include      string
+	Exclude      string
 
 	Verbose                bool
 	HTML                   bool
@@ -79,11 +78,6 @@ func validateScanOptions(opts scanOptions) error {
 	}
 	if opts.MinSeverity != "" && !report.IsKnownSeverity(opts.MinSeverity) {
 		return fmt.Errorf("--min-severity must be one of: critical, high, medium, low, info")
-	}
-	switch opts.LocationSource {
-	case "", "matched", "verifier":
-	default:
-		return fmt.Errorf("--location-source %q: must be \"matched\" (default) or \"verifier\"", opts.LocationSource)
 	}
 	for _, severity := range splitGlobs(opts.Severity) {
 		if !report.IsKnownSeverity(severity) {
@@ -238,9 +232,6 @@ func executeScan(raw scanOptions) error {
 	progressTo(opts.Stdout, "Scanning", fmt.Sprintf("%d templates (%s)", len(templates), templateSource), "")
 
 	e := engine.NewWithOptions(db, engine.Options{Logger: logger})
-	if opts.LocationSource == "verifier" {
-		e.SetLocationSource(engine.LocationSourceVerifier)
-	}
 	findings, err := filterFindingsWithOptions(e.ExecuteAll(templates), findingFilterOptions{
 		Severity:    opts.Severity,
 		MinSeverity: opts.MinSeverity,
@@ -252,7 +243,7 @@ func executeScan(raw scanOptions) error {
 	}
 	report.AssignFindingFingerprintsFromDatabase(findings, db)
 	tool := report.ToolMeta{Name: "w3goaudit", Version: Version}
-	provenance := report.BuildScanProvenance(db, tool, report.RuleSetDigest(templates), strings.Join([]string{opts.Severity, opts.MinSeverity, opts.Include, opts.Exclude, opts.LocationSource}, "|"))
+	provenance := report.BuildScanProvenance(db, tool, report.RuleSetDigest(templates), strings.Join([]string{opts.Severity, opts.MinSeverity, opts.Include, opts.Exclude}, "|"))
 	var policyErr error
 	if opts.BaselinePath != "" {
 		baseline, err := report.LoadBaselineDocument(opts.BaselinePath)
