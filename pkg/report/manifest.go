@@ -15,7 +15,6 @@ type ManifestJSON struct {
 	SchemaVersion    string           `json:"schemaVersion"`
 	Tool             ToolMeta         `json:"tool"`
 	GeneratedAt      time.Time        `json:"generatedAt"`
-	Target           string           `json:"target,omitempty"`
 	ProjectRoot      string           `json:"projectRoot,omitempty"`
 	ScanTarget       string           `json:"scanTarget,omitempty"`
 	AnalysisComplete bool             `json:"analysisComplete"`
@@ -39,19 +38,14 @@ type ManifestStats struct {
 
 // ManifestFiles lists the result-folder artifacts by relative path.
 type ManifestFiles struct {
-	Audit    string `json:"audit"`
-	Readme   string `json:"readme"`
-	Summary  string `json:"summary"`
-	Findings string `json:"findings"`
-	Overview string `json:"overview"`
-	Sarif    string `json:"sarif"`
-	Log      string `json:"log"`
+	Audit  string `json:"audit"`
+	Readme string `json:"readme"`
+	Sarif  string `json:"sarif"`
+	Log    string `json:"log"`
 	// OverviewHTML and FindingsHTML are present only when BundleOptions.HTML
 	// caused those optional artifacts to be emitted.
-	OverviewHTML string `json:"overviewHtml,omitempty"`
-	FindingsHTML string `json:"findingsHtml,omitempty"`
-	AuditHTML    string `json:"auditHtml,omitempty"`
-	Data         struct {
+	AuditHTML string `json:"auditHtml,omitempty"`
+	Data      struct {
 		Findings      string `json:"findings"`
 		Overview      string `json:"overview"`
 		Diagnostics   string `json:"diagnostics"`
@@ -119,7 +113,6 @@ func BuildManifestAt(now time.Time, tool ToolMeta, summary *SummaryReport, findi
 		SchemaVersion:    SchemaVersion,
 		Tool:             tool,
 		GeneratedAt:      now.UTC(),
-		Target:           selectedTarget,
 		ProjectRoot:      projectRoot,
 		ScanTarget:       selectedTarget,
 		AnalysisComplete: complete,
@@ -140,9 +133,6 @@ func BuildManifestAt(now time.Time, tool ToolMeta, summary *SummaryReport, findi
 	}
 	m.Files.Readme = "README.md"
 	m.Files.Audit = "audit.md"
-	m.Files.Summary = "audit.md"
-	m.Files.Findings = "audit.md"
-	m.Files.Overview = "audit.md"
 	m.Files.Sarif = "results.sarif"
 	m.Files.Log = "run.log"
 	m.Files.Data.Findings = "data/findings.json"
@@ -158,8 +148,6 @@ func BuildManifestAt(now time.Time, tool ToolMeta, summary *SummaryReport, findi
 	m.Files.Data.Workflows = "data/workflows.json"
 	if html {
 		m.Files.AuditHTML = "audit.html"
-		m.Files.OverviewHTML = "audit.html"
-		m.Files.FindingsHTML = "audit.html"
 	}
 	return m
 }

@@ -154,17 +154,11 @@ func TestManifestCanonicalPaths(t *testing.T) {
 	if m.Files.Audit != "audit.md" || m.Files.AuditHTML != "audit.html" {
 		t.Fatalf("canonical files = %#v", m.Files)
 	}
-	if m.Files.Summary != "audit.md" || m.Files.Overview != "audit.md" || m.Files.Findings != "audit.md" {
-		t.Fatalf("Markdown compatibility aliases = %#v", m.Files)
-	}
-	if m.Files.OverviewHTML != "audit.html" || m.Files.FindingsHTML != "audit.html" {
-		t.Fatalf("HTML compatibility aliases = %#v", m.Files)
-	}
 	if len(m.Contracts) != 1 || m.Contracts[0].Report != idx.refs[0].Report {
 		t.Fatalf("canonical contract report = %#v", m.Contracts)
 	}
 	withoutHTML := BuildManifestAt(time.Unix(0, 0), ToolMeta{Name: "w3goaudit"}, summary, nil, idx.refs, nil, false)
-	if withoutHTML.Files.AuditHTML != "" || withoutHTML.Files.OverviewHTML != "" || withoutHTML.Files.FindingsHTML != "" {
+	if withoutHTML.Files.AuditHTML != "" {
 		t.Fatalf("HTML indexed when disabled = %#v", withoutHTML.Files)
 	}
 }

@@ -98,7 +98,7 @@ func TestFormatAuditHTMLViaBundleConsolidatesAndEscapesEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest := string(manifestBytes)
-	for _, want := range []string{`"auditHtml": "audit.html"`, `"overviewHtml": "audit.html"`, `"findingsHtml": "audit.html"`} {
+	for _, want := range []string{`"auditHtml": "audit.html"`} {
 		if !strings.Contains(manifest, want) {
 			t.Fatalf("HTML manifest alias missing %s:\n%s", want, manifest)
 		}

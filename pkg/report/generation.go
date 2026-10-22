@@ -38,7 +38,7 @@ func publishBundleGeneration(stage, target string) error {
 	}
 	if hadPrevious {
 		entries, _ := os.ReadDir(backup)
-		managed := map[string]bool{"README.md": true, "audit.md": true, "audit.html": true, "results.sarif": true, "data": true, "contracts": true, "summary.md": true, "overview.md": true, "findings.md": true, "overview.html": true, "findings.html": true, "corpus": true}
+		managed := map[string]bool{"README.md": true, "audit.md": true, "audit.html": true, "results.sarif": true, "run.log": true, "data": true, "contracts": true, "corpus": true, "summary.md": true, "overview.md": true, "findings.md": true, "overview.html": true, "findings.html": true}
 		for _, entry := range entries {
 			if managed[entry.Name()] {
 				continue

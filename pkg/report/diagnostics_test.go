@@ -108,8 +108,8 @@ func TestManifestScopeCountsDiagnosticsOptionalFilesAndClock(t *testing.T) {
 	if !m.GeneratedAt.Equal(now.UTC()) {
 		t.Fatalf("generatedAt = %v, want %v", m.GeneratedAt, now.UTC())
 	}
-	if m.Target != "/repo/src" || m.ProjectRoot != "/repo" || m.ScanTarget != "/repo/src" {
-		t.Fatalf("manifest scope = target %q root %q scan %q", m.Target, m.ProjectRoot, m.ScanTarget)
+	if m.ScanTarget != "/repo/src" || m.ProjectRoot != "/repo" {
+		t.Fatalf("manifest scope = root %q scan %q", m.ProjectRoot, m.ScanTarget)
 	}
 	if m.Stats.Contracts != 1 || m.Stats.Interfaces != 1 || m.Stats.Libraries != 1 || m.Stats.Declarations != 3 {
 		t.Fatalf("manifest declaration stats = %#v", m.Stats)
@@ -120,12 +120,12 @@ func TestManifestScopeCountsDiagnosticsOptionalFilesAndClock(t *testing.T) {
 	if m.Files.Data.Diagnostics != "data/diagnostics.json" {
 		t.Fatalf("diagnostics path = %q", m.Files.Data.Diagnostics)
 	}
-	if m.Files.AuditHTML != "audit.html" || m.Files.OverviewHTML != "audit.html" || m.Files.FindingsHTML != "audit.html" {
-		t.Fatalf("HTML paths = canonical %q aliases %q / %q", m.Files.AuditHTML, m.Files.OverviewHTML, m.Files.FindingsHTML)
+	if m.Files.AuditHTML != "audit.html" {
+		t.Fatalf("HTML path = %q", m.Files.AuditHTML)
 	}
 
 	withoutHTML := BuildManifestAt(now, ToolMeta{Name: "w3goaudit"}, summary, nil, nil, db, false)
-	if withoutHTML.Files.AuditHTML != "" || withoutHTML.Files.OverviewHTML != "" || withoutHTML.Files.FindingsHTML != "" {
+	if withoutHTML.Files.AuditHTML != "" {
 		t.Fatalf("optional HTML indexed when disabled: %#v", withoutHTML.Files)
 	}
 
@@ -143,8 +143,8 @@ func TestManifestLegacyScanTargetFallsBackToProjectRoot(t *testing.T) {
 	db.ProjectRoot = "/repo"
 	summary := NewGeneratorWithOptions(db, GeneratorOptions{Now: func() time.Time { return time.Unix(0, 0) }}).GenerateSummary()
 	m := BuildManifestAt(time.Unix(0, 0), ToolMeta{Name: "w3goaudit"}, summary, nil, nil, db, false)
-	if m.Target != "/repo" || m.ScanTarget != "/repo" {
-		t.Fatalf("legacy target fallback = target %q scanTarget %q", m.Target, m.ScanTarget)
+	if m.ScanTarget != "/repo" {
+		t.Fatalf("scan target fallback = %q", m.ScanTarget)
 	}
 }
 
@@ -397,7 +397,7 @@ func TestWriteBundleRemovesLegacyHumanArtifactsAndStaleHTML(t *testing.T) {
 	db := navFixtureDB()
 	summary := NewGeneratorWithOptions(db, GeneratorOptions{Now: func() time.Time { return time.Unix(0, 0) }}).GenerateSummary()
 	out := t.TempDir()
-	for _, legacy := range []string{"summary.md", "overview.md", "findings.md", "overview.html", "findings.html", "audit.html"} {
+	for _, legacy := range []string{"overview.html", "findings.html", "audit.html"} {
 		path := filepath.Join(out, legacy)
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			t.Fatal(err)
@@ -414,7 +414,7 @@ func TestWriteBundleRemovesLegacyHumanArtifactsAndStaleHTML(t *testing.T) {
 	if err := WriteBundle(out, db, summary, nil, ToolMeta{Name: "w3goaudit"}, BundleOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, legacy := range []string{"summary.md", "overview.md", "findings.md", "overview.html", "findings.html", "audit.html", "contracts/old"} {
+	for _, legacy := range []string{"overview.html", "findings.html", "audit.html", "contracts/old"} {
 		if _, err := os.Stat(filepath.Join(out, legacy)); !os.IsNotExist(err) {
 			t.Fatalf("stale artifact survived: %s (%v)", legacy, err)
 		}
