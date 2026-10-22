@@ -3,33 +3,41 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/spf13/cobra"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/th13vn/w3goaudit/pkg/builder"
-	"github.com/th13vn/w3goaudit/pkg/reader"
 	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
-func TestExtractHelpHasFourCanonicalCommandsAndLegacyCompatibility(t *testing.T) {
+func TestExtractHelpListsOnlyCanonicalCommands(t *testing.T) {
 	var out bytes.Buffer
 	extractCmd.SetOut(&out)
 	defer extractCmd.SetOut(nil)
 	if err := extractCmd.Help(); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"overview", "source", "evidence", "diff"} {
+	want := []string{"overview", "source", "evidence", "diff"}
+	for _, name := range want {
 		if !strings.Contains(out.String(), name) {
-			t.Fatal(name)
+			t.Fatalf("help missing canonical command %q: %s", name, out.String())
 		}
 	}
-	for _, cmd := range []*cobra.Command{extractMainCmd, extractEntryCmd, extractInheritanceCmd, extractStatevarCmd, extractSelectorCmd, extractWorkflowCmd, extractBundleCmd, extractContextCmd, extractInvolveCmd} {
-		if !cmd.Hidden || cmd.Deprecated == "" {
-			t.Fatalf("legacy %s is still primary", cmd.Name())
+	for _, name := range []string{"main", "entry", "inheritance", "statevar", "selector", "involve", "workflow", "bundle", "context"} {
+		if strings.Contains(out.String(), "\n  "+name+" ") {
+			t.Fatalf("help exposes removed command %q: %s", name, out.String())
+		}
+	}
+}
+
+func TestRemovedExtractCommandsAreUnknown(t *testing.T) {
+	for _, name := range []string{"main", "entry", "inheritance", "statevar", "selector", "involve", "workflow", "bundle", "context"} {
+		for _, cmd := range extractCmd.Commands() {
+			if cmd.Name() == name {
+				t.Fatalf("removed command %q still registered", name)
+			}
 		}
 	}
 }
@@ -66,87 +74,6 @@ func TestExtractResolutionAcceptsExactIDsAndQualifiers(t *testing.T) {
 	fn, contract, err = resolveFunctionQuery(db, "Token.run()", "/a/Token.sol#Token")
 	if err != nil || fn == nil || contract == nil || contract.SourceFile != "/a/Token.sol" {
 		t.Fatalf("qualified fn=%v contract=%v err=%v", fn, contract, err)
-	}
-}
-
-func TestExtractInheritedContextUsesExactBaseIdentity(t *testing.T) {
-	db := types.NewDatabase()
-	wrong := &types.Contract{
-		ID: "/a/Base.sol#Base", Name: "Base", SourceFile: "/a/Base.sol", Kind: types.ContractKindContract,
-		StateVariables: []*types.StateVariable{{Name: "wrong", TypeName: "uint256"}},
-	}
-	right := &types.Contract{
-		ID: "/z/Base.sol#Base", Name: "Base", SourceFile: "/z/Base.sol", Kind: types.ContractKindContract,
-		StateVariables: []*types.StateVariable{{Name: "right", TypeName: "address"}},
-	}
-	vault := &types.Contract{
-		ID: "/z/Vault.sol#Vault", Name: "Vault", SourceFile: "/z/Vault.sol", Kind: types.ContractKindContract,
-		LinearizedBases:   []string{"Vault", "Base"},
-		LinearizedBaseIDs: []string{"/z/Vault.sol#Vault", "/z/Base.sol#Base"},
-		Functions: []*types.Function{{
-			Name: "run", Selector: "run()", ContractName: "Vault", SourceFile: "/z/Vault.sol",
-		}},
-	}
-	db.AddContract(wrong)
-	db.AddContract(right)
-	db.AddContract(vault)
-
-	bundle := buildBundle(db, vault, vault.Functions[0])
-	if len(bundle.StateVars) != 1 || bundle.StateVars[0].Name != "right" {
-		t.Fatalf("state variables = %#v, want exact /z/Base.sol base", bundle.StateVars)
-	}
-	if len(bundle.Inheritance) != 2 || bundle.Inheritance[1].Kind != string(right.Kind) {
-		t.Fatalf("inheritance = %#v, want exact /z/Base.sol base kind", bundle.Inheritance)
-	}
-}
-
-func TestExtractInheritanceAndBundleDoNotZipDisplayAndExactMRO(t *testing.T) {
-	db := types.NewDatabase()
-	base := &types.Contract{
-		Name:       "Base",
-		SourceFile: "/repo/Base.sol",
-		Kind:       types.ContractKindLibrary,
-	}
-	derived := &types.Contract{
-		Name:              "Derived",
-		SourceFile:        "/repo/Derived.sol",
-		Kind:              types.ContractKindContract,
-		LinearizedBases:   []string{"Derived", "MissingBase", "Base"},
-		InheritanceWeight: 3,
-		Functions: []*types.Function{{
-			Name: "run", Selector: "run()", ContractName: "Derived", SourceFile: "/repo/Derived.sol",
-		}},
-	}
-	db.AddContract(base)
-	db.AddContract(derived)
-	derived.LinearizedBaseIDs = []string{derived.ID, base.ID}
-
-	chain := make([]InheritanceEntry, 0, len(derived.LinearizedBases))
-	for i, baseName := range derived.LinearizedBases {
-		kind := "unknown"
-		if resolved := linearizedContractAt(db, derived, i); resolved != nil {
-			kind = string(resolved.Kind)
-		}
-		chain = append(chain, InheritanceEntry{Order: i + 1, Name: baseName, Kind: kind})
-	}
-	wantKinds := []string{string(types.ContractKindContract), "unknown", string(types.ContractKindLibrary)}
-	if len(chain) != len(wantKinds) {
-		t.Fatalf("inheritance chain = %#v, want %d entries", chain, len(wantKinds))
-	}
-	for i, want := range wantKinds {
-		if chain[i].Kind != want {
-			t.Errorf("inheritance[%d] = %#v, want kind %q", i, chain[i], want)
-		}
-	}
-
-	bundle := buildBundle(db, derived, derived.Functions[0])
-	if len(bundle.Inheritance) != len(wantKinds) {
-		t.Fatalf("bundle inheritance = %#v, want %d entries", bundle.Inheritance, len(wantKinds))
-	}
-	for i, want := range wantKinds {
-		if bundle.Inheritance[i].Kind != want {
-			t.Errorf("bundle inheritance[%d] = %#v, want kind %q", i, bundle.Inheritance[i], want)
-		}
 	}
 }
 
@@ -252,100 +179,5 @@ func TestExtractDiffUsesNormalizedExactContractAndFunctionIdentities(t *testing.
 	}
 	if !reflect.DeepEqual(got.Changed, wantChanged) {
 		t.Fatalf("changed = %#v, want %#v", got.Changed, wantChanged)
-	}
-}
-
-// The extract subcommands read a built database and slice it by contract,
-// entrypoint, inheritance, and call context. These tests build that database
-// from the canonical extract fixture and assert the structure the commands
-// depend on, exercising the real findContract / findFunction helpers.
-const vaultFixture = "../../test-data/core/extract/defi-vault.sol"
-
-func buildVaultDB(t *testing.T) *types.Database {
-	t.Helper()
-	sources, err := reader.New().Read(vaultFixture)
-	if err != nil {
-		t.Fatalf("reader.Read(%q): %v", vaultFixture, err)
-	}
-	db, err := builder.New().Build(sources)
-	if err != nil {
-		t.Fatalf("builder.Build(%q): %v", vaultFixture, err)
-	}
-	return db
-}
-
-func TestExtractFindContract(t *testing.T) {
-	db := buildVaultDB(t)
-
-	c := findContract(db, "DeFiVault")
-	if c == nil {
-		t.Fatal("findContract(DeFiVault) = nil; want the vault contract")
-	}
-	if c.Name != "DeFiVault" {
-		t.Errorf("contract name = %q; want DeFiVault", c.Name)
-	}
-	// findContract is case-insensitive — the extract CLI relies on this.
-	if findContract(db, "defivault") == nil {
-		t.Error("findContract(defivault) = nil; want case-insensitive match")
-	}
-	if findContract(db, "NoSuchContract") != nil {
-		t.Error("findContract(NoSuchContract) = non-nil; want nil")
-	}
-	// The secondary contract in the fixture is present too.
-	if findContract(db, "VaultToken") == nil {
-		t.Error("findContract(VaultToken) = nil; want the secondary contract")
-	}
-}
-
-func TestExtractInheritanceLinearization(t *testing.T) {
-	db := buildVaultDB(t)
-	c := findContract(db, "DeFiVault")
-	if c == nil {
-		t.Fatal("DeFiVault not found")
-	}
-	// C3 order is [MostDerived, ..., MostBase]; the vault must lead.
-	if len(c.LinearizedBases) == 0 || c.LinearizedBases[0] != "DeFiVault" {
-		t.Fatalf("LinearizedBases = %v; want it to start with DeFiVault", c.LinearizedBases)
-	}
-	got := make(map[string]bool, len(c.LinearizedBases))
-	for _, b := range c.LinearizedBases {
-		got[b] = true
-	}
-	// DeFiVault is Ownable, ReentrancyGuard, Pausable; Pausable/Ownable -> Context.
-	for _, want := range []string{"Ownable", "ReentrancyGuard", "Pausable", "Context"} {
-		if !got[want] {
-			t.Errorf("LinearizedBases %v missing ancestor %q", c.LinearizedBases, want)
-		}
-	}
-}
-
-func TestExtractEntryPoints(t *testing.T) {
-	db := buildVaultDB(t)
-
-	// Public/external entry points the `extract entry` command surfaces.
-	for _, name := range []string{"withdraw", "deposit", "depositFor", "withdrawETH", "safeWithdraw"} {
-		fn, c := findFunction(db, name, "DeFiVault")
-		if fn == nil {
-			t.Errorf("findFunction(%q, DeFiVault) = nil; want the function", name)
-			continue
-		}
-		if c.Name != "DeFiVault" {
-			t.Errorf("%q resolved to contract %q; want DeFiVault", name, c.Name)
-		}
-		if !fn.IsEntrypoint() {
-			t.Errorf("%q IsEntrypoint() = false; want true (it is external)", name)
-		}
-	}
-
-	// The vault exposes a non-trivial entrypoint surface.
-	c := findContract(db, "DeFiVault")
-	entries := 0
-	for _, fn := range c.Functions {
-		if fn.IsEntrypoint() {
-			entries++
-		}
-	}
-	if entries < 5 {
-		t.Errorf("DeFiVault entrypoint count = %d; want >= 5", entries)
 	}
 }
