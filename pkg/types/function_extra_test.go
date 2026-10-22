@@ -828,6 +828,8 @@ func TestForwardedOwnerOfIsSelfScopingNotAccessControl(t *testing.T) {
 
 	withdrawFn := &Function{
 		Name:         "_withdraw",
+		SourceFile:   "/Vault.sol",
+		Selector:     "_withdraw(address,uint256,address)",
 		ContractName: "Vault",
 		Visibility:   VisibilityInternal,
 		Parameters:   []*Parameter{{Name: "caller"}, {Name: "tokenId"}, {Name: "receiver"}},
@@ -855,6 +857,8 @@ func TestForwardedOwnerOfIsSelfScopingNotAccessControl(t *testing.T) {
 
 	redeemFn := &Function{
 		Name:         "redeemETH",
+		SourceFile:   "/Vault.sol",
+		Selector:     "redeemETH(uint256,address)",
 		ContractName: "Vault",
 		Visibility:   VisibilityExternal,
 		Parameters:   []*Parameter{{Name: "tokenId"}, {Name: "receiver"}},
@@ -864,12 +868,13 @@ func TestForwardedOwnerOfIsSelfScopingNotAccessControl(t *testing.T) {
 			CallType: CallTypeInternal,
 			// Resolution stores the full selector, not the bare name — the auth
 			// descent must still resolve it to the `_withdraw` function.
-			ResolvedContract: "Vault",
-			ResolvedFunction: "_withdraw(address,uint256,address)",
+			ResolvedContract:   "Vault",
+			ResolvedContractID: "/Vault.sol#Vault",
+			ResolvedFunction:   "_withdraw(address,uint256,address)",
 		}},
 	}
 
-	vault := &Contract{Name: "Vault", Functions: []*Function{redeemFn, withdrawFn}}
+	vault := &Contract{Name: "Vault", SourceFile: "/Vault.sol", Functions: []*Function{redeemFn, withdrawFn}}
 	db.AddContract(vault)
 
 	if redeemFn.IsAccessControlled(db) {

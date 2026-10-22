@@ -1570,10 +1570,6 @@ func (f *Function) resolveInternalCallee(db *Database, call *FunctionCall) *Func
 	// Fallback: statically resolved contract.
 	if call.ResolvedFunction != "" {
 		targetContract := db.GetContractByID(call.ResolvedContractID)
-		if targetContract == nil && call.ResolvedContract != "" {
-			// Compatibility for caches written before ResolvedContractID.
-			targetContract = db.ResolveContractName(call.ResolvedContract, f.SourceFile)
-		}
 		if targetContract != nil {
 			for _, targetFn := range targetContract.Functions {
 				if calleeNameMatches(targetFn, call, call.ResolvedFunction) {
@@ -1700,12 +1696,6 @@ func contractHierarchyContains(db *Database, mainContract *Contract, fn *Functio
 		}
 		return false
 	}
-	// Compatibility for old/synthetic functions without SourceFile.
-	for _, contract := range db.LinearizedContracts(mainContract) {
-		if contract != nil && contract.Name == fn.ContractName {
-			return true
-		}
-	}
 	return false
 }
 
@@ -1738,9 +1728,7 @@ func calleeNameMatches(fn *Function, call *FunctionCall, resolved string) bool {
 		if fn.Selector != "" {
 			return fn.Selector == resolved
 		}
-		// Compatibility for synthetic/legacy functions whose selector was never
-		// materialized. Newly built functions always take the exact branch above.
-		return fn.Name == bareFuncName(resolved)
+		return false
 	}
 	if call != nil && call.ArgCount >= 0 && len(fn.Parameters) != call.ArgCount {
 		return false

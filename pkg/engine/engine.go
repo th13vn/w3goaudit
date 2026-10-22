@@ -1544,11 +1544,6 @@ func (e *Engine) lookupFunctionWithContractByID(funcID string) (*types.Function,
 
 	// Find the contract
 	contract := e.db.GetContractByID(types.MakeContractID(filePath, contractName))
-	if contract == nil && filePath == "" {
-		// Compatibility for legacy/non-qualified IDs only. A qualified ID that
-		// misses must not silently bind to a same-named contract in another file.
-		contract = e.db.GetContractByName(contractName)
-	}
 	if contract == nil {
 		return nil, nil
 	}
