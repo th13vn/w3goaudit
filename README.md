@@ -41,7 +41,7 @@ w3goaudit build ./contracts/ -o database.json
 # Canonical extract commands
 w3goaudit extract overview ./contracts/ --format=json
 w3goaudit extract source withdraw --db database.json --format=json
-w3goaudit extract evidence --function /abs/Vault.sol#Vault.withdraw(uint256) --db database.json --format=json
+w3goaudit extract evidence --function "/abs/Vault.sol#Vault.withdraw(uint256)" --db database.json --format=json
 w3goaudit extract diff --db1 old.json --db2 new.json --format=json
 ```
 
@@ -326,13 +326,13 @@ w3goaudit --update
 # Canonical extracts. JSON is the default machine format.
 w3goaudit extract overview ./contracts/ --format=json
 w3goaudit extract source withdraw ./contracts/ --format=json
-w3goaudit extract evidence --function /abs/Vault.sol#Vault.withdraw(uint256) --db db.json --format=json
+w3goaudit extract evidence --function "/abs/Vault.sol#Vault.withdraw(uint256)" --db db.json --format=json
 
 # Build once and reuse the database across extracts
 w3goaudit build ./contracts/ -o db.json
 w3goaudit extract overview --db db.json --format=json
 w3goaudit extract source withdraw --db db.json --format=json
-w3goaudit extract evidence --function /abs/Vault.sol#Vault.withdraw(uint256) --db db.json --format=json
+w3goaudit extract evidence --function "/abs/Vault.sol#Vault.withdraw(uint256)" --db db.json --format=json
 w3goaudit extract diff --db1 old.json --db2 new.json
 
 # Shell completion

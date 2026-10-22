@@ -414,7 +414,7 @@ The supported extract commands are overview, source, evidence, and diff. JSON is
 ```bash
 w3goaudit extract overview ./contracts/ --format=json
 w3goaudit extract source withdraw --db database.json --format=json
-w3goaudit extract evidence --function /abs/Vault.sol#Vault.withdraw(uint256) --db database.json --format=json
+w3goaudit extract evidence --function "/abs/Vault.sol#Vault.withdraw(uint256)" --db database.json --format=json
 w3goaudit extract diff --db1 old.json --db2 new.json --format=json
 ```
 
