@@ -1402,7 +1402,7 @@ only `Database.SourceFiles[path].Content`. Missing snapshots require rebuilding 
 
 ### report.Generator
 
-#### NewGenerator
+#### NewGeneratorWithOptions
 
 ```go
 func NewGeneratorWithOptions(db *types.Database, opts GeneratorOptions) *Generator

@@ -59,9 +59,8 @@ func TestCallGraphCalleesAndCallers(t *testing.T) {
 	}
 }
 
-// TestCallGraphPrefixLookupAcceptsBareName pins the documented fallback: a lookup
-// without the argument list still finds the full-signature key.
-func TestCallGraphPrefixLookupAcceptsBareName(t *testing.T) {
+// Bare names must not select overloads or full-signature keys.
+func TestCallGraphLookupRejectsBareName(t *testing.T) {
 	cg := newTestCallGraph()
 
 	if got := cg.GetCallees("/p.sol#C.b"); len(got) != 0 {
