@@ -695,7 +695,7 @@ func normalizeRule(r *Rule) {
 // blocks operate at different layers:
 //
 //   - filter:  function/contract-level predicates only (modifier, extends,
-//     func_name, visibility_filter, mutability_filter, has_guard,
+//     func_name, visibility, mutability, has_guard,
 //     has_param, version, preset).
 //   - match:   AST node predicates only (kind, name, contains, sequence,
 //     inside, args, tainted_from, left/right, attr, operator,
@@ -1226,7 +1226,7 @@ func validateRegexes(r *Rule) error {
 
 // Closed sets for value-level validation. A typo in any of these previously
 // loaded cleanly and then silently matched nothing (tainted_from) or excluded
-// everything (visibility_filter/mutability_filter) at scan time.
+// everything (visibility/mutability) at scan time.
 var (
 	validTaintSources = map[string]bool{
 		"parameter": true, "state_var": true, "local_var": true, "sender": true,

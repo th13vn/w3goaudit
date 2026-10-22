@@ -174,10 +174,7 @@ type Finding struct {
 // Provenance depends on the LocationSource setting. With
 // LocationSourceMatchedNode (set via W3GOAUDIT_LOCATION_FROM_MATCHED_NODE=1 or
 // --location-source matched), every field is derived from the matched AST
-// node — the dangerous statement. With LocationSourceVerifier (the legacy
-// mode), Function/Contract come from
-// the verifier-function context while Line comes from the matched node, which
-// can be inconsistent across interprocedural matches.
+// node, the dangerous statement.
 type Location struct {
 	File     string `json:"file"`
 	Contract string `json:"contract,omitempty"`
@@ -1132,8 +1129,7 @@ func (e *Engine) matchContractWithTrace(contract *types.Contract, rule Rule) (*m
 // buildLocation chooses the Finding.Location fields based on the active
 // LocationSource. With LocationSourceMatchedNode, the precise range comes from
 // the matched AST node and host identity prefers the final trace hop; with
-// LocationSourceVerifier (the legacy mode) the function/contract come from
-// the verifier-function context. A resolved library call is promoted using its
+// The function and contract come from the matched host. A resolved library call is promoted using its
 // exact caller file and span.
 func (e *Engine) buildLocation(trace *matchTrace, verifierFn *types.Function, verifierContract *types.Contract, fallbackFile string) Location {
 	if loc, ok := e.libraryCallLocation(trace, verifierFn); ok {
@@ -1209,8 +1205,7 @@ func (e *Engine) buildLocation(trace *matchTrace, verifierFn *types.Function, ve
 		// ENTRY function's file produced a location that does not exist: real scans
 		// pointed at line 185 of a 112-line OpenZeppelin UUPSUpgradeable.sol because
 		// the delegatecall is really in AddressUpgradeable.sol. Function and Contract
-		// stay verifier-derived, which is the documented LocationSourceVerifier
-		// contract; only the file is corrected so the pair is coherent and the
+		// The file follows the primary node so the pair is coherent and the
 		// finding can be opened. buildContractLocation already did this.
 		if primaryFile := e.primaryNodeFile(trace); primaryFile != "" {
 			loc.File = primaryFile

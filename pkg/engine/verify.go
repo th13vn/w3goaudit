@@ -2419,8 +2419,8 @@ func (e *Engine) matchesAnyContextRule(fn *types.Function, contract *types.Contr
 }
 
 // IsContextOnly returns true if rule only contains context-level checks
-// (modifier, extends, version, preset, func_name, visibility_filter,
-// mutability_filter, has_guard, has_param, regex)
+// (modifier, extends, version, preset, func_name, visibility,
+// mutability, has_guard, has_param, regex)
 func (r *Rule) IsContextOnly() bool {
 	return ruleHasContextFields(*r) && !ruleHasASTFields(*r)
 }
