@@ -324,10 +324,7 @@ func TestLegacyFixedClockBundleDoesNotMutateDatabase(t *testing.T) {
 	}
 }
 
-func TestExplicitProjectRootsDoNotUseLegacyGlobal(t *testing.T) {
-	SetReportProjectRoot("/legacy/wrong")
-	t.Cleanup(func() { SetReportProjectRoot("") })
-
+func TestExplicitProjectRootsRemainIsolated(t *testing.T) {
 	leftDB, rightDB := types.NewDatabaseWithOptions(types.DatabaseOptions{}), types.NewDatabaseWithOptions(types.DatabaseOptions{})
 	leftDB.ProjectRoot, rightDB.ProjectRoot = "/left", "/right"
 	leftFinding := []*engine.Finding{{

@@ -284,11 +284,8 @@ func TestSarifLineFloor(t *testing.T) {
 }
 
 func TestFormatFindingsAsMarkdown(t *testing.T) {
-	// Make finding paths relative to the report root.
-	SetReportProjectRoot("/repo")
-	t.Cleanup(func() { SetReportProjectRoot("") })
-
 	db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+	db.ProjectRoot = "/repo"
 	md := FormatFindingsAsMarkdown(sampleFindings(), db)
 
 	wantContains := []string{

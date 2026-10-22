@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
 
 	"github.com/th13vn/w3goaudit/pkg/engine"
 	"github.com/th13vn/w3goaudit/pkg/types"
@@ -339,32 +338,9 @@ func formatLocation(projectRoot string, f *engine.Finding) string {
 	return location
 }
 
-var (
-	reportProjectRootMu sync.RWMutex
-	reportProjectRoot   string
-)
-
-// SetReportProjectRoot configures the compatibility fallback used when a
-// report API has no explicit project root.
-//
-// Deprecated: pass the project root through Database, SummaryReport, or the
-// explicit projectRoot argument used by report helpers.
-func SetReportProjectRoot(root string) {
-	reportProjectRootMu.Lock()
-	reportProjectRoot = root
-	reportProjectRootMu.Unlock()
-}
-
 // relPathForReport returns the path relative to the explicit project root when
-// possible. The deprecated process-global root is consulted only when the
-// explicit root is empty; otherwise this function is scan-local and safe for
-// concurrent callers.
+// possible.
 func relPathForReport(projectRoot, absFile string) string {
-	if projectRoot == "" {
-		reportProjectRootMu.RLock()
-		projectRoot = reportProjectRoot
-		reportProjectRootMu.RUnlock()
-	}
 	if projectRoot != "" && absFile != "" {
 		if rel, err := filepath.Rel(projectRoot, absFile); err == nil && rel != ".." && !filepath.IsAbs(rel) && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return rel
