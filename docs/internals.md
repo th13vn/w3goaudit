@@ -510,10 +510,8 @@ select-less match must obtain positive actionable evidence from its first step;
 negative-polarity sequences under `not:` remain refinement evidence. The
 exported IR values
 describe evaluator execution and are not a supported YAML schema.
-Deprecated evaluator-IR Go/JSON fields `source_regex`, `visibility_filter`, and
-`mutability_filter` normalize into canonical fields before validation or
-execution. Conflicting non-empty values fail closed, and the aliases are never
-accepted by the WQL YAML decoder.
+Canonical evaluator fields are the only supported programmatic and JSON surface.
+Deprecated aliases are rejected.
 Before typed decoding/lowering, raw query nodes require every explicitly
 authored `select`/`from`/branch `label` to be a non-null, non-empty scalar and
 every explicitly authored `where` to be a non-null, non-empty sequence.
@@ -806,12 +804,9 @@ only `stmt.assign` collected the read and never the write, reporting
 
 `matchTrace` captures `Primary` (the matched node) and `Chain`/`ChainContracts`
 (the interprocedural path). From it the executor builds:
-- **`Location`** — by `LocationSource`: `LocationSourceMatchedNode` (default;
-  every field describes the dangerous statement, matching SARIF/Slither) or
-  `LocationSourceVerifier` (legacy contract/function identity from verifier
-  context, matched-node file and line). Select the mode with
-  `W3GOAUDIT_LOCATION_FROM_MATCHED_NODE` (with `WGAUDIT_LOCATION_FROM_MATCHED_NODE` as a legacy alias), `Engine.SetLocationSource`, or the CLI
-  `--location-source matched|verifier` flag.
+- **`Location`** — every field describes the dangerous matched statement,
+  matching SARIF and Slither. Entry context is carried separately in
+  `EntryPoint` and `Reachability`.
   Resolved library matches use the exact caller expression and caller file;
   matched mode also uses that caller's contract/function, while verifier mode
   retains entry labels. Inner library evidence stays in `PrimaryAST` and the

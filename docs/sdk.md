@@ -77,7 +77,6 @@ import (
 
 **Exported Functions:**
 ```go
-func New() *Reader
 func NewWithOptions(opts Options) *Reader
 func (r *Reader) Read(path string) ([]*types.SourceFile, error)
 func (r *Reader) ReadFile(path string) (*types.SourceFile, error)
@@ -88,7 +87,6 @@ func (r *Reader) ResolveImports(projectRoot string) error
 func (r *Reader) Diagnostics() []types.Diagnostic
 func DetectProjectRoot(path string) (string, error)
 func DetectFramework(projectRoot string) string
-func SetVerboseWriter(w io.Writer)  // Set custom verbose output writer
 ```
 
 **What It Does:**
@@ -109,11 +107,9 @@ func SetVerboseWriter(w io.Writer)  // Set custom verbose output writer
 
 **Exported Functions:**
 ```go
-func New() *Builder
 func NewWithOptions(opts Options) *Builder
 func (b *Builder) Build(sources []*types.SourceFile) (*types.Database, error)
 func (b *Builder) GetDatabase() *types.Database
-func SetVerboseWriter(w io.Writer)  // Set custom verbose output writer
 ```
 
 **What It Does:**
@@ -142,7 +138,6 @@ func SetVerboseWriter(w io.Writer)  // Set custom verbose output writer
 
 **Exported Functions:**
 ```go
-func New(db *types.Database) *Engine
 func NewWithOptions(db *types.Database, opts Options) *Engine
 func (e *Engine) Execute(tmpl *Template) []*Finding
 func (e *Engine) ExecuteAll(templates []*Template) []*Finding
@@ -156,8 +151,6 @@ func LoadTemplatesWithOptions(dir string, opts TemplateLoadOptions) ([]*Template
 func LoadTemplatesLenient(dir string) ([]*Template, error)
 func LoadTemplatesFromFS(fsys fs.FS, dir string, opts TemplateLoadOptions) ([]*Template, error) // load from an embed.FS / any fs.FS
 func ParseTemplate(yamlContent string) (*Template, error)  // load from an in-memory YAML string
-func (e *Engine) SetLocationSource(src LocationSource)
-func SetVerboseWriter(w io.Writer)  // Set custom verbose output writer
 ```
 
 `LoadTemplatesFromFS` applies the same fail-closed validation as the
@@ -1932,9 +1925,7 @@ err = report.WriteBundle(out, db, summary, findings, tool, report.BundleOptions{
 ```
 
 `reader.New`, `builder.New`, `engine.New`, `types.NewDatabase`, and
-`report.NewGenerator` preserve the historical package-global verbose behavior
-for source compatibility. Treat `VerboseEnabled`/`SetVerboseWriter` as
-deprecated wrappers; new and concurrent code should use options constructors.
+Use the options constructors. Package-global verbose wrappers were removed.
 
 ---
 
