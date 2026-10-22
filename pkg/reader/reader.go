@@ -21,7 +21,6 @@ type Options struct {
 // Reader handles reading Solidity files and directories
 type Reader struct {
 	logger *logging.Logger
-	legacy bool
 
 	// ProjectRoot is the detected project root
 	ProjectRoot string
@@ -49,33 +48,20 @@ type UnresolvedImport struct {
 
 // New creates a Reader that preserves the legacy package-global verbose
 // configuration. New code should use NewWithOptions for scan-local logging.
-func New() *Reader {
-	return newReader(nil, true)
-}
-
-// NewWithOptions creates a Reader with scan-local configuration. A nil logger
-// is treated as disabled and never falls back to package globals.
+// NewWithOptions creates a Reader with scan-local configuration.
 func NewWithOptions(opts Options) *Reader {
-	return newReader(opts.Logger, false)
-}
-
-func newReader(logger *logging.Logger, legacy bool) *Reader {
-	if logger == nil && !legacy {
+	logger := opts.Logger
+	if logger == nil {
 		logger = logging.Disabled()
 	}
 	return &Reader{
 		logger:      logger,
-		legacy:      legacy,
 		SourceFiles: make([]*types.SourceFile, 0),
 		loadedPaths: make(map[string]bool),
 	}
 }
 
 func (r *Reader) logf(format string, args ...any) {
-	if r != nil && r.legacy {
-		VerboseLog(format, args...)
-		return
-	}
 	if r != nil {
 		r.logger.Printf(format, args...)
 	}
@@ -285,7 +271,7 @@ func (r *Reader) ResolveImports(projectRoot string) error {
 
 	// Initialize resolver if not already done
 	if r.resolver == nil {
-		r.resolver = newResolver(projectRoot, r.logger, r.legacy)
+		r.resolver = newResolver(projectRoot, r.logger)
 	}
 
 	// Track initially loaded files

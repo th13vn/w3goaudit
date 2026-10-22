@@ -123,7 +123,7 @@ func TestResolverContextOverridesMoreSpecificGlobalPrefix(t *testing.T) {
 	writeResolverTarget(t, contextual)
 	writeResolverTarget(t, global)
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	res.Remappings = []Remapping{
 		{From: "pkg/contracts/", To: "global/"},
 		{Context: "src/", From: "pkg/", To: "contextual/"},
@@ -153,7 +153,7 @@ func TestResolverRanksLongerApplicableContextFirst(t *testing.T) {
 	writeResolverTarget(t, broad)
 	writeResolverTarget(t, specific)
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	res.Remappings = []Remapping{
 		{Context: "src/", From: "pkg/contracts/", To: "broad/"},
 		{Context: "src/features/", From: "pkg/", To: "specific/"},
@@ -182,7 +182,7 @@ remappings = ["src/:pkg/=vendor/"]
 	want := filepath.Join(subroot, "vendor", "Token.sol")
 	writeResolverTarget(t, want)
 
-	got, err := NewResolver(root).Resolve("pkg/Token.sol", filepath.Join(subroot, "src", "A.sol"))
+	got, err := newResolver(root).Resolve("pkg/Token.sol", filepath.Join(subroot, "src", "A.sol"))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -205,7 +205,7 @@ remappings = ["pkg/=ci/"]
 	want := filepath.Join(root, "ci", "Token.sol")
 	writeResolverTarget(t, want)
 
-	got, err := NewResolver(root).Resolve("pkg/Token.sol", filepath.Join(root, "src", "A.sol"))
+	got, err := newResolver(root).Resolve("pkg/Token.sol", filepath.Join(root, "src", "A.sol"))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -234,7 +234,7 @@ remappings = ["pkg/=vendor/"]
 
 	const importPath = "pkg/Token.sol"
 	fromFile := filepath.Join(externalRoot, "src", "External.sol")
-	got, err := NewResolver(scanRoot).Resolve(importPath, fromFile)
+	got, err := newResolver(scanRoot).Resolve(importPath, fromFile)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -272,7 +272,7 @@ remappings = ["pkg/=vendor/"]
 
 	const importPath = "pkg/Token.sol"
 	fromFile := filepath.Join(linkedRoot, "src", "External.sol")
-	got, err := NewResolver(scanRoot).Resolve(importPath, fromFile)
+	got, err := newResolver(scanRoot).Resolve(importPath, fromFile)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}

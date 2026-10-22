@@ -24,7 +24,7 @@ func TestResolvedImportProvenanceBeatsUnrelatedSameDirectoryContract(t *testing.
 	mustWrite(t, localToken, `contract Token { function localOnly() external {} }`)
 	mustWrite(t, vendorToken, `contract Token { function importedOnly() external {} }`)
 
-	r := New()
+	r := NewWithOptions(Options{})
 	if _, err := r.ReadDirectory(src); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestRemappedResolvedImportProvenanceBeatsUnrelatedSameDirectoryContract(t *
 	mustWrite(t, localToken, `contract Token { function localOnly() external {} }`)
 	mustWrite(t, vendorToken, `contract Token { function importedOnly() external {} }`)
 
-	r := New()
+	r := NewWithOptions(Options{})
 	if _, err := r.ReadDirectory(src); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ contract Consumer is Parent {}
 `)
 	mustWrite(t, vendor, `contract Base {}`)
 
-	r := New()
+	r := NewWithOptions(Options{})
 	sources, err := r.Read(consumer)
 	if err != nil {
 		t.Fatal(err)

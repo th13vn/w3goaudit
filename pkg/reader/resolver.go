@@ -35,20 +35,17 @@ type Resolver struct {
 	Remappings  []Remapping
 	Framework   Framework
 	logger      *logging.Logger
-	legacy      bool
 
 	// subCache memoizes per-sub-project remappings keyed by the sub-project root.
 	subCache map[string]*subProject
 }
 
-// NewResolver creates an import resolver using the legacy package-global
-// verbose configuration.
-func NewResolver(projectRoot string) *Resolver {
-	return newResolver(projectRoot, nil, true)
-}
-
-func newResolver(projectRoot string, logger *logging.Logger, legacy bool) *Resolver {
-	if logger == nil && !legacy {
+func newResolver(projectRoot string, loggers ...*logging.Logger) *Resolver {
+	var logger *logging.Logger
+	if len(loggers) > 0 {
+		logger = loggers[0]
+	}
+	if logger == nil {
 		logger = logging.Disabled()
 	}
 	framework := DetectFramework(projectRoot)
@@ -58,7 +55,6 @@ func newResolver(projectRoot string, logger *logging.Logger, legacy bool) *Resol
 		Remappings:  make([]Remapping, 0),
 		subCache:    make(map[string]*subProject),
 		logger:      logger,
-		legacy:      legacy,
 	}
 
 	// Auto-load remappings for the top-level root.
@@ -68,10 +64,6 @@ func newResolver(projectRoot string, logger *logging.Logger, legacy bool) *Resol
 }
 
 func (r *Resolver) logf(format string, args ...any) {
-	if r != nil && r.legacy {
-		VerboseLog(format, args...)
-		return
-	}
 	if r != nil {
 		r.logger.Printf(format, args...)
 	}

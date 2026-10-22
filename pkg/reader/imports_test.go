@@ -154,7 +154,7 @@ func TestResolveImportsDecodesEscapedPath(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "Escaped.sol"), "contract Escaped {}\n")
 	mustWrite(t, mainPath, `import ".\x2fEsc\u0061ped.sol";`+"\n")
 
-	r := New()
+	r := NewWithOptions(Options{})
 	if _, err := r.Read(mainPath); err != nil {
 		t.Fatalf("Read: %v", err)
 	}
@@ -178,7 +178,7 @@ func TestResolveImportsDoesNotLoadMalformedEscapedPath(t *testing.T) {
 	}
 	mustWrite(t, mainPath, `import ".\qWrong.sol";`+"\n")
 
-	r := New()
+	r := NewWithOptions(Options{})
 	if _, err := r.Read(mainPath); err != nil {
 		t.Fatalf("Read: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestResolveImportsDoesNotReplaceSurrogateEscape(t *testing.T) {
 	mustWrite(t, wrongPath, "contract Wrong {}\n")
 	mustWrite(t, mainPath, `import "./Wrong\uD800.sol";`+"\n")
 
-	r := New()
+	r := NewWithOptions(Options{})
 	if _, err := r.Read(mainPath); err != nil {
 		t.Fatalf("Read: %v", err)
 	}
@@ -231,7 +231,7 @@ import
     as PresentUnit;
 `)
 
-	r := New()
+	r := NewWithOptions(Options{})
 	if _, err := r.Read(mainPath); err != nil {
 		t.Fatalf("Read: %v", err)
 	}

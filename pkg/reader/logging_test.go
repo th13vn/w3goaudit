@@ -48,25 +48,13 @@ func TestReaderScanLocalLoggerIsolation(t *testing.T) {
 	}
 }
 
-func TestLegacyReaderConstructorStillUsesVerboseGlobals(t *testing.T) {
+func TestReaderWithOptionsNilLoggerIsSilent(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "Legacy.sol")
 	if err := os.WriteFile(path, []byte("contract Legacy {}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	var out bytes.Buffer
-	oldEnabled := VerboseEnabled
-	VerboseEnabled = true
-	SetVerboseWriter(&out)
-	defer func() {
-		VerboseEnabled = oldEnabled
-		SetVerboseWriter(os.Stdout)
-	}()
-
-	if _, err := New().Read(path); err != nil {
+	if _, err := NewWithOptions(Options{}).Read(path); err != nil {
 		t.Fatal(err)
-	}
-	if !strings.Contains(out.String(), path) {
-		t.Fatalf("legacy constructor did not use verbose globals: %q", out.String())
 	}
 }

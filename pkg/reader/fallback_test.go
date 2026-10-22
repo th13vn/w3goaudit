@@ -14,7 +14,7 @@ func TestResolveConventionPrbMath(t *testing.T) {
 	want := filepath.Join(root, "lib", "prb-math", "src", "UD60x18.sol")
 	writeResolverTarget(t, want)
 
-	got, err := NewResolver(root).Resolve("@prb/math/src/UD60x18.sol", filepath.Join(root, "src", "lib", "Curve.sol"))
+	got, err := newResolver(root).Resolve("@prb/math/src/UD60x18.sol", filepath.Join(root, "src", "lib", "Curve.sol"))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -29,7 +29,7 @@ func TestResolveConventionOpenZeppelinContracts(t *testing.T) {
 	want := filepath.Join(root, "lib", "openzeppelin-contracts", "contracts", "token", "ERC20", "ERC20.sol")
 	writeResolverTarget(t, want)
 
-	got, err := NewResolver(root).Resolve("@openzeppelin/contracts/token/ERC20/ERC20.sol", filepath.Join(root, "src", "A.sol"))
+	got, err := newResolver(root).Resolve("@openzeppelin/contracts/token/ERC20/ERC20.sol", filepath.Join(root, "src", "A.sol"))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -44,7 +44,7 @@ func TestResolveConventionOpenZeppelinNodeModules(t *testing.T) {
 	want := filepath.Join(root, "node_modules", "@openzeppelin", "contracts", "access", "Ownable.sol")
 	writeResolverTarget(t, want)
 
-	got, err := NewResolver(root).Resolve("@openzeppelin/contracts/access/Ownable.sol", filepath.Join(root, "src", "A.sol"))
+	got, err := newResolver(root).Resolve("@openzeppelin/contracts/access/Ownable.sol", filepath.Join(root, "src", "A.sol"))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestResolveConventionPreferredOverSuffix(t *testing.T) {
 	writeResolverTarget(t, want)
 	writeResolverTarget(t, filepath.Join(root, "lib", "decoy", "src", "UD60x18.sol"))
 
-	got, err := NewResolver(root).Resolve("@prb/math/src/UD60x18.sol", filepath.Join(root, "src", "A.sol"))
+	got, err := newResolver(root).Resolve("@prb/math/src/UD60x18.sol", filepath.Join(root, "src", "A.sol"))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestResolveSuffixMatchUnique(t *testing.T) {
 	want := filepath.Join(root, "lib", "somelib", "contracts", "utils", "Strings.sol")
 	writeResolverTarget(t, want)
 
-	got, err := NewResolver(root).Resolve("@weird/unpredictable/utils/Strings.sol", filepath.Join(root, "src", "A.sol"))
+	got, err := newResolver(root).Resolve("@weird/unpredictable/utils/Strings.sol", filepath.Join(root, "src", "A.sol"))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestResolveSuffixMatchAmbiguousAbstains(t *testing.T) {
 	writeResolverTarget(t, filepath.Join(root, "lib", "b", "src", "Token.sol"))
 
 	const importPath = "@x/pkg/src/Token.sol"
-	got, err := NewResolver(root).Resolve(importPath, filepath.Join(root, "src", "A.sol"))
+	got, err := newResolver(root).Resolve(importPath, filepath.Join(root, "src", "A.sol"))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestResolveSuffixMatchSingleSegmentRejected(t *testing.T) {
 	writeResolverTarget(t, filepath.Join(root, "lib", "somelib", "src", "Lonely.sol"))
 
 	const importPath = "@x/Lonely.sol"
-	got, err := NewResolver(root).Resolve(importPath, filepath.Join(root, "src", "A.sol"))
+	got, err := newResolver(root).Resolve(importPath, filepath.Join(root, "src", "A.sol"))
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestResolveRemappingWinsOverHeuristics(t *testing.T) {
 	writeResolverTarget(t, remapped)
 	writeResolverTarget(t, filepath.Join(root, "lib", "prb-math", "src", "UD60x18.sol"))
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	res.AddRemapping("@prb/math/", "vendor/math/")
 
 	got, err := res.Resolve("@prb/math/UD60x18.sol", filepath.Join(root, "src", "A.sol"))
@@ -172,7 +172,7 @@ func TestResolveSuffixMatchTruncatedWalkAbstains(t *testing.T) {
 	from := filepath.Join(root, "src", "A.sol")
 
 	// Full walk: two equally-good candidates are ambiguous, so it must abstain.
-	if got, err := NewResolver(root).Resolve(importPath, from); err == nil &&
+	if got, err := newResolver(root).Resolve(importPath, from); err == nil &&
 		(filepath.Clean(got) == filepath.Clean(first) || filepath.Clean(got) == filepath.Clean(second)) {
 		t.Fatalf("baseline: ambiguous candidates must abstain, got %q", got)
 	}
@@ -183,7 +183,7 @@ func TestResolveSuffixMatchTruncatedWalkAbstains(t *testing.T) {
 	suffixWalkFileLimit = 2
 	t.Cleanup(func() { suffixWalkFileLimit = restore })
 
-	got, err := NewResolver(root).Resolve(importPath, from)
+	got, err := newResolver(root).Resolve(importPath, from)
 	if err == nil && filepath.Clean(got) == filepath.Clean(first) {
 		t.Fatal("a truncated walk must abstain, not resolve from a partial view")
 	}

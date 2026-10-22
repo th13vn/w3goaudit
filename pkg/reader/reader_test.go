@@ -36,7 +36,7 @@ func TestReadDirectoryBuildDatabaseFixtures(t *testing.T) {
 		t.Fatal("expected at least one .sol fixture, found none")
 	}
 
-	r := New()
+	r := NewWithOptions(Options{})
 	got, err := r.ReadDirectory(fixtureDir)
 	if err != nil {
 		t.Fatalf("ReadDirectory: %v", err)
@@ -98,7 +98,7 @@ func TestReadDirectorySkipsExcludedDirs(t *testing.T) {
 	}
 	mustWrite(t, filepath.Join(hidden, "Hidden.sol"), "contract Hidden {}\n")
 
-	r := New()
+	r := NewWithOptions(Options{})
 	got, err := r.ReadDirectory(root)
 	if err != nil {
 		t.Fatalf("ReadDirectory: %v", err)
@@ -124,7 +124,7 @@ func TestReadDirectorySkipsFoundryTestAndScriptFiles(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "Deploy.s.sol"), "contract Deploy {}\n")
 	mustWrite(t, filepath.Join(root, "Vault.sol"), "contract Vault {}\n")
 
-	got, err := New().ReadDirectory(root)
+	got, err := NewWithOptions(Options{}).ReadDirectory(root)
 	if err != nil {
 		t.Fatalf("ReadDirectory: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestReadDirectorySkipsFoundryTestAndScriptFiles(t *testing.T) {
 		t.Fatalf("discovered %v, want [Spell.sol Vault.sol]", names)
 	}
 
-	explicit, err := New().Read(filepath.Join(root, "Spell.t.sol"))
+	explicit, err := NewWithOptions(Options{}).Read(filepath.Join(root, "Spell.t.sol"))
 	if err != nil || len(explicit) != 1 {
 		t.Fatalf("explicit test file: %v (%d files)", err, len(explicit))
 	}
@@ -154,7 +154,7 @@ func TestReadDirectorySkipsCertoraHarnesses(t *testing.T) {
 	}
 	mustWrite(t, filepath.Join(harness, "TransferHarness.sol"), "contract TransferHarness {}\n")
 
-	got, err := New().ReadDirectory(root)
+	got, err := NewWithOptions(Options{}).ReadDirectory(root)
 	if err != nil {
 		t.Fatalf("ReadDirectory: %v", err)
 	}
@@ -172,7 +172,7 @@ func TestReadFileStripsBOM(t *testing.T) {
 	const body = "pragma solidity ^0.8.0;\ncontract Bom {}\n"
 	mustWrite(t, path, bom+body)
 
-	r := New()
+	r := NewWithOptions(Options{})
 	sf, err := r.ReadFile(path)
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
@@ -192,7 +192,7 @@ func TestReadFileRejectsNonSol(t *testing.T) {
 	path := filepath.Join(root, "notes.txt")
 	mustWrite(t, path, "not solidity")
 
-	r := New()
+	r := NewWithOptions(Options{})
 	if _, err := r.ReadFile(path); err == nil {
 		t.Error("expected error for non-.sol file, got nil")
 	}
@@ -205,7 +205,7 @@ func TestReadFileDeduplicates(t *testing.T) {
 	path := filepath.Join(root, "Dup.sol")
 	mustWrite(t, path, "contract Dup {}\n")
 
-	r := New()
+	r := NewWithOptions(Options{})
 	if _, err := r.ReadFile(path); err != nil {
 		t.Fatalf("first ReadFile: %v", err)
 	}
@@ -227,7 +227,7 @@ import "./Missing.sol";
 contract Main is Missing {}
 `)
 
-	r := New()
+	r := NewWithOptions(Options{})
 	sources, err := r.Read(path)
 	if err != nil {
 		t.Fatalf("Read: %v", err)
@@ -352,7 +352,7 @@ func TestResolverRelativeImport(t *testing.T) {
 	mustWrite(t, fromFile, `import "./B.sol";`+"\n")
 	mustWrite(t, target, "contract B {}\n")
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	resolved, err := res.Resolve("./B.sol", fromFile)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
@@ -382,7 +382,7 @@ func TestResolverRemapping(t *testing.T) {
 	target := filepath.Join(ozDir, "ERC20.sol")
 	mustWrite(t, target, "contract ERC20 {}\n")
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	res.AddRemapping("@openzeppelin/contracts/", filepath.Join(root, "node_modules", "@openzeppelin", "contracts")+"/")
 
 	fromFile := filepath.Join(root, "src", "A.sol")
@@ -412,7 +412,7 @@ func TestResolverRemappingsTxt(t *testing.T) {
 	// remappings.txt: solmate/ => vendor/solmate/ (relative to project root)
 	mustWrite(t, filepath.Join(root, "remappings.txt"), "solmate/=vendor/solmate/\n")
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	found := false
 	for _, rm := range res.Remappings {
 		if rm.From == "solmate/" {
@@ -456,7 +456,7 @@ func TestResolverFoundryTomlRemappings(t *testing.T) {
 			"  \"@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/\",\n"+
 			"]\n")
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	fromFile := filepath.Join(root, "src", "A.sol")
 	resolved, err := res.Resolve("@openzeppelin/contracts/access/AccessControl.sol", fromFile)
 	if err != nil {
@@ -497,7 +497,7 @@ func TestResolverMonorepoSubProject(t *testing.T) {
 	mustWrite(t, fromFile, "import {AccessControl} from \"@openzeppelin/contracts/access/AccessControl.sol\";\n")
 
 	// Resolver is rooted at the git root, exactly as the CLI builds it.
-	res := NewResolver(root)
+	res := newResolver(root)
 	resolved, err := res.Resolve("@openzeppelin/contracts/access/AccessControl.sol", fromFile)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
@@ -517,7 +517,7 @@ func TestResolverUsesMostSpecificExistingRemapping(t *testing.T) {
 	}
 	mustWrite(t, want, "contract Token {}\n")
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	res.Remappings = []Remapping{
 		{From: "@oz/", To: "missing/"},
 		{From: "@oz/contracts/", To: "vendor/oz/"},
@@ -540,7 +540,7 @@ func TestResolverFallsThroughMissingSpecificRemapping(t *testing.T) {
 	}
 	mustWrite(t, want, "contract Token {}\n")
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	res.Remappings = []Remapping{
 		{From: "@oz/", To: "vendor/"},
 		{From: "@oz/contracts/", To: "missing/"},
@@ -569,7 +569,7 @@ func TestResolverFallsThroughMissingRemappingToStandardLocations(t *testing.T) {
 			}
 			mustWrite(t, want, "contract Token {}\n")
 
-			res := NewResolver(root)
+			res := newResolver(root)
 			res.Remappings = []Remapping{{From: "pkg/", To: "missing/"}}
 
 			got, err := res.Resolve("pkg/Token.sol", filepath.Join(root, "src", "A.sol"))
@@ -596,7 +596,7 @@ func TestResolverPreservesDeclarationOrderForEqualPrefixes(t *testing.T) {
 	mustWrite(t, first, "contract First {}\n")
 	mustWrite(t, second, "contract Second {}\n")
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	res.Remappings = []Remapping{
 		{From: "pkg/", To: "first/"},
 		{From: "pkg/", To: "second/"},
@@ -627,7 +627,7 @@ func TestResolverFallsThroughNonRegularCandidates(t *testing.T) {
 	}
 	mustWrite(t, want, "contract Token {}\n")
 
-	res := NewResolver(root)
+	res := newResolver(root)
 	res.Remappings = []Remapping{{From: "pkg/", To: "mapped/"}}
 
 	got, err := res.Resolve("pkg/Token.sol", filepath.Join(root, "src", "A.sol"))
@@ -651,7 +651,7 @@ func TestResolverRejectsNonRegularLibAndRootCandidates(t *testing.T) {
 		}
 		mustWrite(t, want, "contract Token {}\n")
 
-		got, err := NewResolver(root).Resolve("pkg/Token.sol", filepath.Join(root, "src", "A.sol"))
+		got, err := newResolver(root).Resolve("pkg/Token.sol", filepath.Join(root, "src", "A.sol"))
 		if err != nil {
 			t.Fatalf("Resolve: %v", err)
 		}
@@ -667,7 +667,7 @@ func TestResolverRejectsNonRegularLibAndRootCandidates(t *testing.T) {
 		}
 
 		const importPath = "pkg/Token.sol"
-		got, err := NewResolver(root).Resolve(importPath, filepath.Join(root, "src", "A.sol"))
+		got, err := newResolver(root).Resolve(importPath, filepath.Join(root, "src", "A.sol"))
 		if err != nil {
 			t.Fatalf("Resolve: %v", err)
 		}
