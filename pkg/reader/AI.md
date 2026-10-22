@@ -30,7 +30,7 @@ import provenance to the builder.
   survive database caching.
 - Unresolved imports become diagnostics. --strict-imports fails closed in source
   and cache modes.
-- Scan-local logging is injected; global verbose state is compatibility-only.
+- Scan-local logging is injected; package-global verbose state does not exist.
 
 ## Change checklist
 

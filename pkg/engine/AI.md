@@ -47,7 +47,7 @@ SARIF uses Unicode-code-point columns and exact hop files.
 ## Invariants
 
 - Loading is fail-closed unless IgnoreInvalid is explicit.
-- Deprecated aliases are normalized on deep copies with cycle and depth checks.
+- Canonical WQL and canonical evaluator fields are the only supported template surface.
 - Caller-owned maps and slices are never mutated.
 - Deterministic ordering and precise-site identity do not depend on provenance
   entry path.
