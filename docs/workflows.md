@@ -295,13 +295,8 @@ graph TD
 - **Related matched sites**: Multi-condition contract findings can carry
   `Finding.Related`, which reports every contributing source site and not only
   the primary location
-- **Location source**: matched-node attribution is the default, so every
-  `Location` field describes the dangerous statement and the entry hop travels in
-  `entryPoint`/`reachability`. Verifier attribution — `contract`/`function` from the
-  entry function, `file`/`line` from the matched node — is available through
-  `--location-source verifier`, `W3GOAUDIT_LOCATION_FROM_MATCHED_NODE=verifier`, or
-  `Engine.SetLocationSource`. Structured primary-node, reachability, and entry-point
-  context is populated in every mode.
+- **Location source**: every `Location` field describes the dangerous matched
+  statement. Entry context travels in `entryPoint` and `reachability`.
 - **Location units**: columns are one-based, half-open Unicode code points;
   bytes are zero-based, half-open UTF-8 offsets. They are not LSP positions.
 - **Resolved library sites**: report locations use the exact caller expression
@@ -512,10 +507,8 @@ The terminal shows staged progress (`▶ Reading sources`, `▶ Building databas
 references section, and the result-folder location. Full verbose detail is always
 captured in `<output>/run.log`.
 
-> The scan writes Markdown, SARIF, JSON, and `run.log` by default. Extract
-> commands retain their separate `--format=md|json` option. Location-source behavior is
-> selectable through `--location-source`, the SDK, and
-> `W3GOAUDIT_LOCATION_FROM_MATCHED_NODE`.
+> The scan writes Markdown, SARIF, JSON, and `run.log` by default. Canonical extract
+> commands are `overview`, `source`, `evidence`, and `diff`; JSON is their default output.
 
 ### Flow Diagram
 

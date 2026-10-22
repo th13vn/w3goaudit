@@ -19,9 +19,8 @@ go build -trimpath -o w3goaudit ./cmd/w3goaudit
 ```
 
 Use go install with the 0.8.0 tag only after that tag is published. A fresh scan
-creates data/workflows.json and updates the existing manifest, overview,
-explorer and findings documents. Existing output paths and manifest
-compatibility aliases remain. Data files are the consumer contract; human
+creates data/workflows.json and updates the canonical manifest and data files.
+Data files are the consumer contract; human
 Markdown, Mermaid and HTML are not machine input.
 
 ## Workflows and evidence
@@ -37,12 +36,10 @@ Use extract evidence for bounded structured packets and source-bound paging.
 Run extract evidence --help for function, contract, state, flow, finding and
 occurrence targets and budget flags. Human diagrams stay in reports.
 
-Old database caches can still be loaded. A cache without workflow facts reports
-that capability unavailable, not an empty complete analysis. Rescan source to
-obtain the new facts. Older extract commands remain callable but are hidden or
-deprecated in primary help; migrate integrations to overview, source, evidence
-and diff. Repeated queries must use the returned cursor without changing the
-source or query.
+Rebuild database caches with the beta binary. Caches missing required canonical
+fields are rejected instead of being reinterpreted. Only `overview`, `source`,
+`evidence`, and `diff` are supported extract commands. Repeated evidence queries
+must use the returned cursor without changing the source or query.
 
 ## CI baselines
 

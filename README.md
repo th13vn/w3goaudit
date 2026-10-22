@@ -38,11 +38,11 @@ w3goaudit ./contracts/ -q
 # Build database
 w3goaudit build ./contracts/ -o database.json
 
-# Extract contract info — every extract subcommand can build from a source
-# path (like the scan) or load a pre-built database with --db
-w3goaudit extract main ./contracts/
-w3goaudit extract inheritance MyToken ./contracts/
-w3goaudit extract entry MyToken --db database.json
+# Canonical extract commands
+w3goaudit extract overview ./contracts/ --format=json
+w3goaudit extract source withdraw --db database.json --format=json
+w3goaudit extract evidence --function /abs/Vault.sol#Vault.withdraw(uint256) --db database.json --format=json
+w3goaudit extract diff --db1 old.json --db2 new.json --format=json
 ```
 
 Example console output:
@@ -252,15 +252,10 @@ Canonical discovery uses `files.audit`, optional `files.auditHtml`, and
 | --------------------- | ------------------------------------------------------------------------------------------------ |
 | *(default)*           | Scan contracts — stats, overview, findings                                                       |
 | `build`               | Build contract database (JSON)                                                                   |
-| `extract main`        | Main (deployable) contracts in a project                                                         |
-| `extract entry`       | Entry point functions for a contract                                                             |
-| `extract inheritance` | C3 linearization (derived → base) — must be a main contract                                      |
-| `extract statevar`    | State variables (including inherited, storage order)                                             |
-| `extract selector`    | Function selectors (4-byte hashes)                                                               |
-| `extract involve`     | Every entry-point workflow that reaches a function, one Mermaid chart per entry                  |
-| `extract workflow`    | Full transitive source for an entry function (report-ready)                                      |
-| `extract bundle`      | **LLM-ready** one-document context: source + callers + callees + state + inheritance + selectors |
-| `extract context`     | Combined context package for a function                                                          |
+| `extract overview`    | Project contracts, functions, state and workflow coverage                                        |
+| `extract source`      | Raw Solidity source for one function                                                             |
+| `extract evidence`    | Bounded structured workflow evidence                                                             |
+| `extract diff`        | Compare two pre-built databases                                                                  |
 | `extract source`      | Raw Solidity source for a function                                                               |
 | `extract diff`        | Compare two pre-built databases                                                                  |
 | `completion`          | Generate shell completions                                                                       |
@@ -270,7 +265,7 @@ The root command **is** the scan (there is no `scan` subcommand). Every scan
 flag has a long and short form: `-o/--output`, `-t/--template`, `-d/--db`,
 `-v/--verbose`, `-s/--severity` (exact set), `-m/--min-severity` (threshold),
 `-i/--include`, `-e/--exclude`, `-l/--list-templates`, `-H/--html`,
-`-q/--stdout`, `--strict-imports`, `--strict-parse`, `--location-source`,
+`-q/--stdout`, `--strict-imports`, `--strict-parse`,
 `-T/--update-templates`, `-u/--update`.
 `--severity` and `--min-severity` are mutually exclusive. Import resolution is
 tolerant by default; use `--strict-imports` when unresolved imports must fail,
@@ -329,21 +324,17 @@ w3goaudit ./contracts/ --strict-parse
 w3goaudit --update-templates
 w3goaudit --update
 
-# Extract directly from source (builds the database on the fly)
-w3goaudit extract main ./contracts/
-w3goaudit extract statevar MyToken ./contracts/
+# Canonical extracts. JSON is the default machine format.
+w3goaudit extract overview ./contracts/ --format=json
+w3goaudit extract source withdraw ./contracts/ --format=json
+w3goaudit extract evidence --function /abs/Vault.sol#Vault.withdraw(uint256) --db db.json --format=json
 
-# …or build once and reuse the database across many extracts
+# Build once and reuse the database across extracts
 w3goaudit build ./contracts/ -o db.json
-w3goaudit extract entry MyToken --db db.json
-w3goaudit extract selector MyToken --db db.json
+w3goaudit extract overview --db db.json --format=json
+w3goaudit extract source withdraw --db db.json --format=json
+w3goaudit extract evidence --function /abs/Vault.sol#Vault.withdraw(uint256) --db db.json --format=json
 w3goaudit extract diff --db1 old.json --db2 new.json
-
-# LLM-ready bundle: one markdown document with source + callers/callees + state + inheritance
-w3goaudit extract bundle withdraw --db db.json --contract MyToken -o bundle.md
-
-# Every workflow that reaches a function, as markdown for AI agents
-w3goaudit extract involve withdraw --db db.json --format=md
 
 # Shell completion
 source <(w3goaudit completion bash)

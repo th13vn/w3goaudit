@@ -167,7 +167,6 @@ Every flag has a long and short form.
 | `--ignore-invalid-templates` |       | bool   | Skip invalid templates in a directory instead of failing the scan                                                                                                |
 | `--strict-imports`           |       | bool   | Fail when any Solidity import is unresolved; applies identically to source builds and persisted `--db` diagnostics                                               |
 | `--strict-parse`             |       | bool   | Fail when any Solidity source could not be fully parsed (`parse.recovered`/`parse.skipped`); same source/`--db` parity                                            |
-| `--location-source`          |       | string | Where a finding points: `matched` (default — the dangerous statement) or `verifier` (legacy entry-function identity)                                                   |
 | `--update-templates`         | `-T`  | bool   | Refresh `~/.w3goaudit/templates` from the latest published release and exit                                                                                      |
 | `--update`                   | `-u`  | bool   | Update w3goaudit itself via `go install …@latest` and exit                                                                                                       |
 
@@ -201,20 +200,11 @@ Every flag has a long and short form.
   an error, with the same source/`--db` parity as `--strict-imports`.
 - `NO_COLOR` (https://no-color.org) is honored everywhere — the summary header,
   per-section emoji, and severity icons all suppress.
-- **Location attribution points at the dangerous statement by default.** Every
+- **Location attribution points at the dangerous statement.** Every
   `Location` field — file, line, columns, bytes, contract, function — describes the
   matched node. The entry point is not lost: it is carried by `entryPoint` (the
   auditor-actionable "fix here" hop) and `reachability`.
-  Verifier attribution took `file`/`line` from the matched node but
-  `contract`/`function` from the entry function, so an interprocedural finding
-  described two different places at once — it read `LongPath.userCmd` while pointing
-  at `ProxyCaller.sol:163`, a line inside a different contract, and jumping to it
-  landed where the named function does not exist. Select it with
-  `--location-source verifier` if you index findings by entry point.
-  `W3GOAUDIT_LOCATION_FROM_MATCHED_NODE` (`matched`/`1`/`true`, or
-  `verifier`/`0`/`false`) overrides both, and `Engine.SetLocationSource` is the SDK
-  equivalent. Primary-node, reachability, and fix-here context is populated in every
-  mode.
+  Entry point and reachability carry caller context separately.
 - Columns are one-based, half-open Unicode code points. Bytes are zero-based,
   half-open UTF-8 offsets. These fields are not LSP positions.
 
@@ -417,337 +407,16 @@ The resulting `database.json` can later be re-scanned with
 
 ---
 
-### Extract Commands
+### Extract commands
 
-**Extract specific information from a contract database.**
-
-All extract commands accept `-o <file>` for file output and support two
-output formats:
-
-| Flag / inference                 | Result                                                               |
-| -------------------------------- | -------------------------------------------------------------------- |
-| `--format=md` *(default)*        | Markdown rendering optimized for AI-agent / LLM context windows      |
-| `--format=json`                  | Machine-readable JSON, every output carries `schemaVersion: "1.0.0"` |
-| `-o report.md` (no `--format`)   | Inferred as markdown from extension                                  |
-| `-o report.json` (no `--format`) | Inferred as JSON from extension                                      |
-
-The markdown form uses headers, tables, and fenced code blocks — token-
-efficient for LLMs and readable for humans pasting into PRs. The
-`extract bundle` subcommand produces a single LLM-ready document combining
-a function's source, callers, callees, state variables, inheritance, and
-the contract's selector table; like every other extract subcommand it
-defaults to markdown.
-
-Every extract subcommand **except `diff`** accepts an optional trailing
-source `[path]` argument to build the database on the fly (same as the root
-scan and `extract main`), so `--db` is not strictly required — pass either a
-pre-built `--db <database.json>` or a source path.
-
-The canonical subcommand order is widest→narrowest scope: `main`, `entry`,
-`inheritance`, `statevar`, `selector`, `involve`, `workflow`, `bundle`,
-`context`, `source`, `diff`.
-
-**Identity and ambiguity:** contract arguments accept an exact
-`file#Contract` ID or a unique case-insensitive name. Function arguments accept
-an exact `file#Contract.selector(types)` ID, `Contract.selector`, a full
-selector, a 4-byte signature, or a unique bare name. `--contract` accepts an
-exact contract ID or a unique name. Ambiguous input fails with sorted candidate
-IDs instead of selecting by map/declaration order. Inherited state, inheritance
-kind, context, workflow, and bundle data walk the exact `LinearizedBaseIDs` C3
-chain.
-
-For CI, pass `--baseline path/to/findings.json --fail-on-new` to fail when a
-new finding occurrence appears. The comparison uses relocatable finding and
-occurrence IDs, not absolute paths or line numbers. It is opt-in and does not
-mark findings resolved when coverage or rule scope is incomparable.
-
-For AI or manual path review, use the canonical bounded packet:
+The supported extract commands are overview, source, evidence, and diff. JSON is the default output and every JSON document carries schemaVersion 2.0.0. Pass --format=md for a human-readable projection. Removed command names fail as unknown commands.
 
 ```bash
-w3goaudit extract evidence --function /abs/Vault.sol#Vault.deposit(uint256) \
-  ./contracts --format=json --max-flows 16 --max-nodes 1000
+w3goaudit extract overview ./contracts/ --format=json
+w3goaudit extract source withdraw --db database.json --format=json
+w3goaudit extract evidence --function /abs/Vault.sol#Vault.withdraw(uint256) --db database.json --format=json
+w3goaudit extract diff --db1 old.json --db2 new.json --format=json
 ```
-
-The packet lists numbered flows, conditions, ordered source citations, state
-reads/writes and limitations. `workflow`, `bundle`, `context` and `involve`
-remain compatibility views. They are not the canonical AI input.
-
-#### extract main
-
-Extract main (deployable) contracts. Accepts either a source path (builds
-the database on the fly) **or** a pre-built `--db`.
-
-```bash
-w3goaudit extract main <path> [-o output.md]
-w3goaudit extract main --db <database.json> [-o output.json]
-```
-
-#### extract entry
-
-Extract entry point functions for a contract.
-
-```bash
-w3goaudit extract entry <contract-name> [path] [-o output.md]
-w3goaudit extract entry <contract-name> --db <database.json> [-o output.json]
-```
-
-**Examples:**
-```bash
-# Build the database on the fly from a source path
-w3goaudit extract entry MyToken ./contracts/
-
-# Or reuse a pre-built database
-w3goaudit extract entry DeFiVault --db database.json
-```
-
-**Output:**
-```json
-{
-  "contract": "DeFiVault",
-  "sourceFile": "/path/to/DeFiVault.sol",
-  "entryCount": 15,
-  "entryFunctions": [
-    {
-      "name": "withdraw",
-      "selector": "withdraw(uint256)",
-      "signature": "2e1a7d4d",
-      "visibility": "external",
-      "mutability": "",
-      "modifiers": ["whenNotPaused"],
-      "startLine": 162,
-      "endLine": 177
-    }
-  ]
-}
-```
-
-#### extract inheritance
-
-Show the C3 linearization chain (method resolution order, derived → base)
-for a **main contract**. The argument MUST be a deployable contract;
-interfaces, libraries, and abstract-only contracts are rejected with the
-list of valid main contracts (so you can correct the typo immediately).
-
-```bash
-w3goaudit extract inheritance <main-contract-name> [path] [-o output.md]
-w3goaudit extract inheritance <main-contract-name> --db <database.json> [-o output.json]
-```
-
-**Output:**
-```json
-{
-  "contract": "DeFiVault",
-  "linearizedBases": ["DeFiVault", "Pausable", "ReentrancyGuard", "Ownable", "Context"],
-  "inheritanceWeight": 5,
-  "baseContracts": ["Ownable", "ReentrancyGuard", "Pausable"],
-  "chain": [
-    {"order": 1, "name": "DeFiVault", "kind": "contract"},
-    {"order": 2, "name": "Pausable", "kind": "abstract"},
-    {"order": 3, "name": "ReentrancyGuard", "kind": "abstract"}
-  ]
-}
-```
-
-#### extract statevar
-
-List all state variables (including inherited) in storage order.
-
-```bash
-w3goaudit extract statevar <contract-name> [path] [-o output.md]
-w3goaudit extract statevar <contract-name> --db <database.json> [-o output.json]
-```
-
-#### extract selector
-
-List function identities for a contract. In the database,
-`Function.Selector` is canonical text such as `transfer(address,uint256)` and
-`Function.Signature` is the four-byte Keccak value such as `a9059cbb`; this
-command presents the four-byte values expected by selector-oriented CLI users.
-
-```bash
-w3goaudit extract selector <contract-name> [path] [-o output.md]
-w3goaudit extract selector <contract-name> --db <database.json> [-o output.json]
-```
-
-#### extract involve
-
-For each entry-point function in the project, walk the call graph from
-that entry. If the named function is reachable, emit a Mermaid flowchart
-of the path. Replaces the older `extract callgraph` — auditors care about
-"which user-facing functions are affected if I audit this helper", not
-about a flat edge list.
-
-```bash
-w3goaudit extract involve <function-name> [path] [-o output.md]
-w3goaudit extract involve <function-name> --db <database.json> [-o output.md]
-```
-
-**Examples:**
-
-```bash
-# Which entry points reach _settle? (build the DB on the fly)
-w3goaudit extract involve _settle ./contracts/
-
-# Or against a pre-built database, JSON form for scripting / SDK consumption
-w3goaudit extract involve _checkOwner --db database.json --format=json
-```
-
-The markdown output is one `## entrypoint Contract.func` section per
-reachable entry, each with its own ```mermaid block. The entry node is
-styled orange; the target function is red. Edges carry the call type
-(internal / inherited / library / super / etc.) as labels.
-
-#### extract workflow ⭐ Report-Ready Source Bundle
-
-Extract **full transitive source** for an entry function — the function itself plus all internal/inherited functions it calls, recursively. Produces a self-contained code bundle for writing finding reports without manually chasing helper functions.
-
-```bash
-w3goaudit extract workflow <entry-function-name> [path] \
-  [--contract <name>] [--depth <n>] [-o output.md]
-w3goaudit extract workflow <entry-function-name> --db <database.json> \
-  [--contract <name>] [--depth <n>] [-o output.json]
-```
-
-**Flags:**
-| Flag         | Default | Description                            |
-| ------------ | ------- | -------------------------------------- |
-| `--contract` | —       | Restrict search to a specific contract |
-| `--depth`    | `10`    | Maximum call depth to recurse          |
-
-**Example:**
-```bash
-# Get complete workflow source for the withdraw function
-w3goaudit extract workflow withdraw --db database.json --contract DeFiVault -o workflow.json
-
-# The combinedSource field is copy-paste ready for reports:
-cat workflow.json | jq -r .combinedSource
-```
-
-**Output:**
-```json
-{
-  "entryFunction": "withdraw",
-  "entryContract": "DeFiVault",
-  "totalFunctions": 4,
-  "functions": [
-    {"contract": "DeFiVault", "function": "withdraw", "callDepth": 0, "sourceCode": "..."},
-    {"contract": "DeFiVault", "function": "_processWithdraw", "callDepth": 1, "sourceCode": "..."},
-    {"contract": "ReentrancyGuard", "function": "_nonReentrantBefore", "callDepth": 2, "sourceCode": "..."}
-  ],
-  "combinedSource": "// ─── DeFiVault.withdraw (depth 0, ...) ───\nfunction withdraw...\n"
-}
-```
-
-#### extract bundle ⭐ LLM-Ready One-Document Context
-
-Single self-contained document for **feeding to an AI agent / LLM as
-conversation context**. Combines `source` + `callgraph` (both directions)
-+ `statevar` + `inheritance` + `selector` for one function in one output.
-
-```bash
-w3goaudit extract bundle <function-name> [path] \
-  [--contract <name>] [--format=md|json] [-o output.md]
-w3goaudit extract bundle <function-name> --db <database.json> \
-  [--contract <name>] [--format=md|json] [-o output.md]
-```
-
-Defaults to markdown — that's the LLM-native form. JSON via
-`--format=json` (or `-o file.json`) keeps the same fields under a stable
-`schemaVersion` for scripting.
-
-**Sections in the markdown output (in order):**
-
-1. Contract identity (name, kind, source file, MRO summary)
-2. Function signature (selector, visibility, mutability, modifiers, lines)
-3. Source code (fenced ` ```solidity ` block)
-4. Callees (functions this function reaches)
-5. Callers (functions that reach this function)
-6. State variables in storage order (incl. inherited)
-7. Full C3 inheritance chain
-8. Contract's full selector table (collapsed `<details>` block)
-
-**Examples:**
-
-```bash
-# Paste straight into Claude / GPT
-w3goaudit extract bundle withdraw --db database.json --contract DeFiVault -o bundle.md
-
-# As JSON for SDK / pipeline consumers
-w3goaudit extract bundle transfer --db database.json --format=json -o bundle.json
-```
-
-#### extract context
-
-Extract a complete context package for a function: source + call edges (both directions) + state variables + contract inheritance. Suitable for feeding into analysis or report writing.
-
-```bash
-w3goaudit extract context <function-name> [path] [--contract <name>] [-o output.md]
-w3goaudit extract context <function-name> --db <database.json> [--contract <name>] [-o output.json]
-```
-
-**Example:**
-```bash
-w3goaudit extract context withdraw --db database.json -o ctx.json
-```
-
-**Output fields:** `function` (source + metadata), `contract` (kind + inheritance), `callees`, `callers`, `stateVars`
-
-#### extract source
-
-Extract raw Solidity source lines for a named function. Useful for copying into finding reports.
-
-```bash
-w3goaudit extract source <function-name> [path] [--contract <name>] [-o output.md]
-w3goaudit extract source <function-name> --db <database.json> [--contract <name>] [-o output.json]
-```
-
-**Example:**
-```bash
-w3goaudit extract source withdraw --db database.json --contract DeFiVault
-```
-
-**Output:**
-```json
-{
-  "contract": "DeFiVault",
-  "function": "withdraw",
-  "file": "/path/to/DeFiVault.sol",
-  "startLine": 142,
-  "endLine": 165,
-  "sourceCode": "function withdraw(uint256 amount) external whenNotPaused {\n  ..."
-}
-```
-
-#### extract diff
-
-Compare two databases and show added/removed/changed contracts and functions.
-Unlike the other extract subcommands, `diff` does not accept a trailing source
-path – it always compares two pre-built databases. Contract identity is the
-slash-normalized source path relative to each database's own `ProjectRoot`, plus
-`#Contract`, so equivalent projects at different checkout roots align while
-same-named contracts in different files stay separate. Functions compare by
-full selector; legacy selector-less declarations fall back to their name.
-
-```bash
-w3goaudit extract diff --db1 <old.json> --db2 <new.json> [-o output.json]
-```
-
-**Output:**
-```json
-{
-  "added": {"contracts": ["src/New.sol#NewContract"]},
-  "removed": {"contracts": ["src/Old.sol#OldContract"]},
-  "changed": [
-    {
-      "contract": "src/Modified.sol#ModifiedContract",
-      "addedFunctions": ["overload(address)"],
-      "removedFunctions": ["overload(uint256)"]
-    }
-  ]
-}
-```
-
----
 
 ### Completion Command
 
@@ -785,8 +454,7 @@ w3goaudit version
 w3goaudit --help
 w3goaudit build --help
 w3goaudit extract --help
-w3goaudit extract entry --help
-w3goaudit extract workflow --help
+w3goaudit extract evidence --help
 ```
 
 ---
@@ -1084,7 +752,7 @@ exits 0 — not an error.
 | `No findings`                         | Use `--verbose` to verify templates loaded and matched, or inspect `run.log` in the result folder |
 | `Permission denied`                   | Check file permissions                                                                            |
 | `Out of memory`                       | Scan subdirectories separately, use `build` to cache                                              |
-| `extract workflow` returns 1 function | Inspect call-graph diagnostics and exact target metadata. Current caches embed `SourceFile.Content`; disk fallback is only for legacy caches without embedded content. |
+| `extract evidence` returns no flows | Inspect call-graph diagnostics and exact target metadata. Rebuild the database when required canonical fields are missing. |
 
 ### Verbose Debugging
 
