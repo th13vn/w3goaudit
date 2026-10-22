@@ -80,14 +80,13 @@ type TemplateLoadOptions struct {
 	// aborts loading so security scans do not silently run with missing rules.
 	IgnoreInvalid bool
 
-	// Logger receives template-loading diagnostics for this scan. Nil preserves
-	// the legacy package-global verbose configuration.
+	// Logger receives template-loading diagnostics for this scan. Nil disables
+	// verbose template-loader diagnostics.
 	Logger *logging.Logger
 }
 
 func templateLogf(logger *logging.Logger, format string, args ...any) {
 	if logger == nil {
-		VerboseLog(format, args...)
 		return
 	}
 	logger.Printf(format, args...)

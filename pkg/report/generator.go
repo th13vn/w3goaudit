@@ -22,14 +22,7 @@ type GeneratorOptions struct {
 type Generator struct {
 	db     *types.Database
 	logger *logging.Logger
-	legacy bool
 	now    func() time.Time
-}
-
-// NewGenerator creates a report generator that preserves the legacy
-// package-global verbose configuration.
-func NewGenerator(db *types.Database) *Generator {
-	return &Generator{db: db, legacy: true, now: time.Now}
 }
 
 // NewGeneratorWithOptions creates a report generator with scan-local logging
@@ -47,10 +40,6 @@ func NewGeneratorWithOptions(db *types.Database, opts GeneratorOptions) *Generat
 }
 
 func (g *Generator) logf(format string, args ...any) {
-	if g != nil && g.legacy {
-		VerboseLog(format, args...)
-		return
-	}
 	if g != nil {
 		g.logger.Printf(format, args...)
 	}

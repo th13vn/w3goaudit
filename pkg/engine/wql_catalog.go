@@ -118,16 +118,16 @@ func blockKindToIR(wqlName string) (string, bool) {
 // is the correct "not an attr-map entry" signal, not an unknown-name error).
 var attrNameToIRTable = map[string]string{
 	// Core (§7)
-	"receiver":      "call_receiver", // internal receiver-child marker; authoring uses receiver: {…}
-	"receiver_name": "receiver_name", // direct receiver child name copied onto the call node
-	"signature":     "called_signature",
-	"call_option":   "call_option", // "value" or "gas" marker on a call-option child (verify.go reads it alongside call_receiver)
-	"operator":      "operator",
-	"type":          "type",
-	"type_kind":     "type_kind",
-	"literal_kind":  "subtype",
-	"is_state_var":  "is_state_var",
-	"call_resolved": "call_resolved",
+	"receiver":             "call_receiver", // internal receiver-child marker; authoring uses receiver: {…}
+	"receiver_name":        "receiver_name", // direct receiver child name copied onto the call node
+	"signature":            "called_signature",
+	"call_option":          "call_option", // "value" or "gas" marker on a call-option child (verify.go reads it alongside call_receiver)
+	"operator":             "operator",
+	"type":                 "type",
+	"type_kind":            "type_kind",
+	"literal_kind":         "subtype",
+	"is_state_var":         "is_state_var",
+	"call_resolved":        "call_resolved",
 	"resolved_function_id": "resolved_function_id",
 
 	// Advanced (§7)

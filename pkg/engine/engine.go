@@ -45,7 +45,6 @@ const MaxTaintFixpointPasses = 8
 type Engine struct {
 	db                *types.Database
 	logger            *logging.Logger
-	legacy            bool
 	currentFunction   *types.Function   // Context for recursive call checking
 	currentContract   *types.Contract   // Context for recursive call checking
 	currentSourceFile *types.SourceFile // Context for version checking
@@ -124,14 +123,7 @@ type ipPath struct {
 	Contracts []*types.Contract
 }
 
-// New creates an Engine that preserves the legacy package-global verbose
-// configuration. New code should use NewWithOptions for scan-local logging.
-func New(db *types.Database) *Engine {
-	return &Engine{db: db, legacy: true}
-}
-
-// NewWithOptions creates an Engine with scan-local configuration. A nil logger
-// is treated as disabled and never falls back to package globals.
+// NewWithOptions creates an Engine with scan-local configuration.
 func NewWithOptions(db *types.Database, opts Options) *Engine {
 	logger := opts.Logger
 	if logger == nil {
@@ -141,10 +133,6 @@ func NewWithOptions(db *types.Database, opts Options) *Engine {
 }
 
 func (e *Engine) logf(format string, args ...any) {
-	if e != nil && e.legacy {
-		VerboseLog(format, args...)
-		return
-	}
 	if e != nil {
 		e.logger.Printf(format, args...)
 	}

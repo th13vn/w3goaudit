@@ -89,7 +89,6 @@ type SourceFile struct {
 // Database represents the complete project database
 type Database struct {
 	logger *logging.Logger
-	legacy bool
 
 	// ProjectRoot is the root directory of the project
 	ProjectRoot string `json:"projectRoot"`
@@ -422,20 +421,10 @@ func containsString(values []string, target string) bool {
 	return false
 }
 
-// NewDatabase creates an empty database that preserves legacy package-global
-// verbose logging. New scan pipelines should use NewDatabaseWithOptions.
-func NewDatabase() *Database {
-	return newDatabase(nil, true)
-}
-
 // NewDatabaseWithOptions creates an empty database with scan-local logging.
-// A nil logger is treated as disabled and never falls back to package globals.
 func NewDatabaseWithOptions(opts DatabaseOptions) *Database {
-	return newDatabase(opts.Logger, false)
-}
-
-func newDatabase(logger *logging.Logger, legacy bool) *Database {
-	if logger == nil && !legacy {
+	logger := opts.Logger
+	if logger == nil {
 		logger = logging.Disabled()
 	}
 	return &Database{
@@ -447,7 +436,6 @@ func newDatabase(logger *logging.Logger, legacy bool) *Database {
 		MainContracts: make(map[string]*MainContractEntry),
 		Diagnostics:   make([]Diagnostic, 0),
 		logger:        logger,
-		legacy:        legacy,
 	}
 }
 
@@ -504,35 +492,18 @@ func (db *Database) AnalysisComplete() bool {
 }
 
 func (db *Database) logf(format string, args ...any) {
-	if db != nil && db.legacy {
-		VerboseLog(format, args...)
-		return
-	}
 	if db != nil {
 		db.logger.Printf(format, args...)
 	}
 }
 
-// LoadFromJSON loads a database from a JSON file
-// This enables database caching - build once, reuse multiple times
-func LoadFromJSON(path string) (*Database, error) {
-	return loadFromJSON(path, nil, true)
-}
-
 // LoadFromJSONWithOptions loads a cached database with scan-local logging.
 func LoadFromJSONWithOptions(path string, opts LoadOptions) (*Database, error) {
-	return loadFromJSON(path, opts.Logger, false)
-}
-
-func loadFromJSON(path string, logger *logging.Logger, legacy bool) (*Database, error) {
-	if logger == nil && !legacy {
+	logger := opts.Logger
+	if logger == nil {
 		logger = logging.Disabled()
 	}
-	if legacy {
-		VerboseLog("Loading database from JSON file: %s", path)
-	} else {
-		logger.Printf("Loading database from JSON file: %s", path)
-	}
+	logger.Printf("Loading database from JSON file: %s", path)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -543,7 +514,6 @@ func loadFromJSON(path string, logger *logging.Logger, legacy bool) (*Database, 
 		return nil, err
 	}
 	db.logger = logger
-	db.legacy = legacy
 
 	// Initialize maps if nil (defensive)
 	if db.SourceFiles == nil {

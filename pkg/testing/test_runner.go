@@ -118,13 +118,13 @@ func (r *TestRunner) RunFile(filePath string) *TestResult {
 
 // buildDatabase builds the database from source files
 func (r *TestRunner) buildDatabase(filePath string) (*types.Database, error) {
-	rdr := reader.New()
+	rdr := reader.NewWithOptions(reader.Options{})
 	sources, err := rdr.Read(filePath)
 	if err != nil {
 		return nil, err
 	}
 
-	b := builder.New()
+	b := builder.NewWithOptions(builder.Options{})
 	return b.Build(sources)
 }
 
@@ -160,7 +160,7 @@ func (r *TestRunner) assertDatabase(db *types.Database, result *TestResult) erro
 
 // runTemplates runs all templates against the database
 func (r *TestRunner) runTemplates(db *types.Database) ([]*engine.Finding, error) {
-	eng := engine.New(db)
+	eng := engine.NewWithOptions(db, engine.Options{})
 
 	templates, err := engine.LoadTemplates(r.templateDir)
 	if err != nil {
