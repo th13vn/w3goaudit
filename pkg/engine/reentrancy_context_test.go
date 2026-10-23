@@ -37,6 +37,8 @@ func TestReentrancyCrossEntry(t *testing.T) {
 		safe          bool
 	}{
 		{"reset", `function reset() external {entered=false;}`, false},
+		{"reset-then-callback", `function reset() external {entered=false;(bool ok,)=msg.sender.call("");require(ok);}`, false},
+		{"unguarded-suffix", `function otherWithdraw() external {(bool ok,)=msg.sender.call("");require(ok);balances[msg.sender]=0;}`, false},
 		{"readonly", `function viewLock() external view returns(bool){return entered;}`, true},
 		{"unrelated", `uint unrelated;function set() external {unrelated=1;}`, true},
 		{"guarded-reset", `function reset() external guard {entered=false;}`, true},

@@ -5,6 +5,12 @@ semantic analyzer in `pkg/engine`. Future stages place focused Solidity cases
 here for access-path construction, exact value provenance, control-state
 merges, operation ordering, and CFG-sensitive behavior.
 
+`mutex/` contains the labeled16-case reentrancy release matrix and executable
+Forge attacker controls. Go tests validate exact guard evidence and source/cache
+parity without Forge. Run the EVM controls separately with `forge test --root
+test-data/core/semantic-hardening/mutex --out <temp>/out --cache-path <temp>/cache`.
+The evidence proves these traces, not arbitrary contract safety.
+
 `access-paths.sol` covers exact nested struct fields, tuple positions and holes,
 fixed and dynamic array indexes, mapping keys, persistent storage members,
 casts, calls, delete/increment/decrement, Yul lexical shadowing, sload/sstore

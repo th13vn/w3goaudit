@@ -65,3 +65,44 @@ func TestReentrancyLockIdentity(t *testing.T) {
 		})
 	}
 }
+
+func TestReentrancyNestedModifiersAndBindings(t *testing.T) {
+	for _, tc := range []struct {
+		name, decl, invocation string
+		safe                   bool
+	}{
+		{"parameter-true", `modifier parametrized(bool v){require(!entered);entered=v;_;entered=false;}`, "parametrized(true)", true},
+		{"parameter-false", `modifier parametrized(bool v){require(!entered);entered=v;_;}`, "parametrized(false)", false},
+		{"nested", `modifier outer(){require(!entered);entered=true;_;entered=false;}modifier inner(){_;}`, "outer inner", true},
+		{"nested-reset", `modifier outer(){require(!entered);entered=true;_;entered=false;}modifier inner(){entered=false;_;}`, "outer inner", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := `pragma solidity ^0.8.28;contract C{bool entered;` + tc.decl + `function withdraw() external ` + tc.invocation + `{(bool ok,)=msg.sender.call("");require(ok);}}`
+			db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Nested.sol", Content: src}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := db.GetContractByID("/Nested.sol#C")
+			a := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+			if (a.Status == "proven") != tc.safe {
+				t.Fatalf("%+v safe=%v", a, tc.safe)
+			}
+		})
+	}
+}
+
+func BenchmarkReentrancyGuard(b *testing.B) {
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Bench.sol", Content: `pragma solidity ^0.8.28;contract C{bool entered;modifier guard(){require(!entered);entered=true;_;entered=false;}function f() external guard{(bool ok,)=msg.sender.call("");require(ok);}}`}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	c := db.GetContractByID("/Bench.sol#C")
+	f := c.Functions[0]
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{}).Status != "proven" {
+			b.Fatal("lost proof")
+		}
+	}
+}

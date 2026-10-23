@@ -254,14 +254,14 @@ contract MutexGuards {
 
     bool private entered;
 
-    // SAFE: body-proven mutex.
+    // Locally guarded, but unsafe across the unguarded sibling below.
     function withdraw(uint256 amount) external reEntrantAgent {
         (bool ok, ) = msg.sender.call{value: amount}("");
         require(ok);
         shares[msg.sender] -= amount;
     }
 
-    // SAFE: body-proven boolean flag.
+    // Distinct mutex does not exclude entry through the other siblings.
     function withdrawFlagged(uint256 amount) external singleEntry {
         (bool ok, ) = msg.sender.call{value: amount}("");
         require(ok);
@@ -276,11 +276,10 @@ contract MutexGuards {
     }
 }`
 	got := scanSourceWithPack(t, source)
-	for _, finding := range got {
-		if strings.HasSuffix(finding, ".withdraw") || strings.HasSuffix(finding, ".withdrawFlagged") {
-			t.Errorf("body-proven mutex guard not recognized: %s", finding)
-		}
-	}
+	// These entries share balances but not one common gate. A callback can
+	// switch entry, so all three remain reportable. Standalone safe mutexes
+	// are pinned separately by TestMutexReleaseGate with executable controls.
+	if len(got)!=3 {t.Fatalf("cross-entry controls=%v want3",got)}
 	want := "HIGH-REENTRANCY-PATTERN|MutexGuards.withdrawUnguarded"
 	found := false
 	for _, finding := range got {

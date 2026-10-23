@@ -31,6 +31,7 @@ type mutexAnalysis struct {
 	obligations []ReentrancyGuardObligation
 	replay      bool
 	reached     bool
+	captured    []mutexState
 }
 
 func mutexOptions(o ReentrancyAnalysisOptions) ReentrancyAnalysisOptions {

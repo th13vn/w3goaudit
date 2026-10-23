@@ -1,0 +1,5 @@
+[profile.default]
+src = "."
+test = "test"
+evm_version = "cancun"
+solc_version = "0.8.28"

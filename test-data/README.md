@@ -18,6 +18,10 @@ The official fixture gate in `pkg/engine/official_pack_gate_test.go` treats the
 official scan as a labeled pack-quality check and fails when its finding count or
 identity shape changes unexpectedly.
 
+The mutex gate in `pkg/engine/reentrancy_release_gate_test.go` labels every
+contract in `core/semantic-hardening/mutex/fixtures.sol`. Paired Forge tests
+assert attacker/vault balances for the same16 controls.
+
 | Group | What it holds | Used by |
 |---|---|---|
 | [`security/`](security/) | W3GoAudit-native fixtures for the official pack in [`../templates/official/`](../templates/official/) — deep bug-class matrices, focused engine regressions including metadata/MRO-exact caller identity and structurally pure unchecked-subtraction bounds, and promoted-detector fixtures with their safe controls. See [`security/README.md`](security/README.md). | `pkg/engine/*_test.go`, the documented full-pack scan |

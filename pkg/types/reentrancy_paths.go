@@ -41,6 +41,12 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 		}
 		return placeholder(s)
 	}
+	if n.Kind == KindExprConditional {
+		return a.conditional(n, s, fn, depth, placeholder)
+	}
+	if n.Kind == KindExprBinaryOp && (n.GetAttributeString("operator") == "&&" || n.GetAttributeString("operator") == "||") {
+		return a.shortCircuit(n, s, fn, depth, placeholder)
+	}
 	if n.Kind == KindExprUnaryOp && len(n.Children) == 1 {
 		op := n.GetAttributeString("operator")
 		if op == "delete" || op == "++" || op == "--" {
@@ -55,8 +61,11 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 	case KindCheckRevert, KindAsmRevert:
 		return nil
 	case KindStmtReturn, KindAsmReturn:
-		s.stopped = true
-		return []mutexState{s}
+		states := a.runSequence(n.Children, []mutexState{s}, fn, depth, placeholder)
+		for i := range states {
+			states[i].stopped = true
+		}
+		return states
 	case KindStmtIf:
 		return a.runIf(n, s, fn, depth, placeholder)
 	case KindStmtLoop, KindStmtTryCatch:
@@ -65,25 +74,7 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 	case KindStmtStateMutation:
 		return a.mutate(n, s)
 	case KindStmtAssign:
-		if len(n.Children) < 2 {
-			a.unknown("incomplete assignment")
-			return nil
-		}
-		states := a.runSequence(n.Children[1:], []mutexState{s}, fn, depth, placeholder)
-		for i := range states {
-			key := a.lockKey(n.Children[0], states[i])
-			v := a.value(n.Children[1], states[i])
-			if op := n.GetAttributeString("operator"); op != "" && op != "=" {
-				v = mutexValue{}
-			}
-			if key != "" {
-				states[i].store[key] = v
-				states[i].writes[key] = n
-			} else {
-				states[i].locals[n.Children[0].RefID] = v
-			}
-		}
-		return states
+		return a.assign(n, s, fn, depth, placeholder)
 	case KindAsmSstore, KindAsmOperation:
 		if n.Name == "sstore" || n.Name == "tstore" {
 			return a.storageWrite(n, s)
@@ -128,7 +119,46 @@ func (a *mutexAnalysis) check(n *ASTNode, s mutexState, fn *Function, depth int,
 	}
 	return out
 }
+func (a *mutexAnalysis) assign(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	if len(n.Children) > 0 && n.Children[0].GetAttributeString("data_location") == "storage" && n.Children[0].RefKind != "state_var" {
+		a.unknown("local storage alias unavailable")
+		return nil
+	}
+	if len(n.Children) < 2 {
+		a.unknown("incomplete assignment")
+		return nil
+	}
+	if a.ambiguousWrite(n) {
+		a.invalidateWrite(n, &s)
+	}
+	states := a.runSequence(n.Children[1:], []mutexState{s}, fn, depth, p)
+	for i := range states {
+		key := a.lockKey(n.Children[0], states[i])
+		v := a.value(n.Children[1], states[i])
+		if op := n.GetAttributeString("operator"); op != "" && op != "=" {
+			v = mutexValue{}
+		}
+		if key != "" {
+			if strings.HasPrefix(key, "state:") {
+				for old := range states[i].store {
+					if strings.HasPrefix(old, "persistent:") {
+						states[i].store[old] = mutexValue{}
+						states[i].writes[old] = n
+					}
+				}
+			}
+			states[i].store[key] = v
+			states[i].writes[key] = n
+		} else {
+			states[i].locals[n.Children[0].RefID] = v
+		}
+	}
+	return states
+}
 func (a *mutexAnalysis) mutate(n *ASTNode, s mutexState) []mutexState {
+	if a.ambiguousWrite(n) {
+		a.invalidateWrite(n, &s)
+	}
 	if len(n.Children) > 0 {
 		if key := a.lockKey(n.Children[0], s); key != "" {
 			s.store[key] = mutexValue{}
@@ -139,6 +169,53 @@ func (a *mutexAnalysis) mutate(n *ASTNode, s mutexState) []mutexState {
 		}
 	}
 	return []mutexState{s}
+}
+func (a *mutexAnalysis) invalidateWrite(n *ASTNode, s *mutexState) {
+	if len(n.Children) == 0 {
+		return
+	}
+	if n.GetAttributeString("assignment_lhs_count") != "" && n.GetAttributeString("assignment_lhs_count") != "1" {
+		for key := range s.store {
+			s.store[key] = mutexValue{}
+			s.writes[key] = n
+		}
+		return
+	}
+	n.Children[0].WalkDescendants(func(x *ASTNode) bool {
+		if x.RefKind == "state_var" && x.RefID != "" {
+			prefix := "state:" + x.RefID
+			for key := range s.store {
+				if key == prefix || strings.HasPrefix(key, prefix+"[") || strings.HasPrefix(key, prefix+".") {
+					s.store[key] = mutexValue{}
+					s.writes[key] = n
+				}
+			}
+		}
+		return true
+	})
+}
+func (a *mutexAnalysis) ambiguousWrite(n *ASTNode) bool {
+	if len(n.Children) == 0 {
+		return true
+	}
+	lhs := n.Children[0]
+	if lhs.Kind == KindExprTuple {
+		return true
+	}
+	if n.GetAttributeString("tuple_arity") != "" && n.GetAttributeString("tuple_arity") != "1" {
+		return true
+	}
+	found := false
+	lhs.WalkDescendants(func(x *ASTNode) bool {
+		if x.RefKind == "state_var" || x.GetAttributeString("data_location") == "storage" {
+			found = true
+		}
+		return true
+	})
+	if lhs.RefKind == "state_var" {
+		found = true
+	}
+	return found && a.lockKey(lhs, newMutexState()) == ""
 }
 func (a *mutexAnalysis) storageWrite(n *ASTNode, s mutexState) []mutexState {
 	if len(n.Children) != 2 {
@@ -152,6 +229,14 @@ func (a *mutexAnalysis) storageWrite(n *ASTNode, s mutexState) []mutexState {
 	}
 	s.store[key] = a.value(n.Children[1], s)
 	s.writes[key] = n
+	if n.Name == "sstore" {
+		for existing := range s.store {
+			if strings.HasPrefix(existing, "state:") {
+				s.store[existing] = mutexValue{}
+				s.writes[existing] = n
+			}
+		}
+	}
 	return []mutexState{s}
 }
 func (a *mutexAnalysis) runInternal(n *ASTNode, states []mutexState, fn *Function, depth int) []mutexState {
@@ -204,6 +289,7 @@ func (a *mutexAnalysis) runIf(n *ASTNode, s mutexState, fn *Function, depth int,
 func (a *mutexAnalysis) callback(n *ASTNode, s mutexState, fn *Function) {
 	if a.replay {
 		a.reached = true
+		a.captured = append(a.captured, s.clone())
 		return
 	}
 	o := ReentrancyGuardObligation{Callback: mutexRange(n, fn.SourceFile), Status: "unproven", Reason: "fresh entry can reach a callback"}
@@ -258,6 +344,42 @@ func (a *mutexAnalysis) guardKeys(n *ASTNode, s mutexState) []string {
 	out := []string{}
 	for _, c := range n.Children {
 		out = append(out, a.guardKeys(c, s)...)
+	}
+	return out
+}
+
+func (a *mutexAnalysis) conditional(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	if len(n.Children) != 3 {
+		a.unknown("malformed conditional")
+		return nil
+	}
+	out := []mutexState{}
+	for _, x := range a.runNode(n.Children[0], s, fn, depth, p) {
+		v, k := a.value(n.Children[0], x).truth()
+		if !k || v {
+			out = append(out, a.runNode(n.Children[1], x.clone(), fn, depth, p)...)
+		}
+		if !k || !v {
+			out = append(out, a.runNode(n.Children[2], x.clone(), fn, depth, p)...)
+		}
+	}
+	return out
+}
+func (a *mutexAnalysis) shortCircuit(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	if len(n.Children) != 2 {
+		a.unknown("malformed boolean expression")
+		return nil
+	}
+	out := []mutexState{}
+	and := n.GetAttributeString("operator") == "&&"
+	for _, x := range a.runNode(n.Children[0], s, fn, depth, p) {
+		v, k := a.value(n.Children[0], x).truth()
+		if !k || v == and {
+			out = append(out, a.runNode(n.Children[1], x.clone(), fn, depth, p)...)
+		}
+		if !k || v != and {
+			out = append(out, x.clone())
+		}
 	}
 	return out
 }

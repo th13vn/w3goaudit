@@ -24,6 +24,15 @@ func TestReentrancyPathComposition(t *testing.T) {
 		{"delete-release", `modifier guard(){require(!entered);entered=true;delete entered;_;}`, false},
 		{"mutating-helper-name", `function uintRelease(uint x) internal returns(uint){entered=false;return x;}modifier guard(){require(!entered);entered=true;uintRelease(1);_;}`, false},
 		{"early-helper-return", `function acquire() internal {if(status>0){return;}require(!entered);entered=true;}modifier guard(){acquire();_;}`, false},
+		{"dynamic-alias-reset", `modifier guard(){require(!locks[0]);locks[0]=true;locks[status]=false;_;}`, false},
+		{"tuple-reset", `modifier guard(){require(!entered);entered=true;(status,entered)=(1,false);_;}`, false},
+		{"assembly-alias-reset", `modifier guard(){require(!entered);entered=true;assembly{sstore(0,0)}_;}`, false},
+		{"solidity-alias-reset", `modifier guard(){assembly {if sload(0){revert(0,0)} sstore(0,1)}entered=false;_;}`, false},
+		{"local-storage-alias", `struct S{bool locked;}S cell;modifier guard(){require(!cell.locked);cell.locked=true;S storage aliasCell=cell;aliasCell.locked=false;_;}`, false},
+		{"ternary-acquire", `function acquire() internal returns(bool){entered=true;return true;}modifier guard(){require(!entered);bool chosen=status>0?acquire():false;_;}`, false},
+		{"short-circuit-acquire", `function acquire() internal returns(bool){entered=true;return true;}modifier guard(){require(!entered);bool chosen=status>0&&acquire();_;}`, false},
+		{"callback-in-return", `function reset() internal returns(bool){entered=false;(bool ok,)=msg.sender.call("");return ok;}modifier guard(){require(!entered);entered=true;reset();_;}`, false},
+		{"modifier-parameter", `modifier other(bool v){require(!entered);entered=v;_;entered=false;}modifier guard(){_;}function nested() external other(true){(bool ok,)=msg.sender.call("");require(ok);}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, f, c := mutexDB(t, tc.decl)

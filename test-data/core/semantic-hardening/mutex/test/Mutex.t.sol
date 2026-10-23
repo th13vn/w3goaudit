@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.28;
+import "../fixtures.sol";
+interface Vm { function deal(address,uint256) external; }
+contract Attacker {
+    Vault internal vault;
+    uint256 internal received;
+    function attack(Vault target) external payable { vault=target; vault.deposit{value:1 ether}(); vault.withdraw(); }
+    receive() external payable {
+        received+=msg.value;
+        if(received<2 ether){ (bool ignored,)=address(vault).call(abi.encodeWithSignature("withdraw()")); ignored; }
+    }
+}
+contract MutexProof {
+    Vm constant vm=Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    function check(Vault v,bool safe) internal {
+        vm.deal(address(this),10 ether); v.fund{value:3 ether}();
+        Attacker a=new Attacker(); a.attack{value:1 ether}(v);
+        require(address(a).balance==(safe ? 1 ether : 2 ether),"runtime truth mismatch");
+        require(address(v).balance==(safe ? 3 ether : 2 ether),"vault truth mismatch");
+    }
+    function testNoGuard() external {check(new NoGuard(),false);}
+    function testEmptyName() external {check(new EmptyName(),false);}
+    function testSameValue() external {check(new SameValue(),false);}
+    function testWeakPredicate() external {check(new WeakPredicate(),false);}
+    function testConditionalAcquire() external {check(new ConditionalAcquire(),false);}
+    function testEarlyRelease() external {check(new EarlyRelease(),false);}
+    function testDifferentKey() external {check(new DifferentKey(),false);}
+    function testObservationalIf() external {check(new ObservationalIf(),false);}
+    function testSafeBool() external {check(new SafeBool(),true);}
+    function testSafeStatus() external {check(new SafeStatus(),true);}
+    function testSafeAddress() external {check(new SafeAddress(),true);}
+    function testSafeIfRevert() external {check(new SafeIfRevert(),true);}
+    function testSafeHelper() external {check(new SafeHelper(),true);}
+    function testSafeBody() external {check(new SafeBody(),true);}
+    function testSafeMapping() external {check(new SafeMapping(),true);}
+    function testSafeTransient() external {check(new SafeTransient(),true);}
+}
