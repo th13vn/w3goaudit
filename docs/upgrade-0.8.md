@@ -39,8 +39,11 @@ occurrence targets and budget flags. Human diagrams stay in reports.
 
 Rebuild database caches with the beta binary. The current `cacheFormatVersion`
 is `beta-20261022`. Caches missing required canonical
-fields are rejected instead of being reinterpreted. Only `overview`, `source`,
-`evidence`, and `diff` are supported extract commands. Repeated evidence queries
+fields are rejected instead of being reinterpreted.
+Current semantic/workflow capability versions and exact source, owner, MRO and
+entry references are required before analysis. Corrupt caches return a rebuild
+error rather than silently reducing detector coverage.
+Only `overview`, `source`, `evidence`, and `diff` are supported extract commands. Repeated evidence queries
 must use the returned cursor without changing the source or query.
 
 ## CI baselines

@@ -4,10 +4,15 @@ All notable changes to w3goaudit are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/). Output changes note the `data/*.json`
 `schemaVersion`.
 
-## Unreleased
+## v0.8.0 - 2026-10-23
 
 Beta breaking cleanup. The result artifact schema 2.0.0 is retained, but legacy
-CLI, SDK and cache compatibility is intentionally removed. No release is implied.
+CLI, SDK and cache compatibility is intentionally removed. This is an unpublished
+release candidate, paired with unchanged official pack3.0.1 and W3Solidity0.2.0.
+Install both binary and VSIX and rebuild caches; template updates cannot deliver
+engine or editor changes. No new real-corpus measurement is claimed.
+
+### Breaking changes
 
 - Extract exposes only overview, source, evidence and diff. JSON is the default
   and uses the report schema constant; unsupported formats are errors.
@@ -21,17 +26,6 @@ CLI, SDK and cache compatibility is intentionally removed. No release is implied
   metadata require rebuilding. Source reads never fall back to live disk.
 - Name collisions and call-graph lookup fail closed instead of lexicographic or
   name-prefix compatibility selection.
-
-## v0.8.0 - 2026-10-18
-
-Release candidate. Output schema 2.0.0 and existing CLI/SDK signatures remain
-compatible. This release adds numbered workflows, bounded evidence queries and
-opt-in CI baseline policy. It pairs with unchanged official template pack
-v3.0.1 and W3Solidity v0.2.0. Install the new binary for these changes;
---update-templates cannot deliver engine or editor changes. The competitive
-regression gate remains 109 TP / 40 FP / 0 FN with no failed cases; the official
-fixture gate remains 81. The prior real-corpus 416 to 208 result was not rerun
-for this release and is not a new measurement.
 
 ### Added
 
@@ -54,14 +48,20 @@ for this release and is not a new measurement.
 - Direct scalar/helper bindings, named/tuple returns, exact runtime overrides,
   source-unit functions, bounded loops and Yul control contribute structural
   workflow evidence. These are not exhaustive EVM path or exploit proofs.
-- Primary extract help focuses on overview, source, evidence and diff. Legacy
-  extract commands remain callable but hidden/deprecated. Old caches without
-  workflow facts report unavailable capability. Rebuild from source for the
-  new facts. See [upgrade notes](docs/upgrade-0.8.md).
+- Extract commands are exactly overview, source, evidence and diff. Removed
+  commands fail as unknown commands. Rebuild old caches from source. See
+  [upgrade notes](docs/upgrade-0.8.md).
 - The Go security build floor is raised in go.mod to the patched release
   toolchain. User-facing docs refer to go.mod rather than copying the version.
 
 ### Fixed
+
+- Cache loading rejects missing semantic/workflow capabilities and dangling
+  source, owner, MRO and entry references before analysis.
+- Empty or unresolved modifiers never prove a mutex solely from their names.
+- Fully qualified extract function IDs require exact canonical selectors and
+  reject duplicate declarations instead of choosing by declaration order.
+- Go security floor includes the crypto/x509 fix for GO-2026-6809.
 
 - Staged report publication preserves the previous generation and caller-owned
   run.log if replacement fails.

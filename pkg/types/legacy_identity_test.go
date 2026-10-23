@@ -22,7 +22,7 @@ func TestLoadFromJSONBackfillsFunctionSourceFileFromExactOwningContract(t *testi
 		Functions:  []*Function{{Name: "run", SourceFile: zFile, ContractName: "Token"}},
 	})
 
-	data, err := json.Marshal(db)
+	data, err := json.Marshal(currentTestCache(db))
 	if err != nil {
 		t.Fatal(err)
 	}

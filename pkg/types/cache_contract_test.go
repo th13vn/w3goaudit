@@ -9,7 +9,7 @@ import (
 )
 
 func TestDatabaseCacheRequiresCurrentFormatAndSourceSnapshots(t *testing.T) {
-	db := NewDatabaseWithOptions(DatabaseOptions{})
+	db := currentTestCache(NewDatabaseWithOptions(DatabaseOptions{}))
 	db.AddSourceFile(&SourceFile{Path: "/Empty.sol", Content: ""})
 	raw, err := json.Marshal(db)
 	if err != nil {

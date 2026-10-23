@@ -47,7 +47,7 @@ func TestImportBindingsJSONRoundTrip(t *testing.T) {
 			Symbols:      []ImportSymbolBinding{{Symbol: "Base", Alias: "Parent"}},
 		}},
 	})
-	raw, err := json.Marshal(db)
+	raw, err := json.Marshal(currentTestCache(db))
 	if err != nil {
 		t.Fatal(err)
 	}

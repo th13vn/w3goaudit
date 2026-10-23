@@ -711,10 +711,7 @@ func sortedBindingNames(bindings map[string]bool) string {
 // This is name-independent by design. A purely name-based check recognized
 // `reEntrantLock` while missing its siblings `reEntrantAgent` and
 // `reEntrantApproved` in the same contract — identical mutexes, differing only in
-// spelling. Names remain a documented FALLBACK, used only when the modifier body
-// cannot be resolved (an interface, an abstract declaration, or a legacy cache
-// without modifier objects), so unavailable context stays tolerant rather than
-// silently reporting a guarded function.
+// spelling. Missing modifier bodies remain unproven; names never establish a mutex.
 func (f *Function) HasReentrancyGuard(db *Database) bool {
 	if f == nil {
 		return false
@@ -725,20 +722,9 @@ func (f *Function) HasReentrancyGuard(db *Database) bool {
 		}
 		_, mod := resolveExactAppliedModifier(db, call)
 		if mod == nil || mod.AST == nil {
-			// Body unavailable: fall back to the name for this modifier only.
-			if call.ResolvedFunction != "" && reentrancyGuardNameRegex.MatchString(call.ResolvedFunction) {
-				return true
-			}
 			continue
 		}
 		if modifierBodyProvesMutex(mod.AST) {
-			return true
-		}
-	}
-	// Modifiers with no recorded call metadata at all (legacy caches, synthetic
-	// functions) retain the historical name-only behavior.
-	for _, name := range f.Modifiers {
-		if reentrancyGuardNameRegex.MatchString(name) {
 			return true
 		}
 	}
@@ -848,11 +834,6 @@ func calleeGuardsInitialization(f *Function, metadata *FunctionCall, callee *Fun
 	}
 	return false
 }
-
-// reentrancyGuardNameRegex is the FALLBACK vocabulary, used only when a modifier
-// body is unavailable. Prefer modifierBodyProvesMutex; do not grow this list to
-// paper over a body the analyzer failed to resolve.
-var reentrancyGuardNameRegex = regexp.MustCompile(`(?i)(nonReentrant|noReentrancy|lock|locked|guard|mutex|reentrancyGuard)`)
 
 // modifierBodyProvesMutex reports whether the statements executed BEFORE the `_`
 // placeholder both test and assign one common state variable.

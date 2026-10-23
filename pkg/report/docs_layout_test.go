@@ -11,7 +11,7 @@ func TestCanonicalResultLayoutIsDocumented(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", ".."))
 	checks := map[string][]string{
 		"README.md":                {"consolidated `audit.md`", "audit.html", "one deep-dive Markdown report per main", "schema version 2.0.0"},
-		"CHANGELOG.md":             {"## Unreleased", "schema 2.0.0", "beta-20261022"},
+		"CHANGELOG.md":             {"## v0.8.0 - 2026-10-23", "schema 2.0.0", "beta-20261022"},
 		"docs/usage.md":            {"README.md · audit.md · results.sarif · run.log", "contracts/<source-path>__<Contract>.md", "Also emit audit.html"},
 		"docs/workflows.md":        {"README.md / audit.md", "one consolidated Markdown deep dive per main contract", "one deep-dive Markdown report per main contract", "also emit audit.html", "data/interactions.json"},
 		"docs/project-overview.md": {"README.md, audit.md", "one Markdown deep dive per main contract", "Opt-in audit.html"},

@@ -9,6 +9,7 @@ reporter, SDK, and extension.
 | File | Responsibility |
 |---|---|
 | database.go | Database, source files, stats, cache metadata |
+| cache_validation.go | Current capability versions, workflow inventory and exact source/declaration/reference validation before cache use |
 | contract.go | Contract declarations and inheritance IDs |
 | function.go | Functions, modifiers, selectors, effects, auth |
 | ast.go | Simplified AST nodes and source spans |
@@ -30,6 +31,8 @@ reporter, SDK, and extension.
 - AST and declaration copies are deterministic and safe to serialize.
 - Versioned fact slices return normalized deep copies. Serialized caches require
   the current cacheFormatVersion; old caches must be rebuilt.
+- Cache loads require current semantic/workflow versions, per-function effects and authorization facts, exact owners/MRO/entry references and non-null declarations. Invalid caches fail before analysis.
+- Reentrancy protection requires an applied modifier body with enforcement-positive mutex evidence. Modifier names and unavailable bodies never prove safety.
 - Bounded queries require caller limits and exact identities.
 - Unknown or ambiguous semantic evidence remains unknown.
 - `TypeInfo.StructID` is optional additive evidence for exact storage-struct declarations and aggregate receivers. Old cache formats are rejected instead of backfilled.

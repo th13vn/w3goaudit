@@ -99,9 +99,24 @@ func TestExtractDiffUsesNormalizedExactContractAndFunctionIdentities(t *testing.
 	}
 	makeDB := func(root string, contracts ...*types.Contract) *types.Database {
 		db := types.NewDatabaseWithOptions(types.DatabaseOptions{})
+		db.Semantics.ExternalBoundaryVersion = types.ExternalBoundaryFactsVersion
+		db.Semantics.AuthorizationFactsVersion = types.AuthorizationFactsVersion
+		db.Semantics.TransactionContextVersion = types.TransactionContextFactsVersion
+		db.Workflows = &types.WorkflowInventory{Version: types.WorkflowFactsVersion, Graphs: []types.WorkflowGraph{}, Roots: []types.WorkflowRoot{}, Omissions: []types.WorkflowOmission{}}
 		db.ProjectRoot = root
 		for _, contract := range contracts {
 			db.AddContract(contract)
+			contract.LinearizedBaseIDs = []string{contract.ID}
+			db.AddSourceFile(&types.SourceFile{Path: contract.SourceFile})
+			for _, f := range contract.Functions {
+				selector := f.Selector
+				if selector == "" {
+					selector = f.Name
+				}
+				id := types.MakeFunctionID(contract.SourceFile, contract.Name, selector)
+				db.Semantics.SetFunctionEffects(id, &types.FunctionEffects{})
+				db.Semantics.AuthorizationFacts = append(db.Semantics.AuthorizationFacts, &types.AuthorizationFact{FunctionID: id})
+			}
 		}
 		return db
 	}

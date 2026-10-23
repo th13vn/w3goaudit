@@ -147,12 +147,20 @@ func resolveFunctionID(db *types.Database, id string) (*types.Function, *types.C
 	if contract == nil {
 		return nil, nil
 	}
+	var match *types.Function
 	for _, fn := range contract.Functions {
-		if fn != nil && functionMatchesQuery(fn, selector) {
-			return fn, contract
+		if fn == nil || exactFunctionID(contract, fn) != id {
+			continue
 		}
+		if match != nil {
+			return nil, nil
+		}
+		match = fn
 	}
-	return nil, nil
+	if match == nil {
+		return nil, nil
+	}
+	return match, contract
 }
 
 func functionMatchesQuery(fn *types.Function, query string) bool {

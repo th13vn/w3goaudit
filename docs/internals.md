@@ -783,7 +783,8 @@ Two precision sub-decisions live here:
 - `preset.authorization.type: self_sender` uses `ComparesCallerIdentity` and
   models caller self-scoping separately from privileged authorization.
 - `preset: reentrancy_guarded` uses `HasReentrancyGuard`, proven from an applied
-  modifier body.
+  modifier body. Empty or unavailable bodies never prove a mutex, regardless of
+  a name such as `nonReentrant`.
 - `preset.initializer.takeover: possible` uses first-call takeover evidence from
   `HasOneTimeInitGuardIn` and related lifecycle facts. Mutex, constructor, proxy,
   deployment, and atomicity details remain internal evidence.

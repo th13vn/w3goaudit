@@ -15,7 +15,7 @@ import (
 func TestLoadFromJSONScanLocalLoggerIsolation(t *testing.T) {
 	writeDB := func(name string) string {
 		path := filepath.Join(t.TempDir(), name+".json")
-		data, err := json.Marshal(NewDatabaseWithOptions(DatabaseOptions{Logger: logging.Disabled()}))
+		data, err := json.Marshal(currentTestCache(NewDatabaseWithOptions(DatabaseOptions{Logger: logging.Disabled()})))
 		if err != nil {
 			t.Fatal(err)
 		}

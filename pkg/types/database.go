@@ -526,6 +526,9 @@ func LoadFromJSONWithOptions(path string, opts LoadOptions) (*Database, error) {
 			return nil, fmt.Errorf("database source %q lacks a source snapshot; rebuild the database", file)
 		}
 	}
+	if err := db.validateCache(); err != nil {
+		return nil, err
+	}
 	db.logger = logger
 
 	if db.Diagnostics == nil {
