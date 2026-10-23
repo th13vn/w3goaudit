@@ -1,0 +1,220 @@
+package types
+
+import (
+	"math/big"
+	"strings"
+)
+
+// Values are exact scalars, zero, nonzero, or unknown. No source-name guesses.
+type mutexValue struct {
+	scalar  string
+	nonzero bool
+}
+type mutexState struct {
+	store   map[string]mutexValue
+	locals  map[string]mutexValue
+	writes  map[string]*ASTNode
+	guards  []*ASTNode
+	stopped bool
+}
+
+func newMutexState() mutexState {
+	return mutexState{store: map[string]mutexValue{}, locals: map[string]mutexValue{}, writes: map[string]*ASTNode{}}
+}
+func (s mutexState) clone() mutexState {
+	r := newMutexState()
+	for k, v := range s.store {
+		r.store[k] = v
+	}
+	for k, v := range s.locals {
+		r.locals[k] = v
+	}
+	for k, v := range s.writes {
+		r.writes[k] = v
+	}
+	r.guards = append([]*ASTNode{}, s.guards...)
+	r.stopped = s.stopped
+	return r
+}
+func mutexScalar(raw string) mutexValue {
+	if raw == "true" {
+		raw = "1"
+	}
+	if raw == "false" {
+		raw = "0"
+	}
+	n, ok := new(big.Int).SetString(strings.ReplaceAll(raw, "_", ""), 0)
+	if !ok {
+		n, ok = new(big.Int).SetString(raw, 10)
+	}
+	if !ok {
+		return mutexValue{}
+	}
+	return mutexValue{scalar: n.String(), nonzero: n.Sign() != 0}
+}
+func (v mutexValue) truth() (bool, bool) {
+	if v.scalar != "" {
+		return v.scalar != "0", true
+	}
+	if v.nonzero {
+		return true, true
+	}
+	return false, false
+}
+func mutexBool(v bool) mutexValue {
+	if v {
+		return mutexScalar("1")
+	}
+	return mutexScalar("0")
+}
+
+func (a *mutexAnalysis) lockKey(n *ASTNode, s mutexState) string {
+	if n == nil {
+		return ""
+	}
+	switch n.Kind {
+	case KindExprIdentifier:
+		if n.RefKind == "state_var" && n.RefID != "" {
+			return "state:" + n.RefID
+		}
+	case KindExprMemberAccess:
+		if len(n.Children) > 0 {
+			if base := a.lockKey(n.Children[0], s); base != "" {
+				return base + "." + n.Name
+			}
+		}
+	case KindExprIndexAccess:
+		if len(n.Children) == 2 {
+			base := a.lockKey(n.Children[0], s)
+			v := a.value(n.Children[1], s)
+			if base != "" && v.scalar != "" {
+				return base + "[" + v.scalar + "]"
+			}
+		}
+	case KindAsmSload, KindAsmSstore, KindAsmOperation:
+		if len(n.Children) > 0 && (n.Name == "sload" || n.Name == "sstore" || n.Name == "tload" || n.Name == "tstore") {
+			v := a.value(n.Children[0], s)
+			if v.scalar != "" {
+				prefix := "persistent:"
+				if n.Name[0] == 't' {
+					prefix = "transient:"
+				}
+				return prefix + a.runtime.ID + ":" + v.scalar
+			}
+		}
+	}
+	return ""
+}
+
+func (a *mutexAnalysis) value(n *ASTNode, s mutexState) mutexValue {
+	if n == nil {
+		return mutexValue{}
+	}
+	if n.Kind == KindExprLiteral {
+		return mutexScalar(n.Value)
+	}
+	if key := a.lockKeyValue(n, s); key != "" {
+		return s.store[key]
+	}
+	if n.Kind == KindExprIdentifier {
+		if v, ok := s.locals[n.RefID]; ok && n.RefID != "" {
+			return v
+		}
+		if v, ok := s.locals["name:"+n.Name]; ok {
+			return v
+		}
+		return a.constant(n, s)
+	}
+	if n.Kind == KindExprMemberAccess && n.Name == "sender" && n.GetAttributeString("parent") == "msg" {
+		return mutexValue{nonzero: true}
+	}
+	op := n.GetAttributeString("operator")
+	if n.Kind == KindAsmOperation {
+		op = n.Name
+	}
+	if (op == "!" || op == "iszero") && len(n.Children) == 1 {
+		v, ok := a.value(n.Children[0], s).truth()
+		if ok {
+			return mutexBool(!v)
+		}
+	}
+	if len(n.Children) == 2 {
+		left, right := a.value(n.Children[0], s), a.value(n.Children[1], s)
+		return mutexCompare(op, left, right)
+	}
+	if n.Kind == KindCallInternal && len(n.Children) == 1 && (n.Name == "address" || n.Name == "payable" || strings.HasPrefix(n.Name, "uint")) {
+		return a.value(n.Children[0], s)
+	}
+	return mutexValue{}
+}
+
+// Avoid recursion between value and the indexed-key expression.
+func (a *mutexAnalysis) lockKeyValue(n *ASTNode, s mutexState) string {
+	switch n.Kind {
+	case KindExprIdentifier, KindExprIndexAccess, KindExprMemberAccess, KindAsmSload, KindAsmOperation:
+		return a.lockKey(n, s)
+	}
+	return ""
+}
+func mutexCompare(op string, l, r mutexValue) mutexValue {
+	lt, lk := l.truth()
+	rt, rk := r.truth()
+	switch op {
+	case "&&", "and":
+		if lk && !lt || rk && !rt {
+			return mutexBool(false)
+		}
+		if lk && rk {
+			return mutexBool(lt && rt)
+		}
+	case "||", "or":
+		if lk && lt || rk && rt {
+			return mutexBool(true)
+		}
+		if lk && rk {
+			return mutexBool(lt || rt)
+		}
+	case "==", "eq", "!=":
+		if l.scalar != "" && r.scalar != "" {
+			equal := l.scalar == r.scalar
+			return mutexBool(equal != (op == "!="))
+		}
+		if l.scalar == "0" && r.nonzero || r.scalar == "0" && l.nonzero {
+			return mutexBool(op == "!=")
+		}
+	case "<", ">", "<=", ">=", "lt", "gt":
+		if l.scalar != "" && r.scalar != "" {
+			x, _ := new(big.Int).SetString(l.scalar, 10)
+			y, _ := new(big.Int).SetString(r.scalar, 10)
+			c := x.Cmp(y)
+			switch op {
+			case "<", "lt":
+				return mutexBool(c < 0)
+			case ">", "gt":
+				return mutexBool(c > 0)
+			case "<=":
+				return mutexBool(c <= 0)
+			case ">=":
+				return mutexBool(c >= 0)
+			}
+		}
+	}
+	return mutexValue{}
+}
+func (a *mutexAnalysis) constant(n *ASTNode, s mutexState) mutexValue {
+	if n.RefKind != "state_var" || n.RefID == "" {
+		return mutexValue{}
+	}
+	for _, c := range a.db.LinearizedContracts(a.runtime) {
+		for _, v := range c.StateVariables {
+			if v.IsConstant && c.ID+"."+v.Name == n.RefID {
+				for _, init := range c.Initializers {
+					if len(init.Children) == 2 && init.Children[0].RefID == n.RefID && init.Children[1].Kind == KindExprLiteral {
+						return mutexScalar(init.Children[1].Value)
+					}
+				}
+			}
+		}
+	}
+	return mutexValue{}
+}

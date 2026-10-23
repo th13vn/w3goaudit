@@ -1,0 +1,67 @@
+package types_test
+
+import (
+	"github.com/th13vn/w3goaudit/pkg/builder"
+	"github.com/th13vn/w3goaudit/pkg/types"
+	"reflect"
+	"testing"
+)
+
+func mutexDB(t *testing.T, modifier string) (*types.Database, *types.Function, *types.Contract) {
+	t.Helper()
+	src := `pragma solidity ^0.8.28; contract C {bool entered;uint status;address holder; mapping(uint=>bool) locks; ` + modifier + ` function withdraw() external guard {(bool ok,)=msg.sender.call("");require(ok);status=5;} }`
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Mutex.sol", Content: src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := db.GetContractByID("/Mutex.sol#C")
+	for _, f := range c.Functions {
+		if f.Name == "withdraw" {
+			return db, f, c
+		}
+	}
+	t.Fatal("missing withdraw")
+	return nil, nil, nil
+}
+
+func TestReentrancyAdmissionTransition(t *testing.T) {
+	cases := []struct{ name, body, status string }{
+		{"bool", `require(!entered);entered=true;_;entered=false;`, "proven"},
+		{"same-value", `require(!entered);entered=false;_;`, "unproven"},
+		{"status", `require(status!=2);status=2;_;status=1;`, "proven"},
+		{"weak-predicate", `require(status<3);status=2;_;status=1;`, "unproven"},
+		{"address", `require(holder==address(0));holder=msg.sender;_;holder=address(0);`, "proven"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db, f, c := mutexDB(t, "modifier guard(){"+tc.body+"}")
+			got := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+			if got.Status != tc.status {
+				t.Fatalf("status=%s want=%s evidence=%+v", got.Status, tc.status, got)
+			}
+			if len(got.Obligations) == 0 {
+				t.Fatal("no callback obligation")
+			}
+			if !reflect.DeepEqual(got, f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})) {
+				t.Fatal("nondeterministic")
+			}
+		})
+	}
+}
+
+func TestReentrancyLockIdentity(t *testing.T) {
+	for _, tc := range []struct{ name, body, status string }{
+		{"same-key", `require(!locks[0]);locks[0]=true;_;locks[0]=false;`, "proven"},
+		{"different-key", `require(!locks[0]);locks[1]=true;_;locks[1]=false;`, "unproven"},
+		{"transient", `assembly {if tload(0){revert(0,0)} tstore(0,1)}_;assembly{tstore(0,0)}`, "proven"},
+		{"storage-class", `assembly {if tload(0){revert(0,0)} sstore(0,1)}_;`, "unproven"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, f, c := mutexDB(t, "modifier guard(){"+tc.body+"}")
+			got := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+			if got.Status != tc.status {
+				t.Fatalf("%+v want %s", got, tc.status)
+			}
+		})
+	}
+}

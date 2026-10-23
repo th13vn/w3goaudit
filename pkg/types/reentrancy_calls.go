@@ -1,0 +1,101 @@
+package types
+
+import "strings"
+
+func (a *mutexAnalysis) runFunction(f *Function, s mutexState, depth int) []mutexState {
+	if depth >= a.opts.MaxDepth {
+		a.unknown("call depth budget exhausted")
+		return nil
+	}
+	if f == nil || f.AST == nil {
+		a.unknown("callee body unavailable")
+		return nil
+	}
+	mods := []*FunctionCall{}
+	for _, c := range f.Calls {
+		if c != nil && c.CallType == CallTypeModifier {
+			mods = append(mods, c)
+		}
+	}
+	var expand func(int, mutexState) []mutexState
+	expand = func(i int, x mutexState) []mutexState {
+		if i == len(mods) {
+			return a.runNode(f.AST, x, f, depth, nil)
+		}
+		owner, mod := resolveExactAppliedModifier(a.db, mods[i])
+		if mod == nil || mod.AST == nil {
+			a.unknown("modifier body unavailable")
+			return nil
+		}
+		host := &Function{SourceFile: owner.SourceFile, ContractName: owner.Name, Name: mod.Name, Calls: mod.Calls, Parameters: mod.Parameters, AST: mod.AST}
+		x = a.bind(x, mod.Parameters, mods[i].Arguments)
+		return a.runNode(mod.AST, x, host, depth+1, func(y mutexState) []mutexState { return expand(i+1, y) })
+	}
+	return expand(0, s)
+}
+func (a *mutexAnalysis) bind(s mutexState, params []*Parameter, args []*ASTNode) mutexState {
+	x := s.clone()
+	for i, p := range params {
+		if p == nil {
+			continue
+		}
+		v := mutexValue{}
+		if i < len(args) {
+			v = a.value(args[i], s)
+		}
+		x.locals["name:"+p.Name] = v
+	}
+	return x
+}
+func (a *mutexAnalysis) runCall(n *ASTNode, s mutexState, host *Function, depth int) []mutexState {
+	var call *FunctionCall
+	for _, c := range host.Calls {
+		if c != nil && c.CallType != CallTypeModifier && exactASTCallForMetadata(host, c) == n {
+			if call != nil {
+				a.unknown("ambiguous call site")
+				return nil
+			}
+			call = c
+		}
+	}
+	var f *Function
+	if call != nil {
+		f = resolveExactAccessControlCallee(a.db, call)
+		if f != nil && f.IsVirtual && call.CallType != CallTypeSuper {
+			for _, c := range a.db.LinearizedContracts(a.runtime) {
+				for _, candidate := range c.Functions {
+					if candidate.Selector == f.Selector {
+						f = candidate
+						break
+					}
+				}
+				if f.ContractName == c.Name {
+					break
+				}
+			}
+		}
+	}
+	if f == nil {
+		a.unknown("unresolved internal helper")
+		return nil
+	}
+	args := []*ASTNode{}
+	for _, c := range n.Children {
+		if !c.GetAttributeBool("call_receiver") {
+			args = append(args, c)
+		}
+	}
+	x := a.bind(s, f.Parameters, args)
+	out := a.runFunction(f, x, depth+1)
+	for i := range out {
+		out[i].stopped = false
+		out[i].locals = s.clone().locals
+	}
+	return out
+}
+func (a *mutexAnalysis) isCast(n *ASTNode) bool {
+	if len(n.Children) != 1 {
+		return false
+	}
+	return n.Name == "address" || n.Name == "payable" || n.Name == "bool" || n.Name == "bytes32" || n.Name == "uint" || strings.HasPrefix(n.Name, "uint") || strings.HasPrefix(n.Name, "int")
+}

@@ -12,6 +12,7 @@ reporter, SDK, and extension.
 | cache_validation.go | Current capability versions, workflow inventory and exact source/declaration/reference validation before cache use |
 | contract.go | Contract declarations and inheritance IDs |
 | function.go | Functions, modifiers, selectors, effects, auth |
+| reentrancy*.go | Bounded exact-storage, value-transition and fresh-entry replay analysis, separate from initializer heuristics |
 | ast.go | Simplified AST nodes and source spans |
 | source.go | Source identity and file content |
 | callgraph.go | Calls, edges, and exact references |
@@ -34,6 +35,7 @@ reporter, SDK, and extension.
 - Cache loads require current semantic/workflow versions, per-function effects and authorization facts, exact owners/MRO/entry references and non-null declarations. Invalid caches fail before analysis.
 - Main/entry inventory is re-derived on a temporary database copy and compared, never repaired. Resolved call edges require existing exact function/modifier targets.
 - Reentrancy protection requires an applied modifier body with enforcement-positive mutex evidence. Modifier names and unavailable bodies never prove safety.
+- AnalyzeReentrancyGuard returns proven/unproven/unknown with callback obligations. Exact keys distinguish mapping indexes and transient/persistent slots; unknown or exhausted traversal never proves safety. This is a callback-entry proof, not whole-contract exploitability.
 - Bounded queries require caller limits and exact identities.
 - Unknown or ambiguous semantic evidence remains unknown.
 - `TypeInfo.StructID` is optional additive evidence for exact storage-struct declarations and aggregate receivers. Old cache formats are rejected instead of backfilled.
