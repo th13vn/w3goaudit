@@ -75,6 +75,7 @@ func TestReentrancyNestedModifiersAndBindings(t *testing.T) {
 		{"parameter-false", `modifier parametrized(bool v){require(!entered);entered=v;_;}`, "parametrized(false)", false},
 		{"nested", `modifier outer(){require(!entered);entered=true;_;entered=false;}modifier inner(){_;}`, "outer inner", true},
 		{"nested-reset", `modifier outer(){require(!entered);entered=true;_;entered=false;}modifier inner(){entered=false;_;}`, "outer inner", false},
+		{"review-modifier-argument", `function release() internal returns(bool){entered=false;return true;}modifier outer(){require(!entered);entered=true;_;entered=false;}modifier withArg(bool value){_;}`, "outer withArg(release())", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := `pragma solidity ^0.8.28;contract C{bool entered;` + tc.decl + `function withdraw() external ` + tc.invocation + `{(bool ok,)=msg.sender.call("");require(ok);}}`

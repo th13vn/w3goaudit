@@ -12,8 +12,9 @@ func TestReentrancyScalarDecisionCoverage(t *testing.T) {
 	}{
 		{"==", "1", "1", true, true}, {"!=", "1", "1", true, false}, {"eq", "0", "1", true, false},
 		{"<", "1", "2", true, true}, {"lt", "2", "1", true, false}, {">", "2", "1", true, true}, {"gt", "1", "2", true, false},
-		{"<=", "1", "1", true, true}, {">=", "1", "2", true, false}, {"&&", "1", "1", true, true}, {"and", "0", "?", true, false},
-		{"||", "0", "1", true, true}, {"or", "1", "?", true, true}, {"||", "0", "0", true, false}, {"+", "1", "2", false, false},
+		{"<=", "1", "1", true, true}, {">=", "1", "2", true, false}, {"&&", "1", "1", true, true}, {"and", "0", "?", false, false},
+		{"||", "0", "1", true, true}, {"or", "1", "?", false, false}, {"||", "0", "0", true, false}, {"+", "1", "2", false, false},
+		{"and", "1", "2", true, false}, {"or", "1", "2", true, true},
 	} {
 		t.Run(tc.op+tc.left+tc.right, func(t *testing.T) {
 			v, k := mutexCompare(tc.op, mutexScalar(tc.left), mutexScalar(tc.right)).truth()
@@ -53,6 +54,15 @@ func TestReentrancyCastVocabulary(t *testing.T) {
 	}
 	if a.isCast(&ASTNode{Name: "uint", RefID: "/C.sol#C.uint(uint256)", Children: []*ASTNode{{}}}) {
 		t.Fatal("resolved function")
+	}
+}
+
+func TestReentrancyLiteralClassNeverGuessed(t *testing.T) {
+	a := malformedMutexAnalysis()
+	for _, class := range []string{"string", "hexString", "unicodeString"} {
+		if v := a.value(&ASTNode{Kind: KindExprLiteral, Value: "1", Attributes: map[string]interface{}{"subtype": class}}, newMutexState()); v.scalar != "" {
+			t.Fatalf("%s interpreted as number: %+v", class, v)
+		}
 	}
 }
 

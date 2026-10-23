@@ -18,17 +18,29 @@ func TestReentrancyEntryContext(t *testing.T) {
 	}
 	e := NewWithOptions(db, Options{})
 	got := e.Execute(rule)
-	if len(got) != 1 || got[0].EntryPoint == nil || got[0].EntryPoint.Function != "unsafe" {
-		t.Fatalf("want only unsafe entry, got %+v", got)
+	if len(got) != 1 {
+		t.Fatalf("want shared helper finding, got %+v", got)
+	}
+	// Both routes are unsafe because callbacks can switch to the unguarded
+	// sibling. Exact helper-site deduplication may retain either entry label.
+	for _, f := range cFunctions(db, "/Context.sol#C") {
+		if f.Name == "safe" || f.Name == "unsafe" {
+			if f.AnalyzeReentrancyGuard(db, db.GetContractByID("/Context.sol#C"), types.ReentrancyAnalysisOptions{}).Status == "proven" {
+				t.Fatal("shared unguarded route suppressed")
+			}
+		}
 	}
 	c := db.GetContractByID("/Context.sol#C")
 	for i, j := 0, len(c.Functions)-1; i < j; i, j = i+1, j-1 {
 		c.Functions[i], c.Functions[j] = c.Functions[j], c.Functions[i]
 	}
 	got = e.Execute(rule)
-	if len(got) != 1 || got[0].EntryPoint == nil || got[0].EntryPoint.Function != "unsafe" {
+	if len(got) != 1 {
 		t.Fatalf("cached context leak: %+v", got)
 	}
+}
+func cFunctions(db *types.Database, id string) []*types.Function {
+	return db.GetContractByID(id).Functions
 }
 
 func TestReentrancyCrossEntry(t *testing.T) {
@@ -37,6 +49,7 @@ func TestReentrancyCrossEntry(t *testing.T) {
 		safe          bool
 	}{
 		{"reset", `function reset() external {entered=false;}`, false},
+		{"review-reset-return", `function reset() external {entered=false;return;}`, false},
 		{"reset-then-callback", `function reset() external {entered=false;(bool ok,)=msg.sender.call("");require(ok);}`, false},
 		{"callback-then-reset", `function reset() external {(bool ok,)=msg.sender.call("");require(ok);entered=false;}`, false},
 		{"unguarded-suffix", `function otherWithdraw() external {(bool ok,)=msg.sender.call("");require(ok);balances[msg.sender]=0;}`, false},
@@ -95,5 +108,22 @@ func TestReentrancyResetNonFirstCheckedKey(t *testing.T) {
 	a := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
 	if a.Status == "proven" {
 		t.Fatalf("selected wrong mutex key: %+v", a)
+	}
+}
+
+func TestReentrancyReviewExpandedSibling(t *testing.T) {
+	src := `pragma solidity ^0.8.28;contract C{bool entered;mapping(address=>uint) balances;modifier guard(){require(!entered);entered=true;_;entered=false;}function safe() external guard{pay();}function unsafe() external{pay();}function pay() internal{(bool ok,)=msg.sender.call("");require(ok);balances[msg.sender]=0;}}`
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Expanded.sol", Content: src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := db.GetContractByID("/Expanded.sol#C")
+	for _, f := range c.Functions {
+		if f.Name == "safe" {
+			a := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+			if a.Status == "proven" {
+				t.Fatalf("expanded sibling bypass=%+v", a)
+			}
+		}
 	}
 }

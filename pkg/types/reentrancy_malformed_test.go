@@ -124,3 +124,50 @@ func TestReentrancyCrossEntryDecisionBranches(t *testing.T) {
 		t.Fatal("member write lost")
 	}
 }
+
+func TestReentrancyReviewBranchCoverage(t *testing.T) {
+	a := malformedMutexAnalysis()
+	a.runtime.SourceFile = "/C.sol"
+	a.runtime.Name = "C"
+	a.db.Contracts[a.runtime.ID] = a.runtime
+	x := &ASTNode{Kind: KindExprIdentifier, RefKind: "state_var", RefID: "/C.sol#C.x"}
+	entry := &Function{Name: "entry", Selector: "entry()", SourceFile: "/C.sol", ContractName: "C", AST: &ASTNode{Kind: KindDeclFunction, Children: []*ASTNode{x}}}
+	helper := &Function{Name: "helper", Selector: "helper()", SourceFile: "/C.sol", ContractName: "C", AST: &ASTNode{Kind: KindDeclFunction, Children: []*ASTNode{{Kind: KindStmtAssign, Children: []*ASTNode{{Kind: KindExprMemberAccess, Children: []*ASTNode{x}}, {Kind: KindExprLiteral, Value: "0"}}}}}}
+	sibling := &Function{Name: "sibling", Selector: "sibling()", SourceFile: "/C.sol", ContractName: "C", AST: &ASTNode{Kind: KindDeclFunction}, Calls: []*FunctionCall{{CallType: CallTypeInternal, Resolved: true, ResolvedContractID: a.runtime.ID, ResolvedFunction: "helper()"}}}
+	a.runtime.Functions = []*Function{entry, helper, sibling}
+	if !a.expandedSharedState(entry, sibling) {
+		t.Fatal("expanded effects lost")
+	}
+	if a.expandedSharedState(&Function{AST: &ASTNode{}}, sibling) {
+		t.Fatal("unrelated effects")
+	}
+	a.expandedBodies(nil, map[string]bool{}, 0)
+	seen := map[string]bool{functionIdentityKey(helper): true}
+	a.expandedBodies(helper, seen, 0)
+	a.expandedBodies(helper, map[string]bool{}, a.opts.MaxDepth)
+	a.mutate(&ASTNode{Kind: KindStmtStateMutation, Children: []*ASTNode{{Kind: KindExprIndexAccess, Children: []*ASTNode{x, {Kind: KindCallInternal, Name: "release"}}}}}, newMutexState())
+	a.runIf(&ASTNode{Kind: KindStmtIf, Attributes: map[string]interface{}{"switch": true}}, newMutexState(), entry, 0, nil)
+	for _, unit := range []string{"minutes", "unsupported"} {
+		a.value(&ASTNode{Kind: KindExprLiteral, Value: "1", Attributes: map[string]interface{}{"subdenomination": unit}}, newMutexState())
+	}
+	for _, op := range []string{"and", "or"} {
+		a.value(&ASTNode{Kind: KindAsmOperation, Name: op, Children: []*ASTNode{{Kind: KindExprLiteral, Value: "1"}, {Kind: KindExprLiteral, Value: "2"}}}, newMutexState())
+	}
+	if mutexHasExecutableEffect(nil) {
+		t.Fatal("nil effects")
+	}
+	if v, k := mutexCompare("&&", mutexScalar("0"), mutexValue{}).truth(); !k || v {
+		t.Fatal("false short circuit")
+	}
+	helper.AST.Children = []*ASTNode{{Kind: KindStmtAssign, Children: []*ASTNode{x, {Kind: KindExprLiteral, Value: "0"}}}}
+	if !a.expandedSharedState(entry, sibling) {
+		t.Fatal("direct helper write")
+	}
+	mod := &Modifier{Name: "guard", AST: &ASTNode{Kind: KindDeclModifier}}
+	a.runtime.Modifiers = []*Modifier{mod}
+	invocation := &Function{AST: &ASTNode{Kind: KindDeclFunction}, Calls: []*FunctionCall{{CallType: CallTypeModifier, Resolved: true, ResolvedContractID: a.runtime.ID, ResolvedFunction: "guard", Arguments: []*ASTNode{{Kind: KindCallInternal, Name: "release"}}}}}
+	a.runFunction(invocation, newMutexState(), 0)
+	if !a.reasons["modifier argument effects unsupported"] {
+		t.Fatal("modifier call argument lost")
+	}
+}

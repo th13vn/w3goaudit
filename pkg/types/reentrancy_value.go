@@ -112,7 +112,21 @@ func (a *mutexAnalysis) value(n *ASTNode, s mutexState) mutexValue {
 		return mutexValue{}
 	}
 	if n.Kind == KindExprLiteral {
-		return mutexScalar(n.Value)
+		if class := n.GetAttributeString("subtype"); class == "string" || class == "hexString" || class == "unicodeString" {
+			return mutexValue{}
+		}
+		v := mutexScalar(n.Value)
+		unit := n.GetAttributeString("subdenomination")
+		if unit != "" {
+			factors := map[string]int64{"wei": 1, "gwei": 1000000000, "ether": 1000000000000000000, "seconds": 1, "minutes": 60, "hours": 3600, "days": 86400, "weeks": 604800}
+			factor, ok := factors[unit]
+			if !ok || v.scalar == "" {
+				return mutexValue{}
+			}
+			num, _ := new(big.Int).SetString(v.scalar, 10)
+			return mutexScalar(num.Mul(num, big.NewInt(factor)).String())
+		}
+		return v
 	}
 	if key := a.lockKeyValue(n, s); key != "" {
 		if v, ok := s.store[key]; ok {
@@ -176,14 +190,24 @@ func mutexCompare(op string, l, r mutexValue) mutexValue {
 	lt, lk := l.truth()
 	rt, rk := r.truth()
 	switch op {
-	case "&&", "and":
+	case "and", "or":
+		if l.scalar != "" && r.scalar != "" {
+			x, _ := new(big.Int).SetString(l.scalar, 10)
+			y, _ := new(big.Int).SetString(r.scalar, 10)
+			if op == "and" {
+				return mutexScalar(x.And(x, y).String())
+			}
+			return mutexScalar(x.Or(x, y).String())
+		}
+		return mutexValue{}
+	case "&&":
 		if lk && !lt || rk && !rt {
 			return mutexBool(false)
 		}
 		if lk && rk {
 			return mutexBool(lt && rt)
 		}
-	case "||", "or":
+	case "||":
 		if lk && lt || rk && rt {
 			return mutexBool(true)
 		}

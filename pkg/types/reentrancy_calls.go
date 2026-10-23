@@ -1,6 +1,9 @@
 package types
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 func (a *mutexAnalysis) runFunction(f *Function, s mutexState, depth int) []mutexState {
 	if depth >= a.opts.MaxDepth {
@@ -28,6 +31,12 @@ func (a *mutexAnalysis) runFunction(f *Function, s mutexState, depth int) []mute
 			return nil
 		}
 		host := &Function{SourceFile: owner.SourceFile, ContractName: owner.Name, Name: mod.Name, Calls: mod.Calls, Parameters: mod.Parameters, AST: mod.AST}
+		for _, argument := range mods[i].Arguments {
+			if mutexHasExecutableEffect(argument) || strings.HasPrefix(argument.Kind, "call.") {
+				a.unknown("modifier argument effects unsupported")
+				return nil
+			}
+		}
 		x = a.bind(x, mod.Parameters, mods[i].Arguments)
 		return a.runNode(mod.AST, x, host, depth+1, func(y mutexState) []mutexState {
 			states := expand(i+1, y)

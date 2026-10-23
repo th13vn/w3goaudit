@@ -143,6 +143,10 @@ func (a *mutexAnalysis) returnStates(n *ASTNode, s mutexState, fn *Function, dep
 	return states
 }
 func (a *mutexAnalysis) assign(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	if len(n.Children) > 0 && mutexHasExecutableEffect(n.Children[0]) {
+		a.unknown("assignment target effects unsupported")
+		return nil
+	}
 	if len(n.Children) > 0 && n.Children[0].GetAttributeString("data_location") == "storage" && n.Children[0].RefKind != "state_var" {
 		a.unknown("local storage alias unavailable")
 		return nil
@@ -179,11 +183,21 @@ func (a *mutexAnalysis) assign(n *ASTNode, s mutexState, fn *Function, depth int
 	return states
 }
 func (a *mutexAnalysis) mutate(n *ASTNode, s mutexState) []mutexState {
+	if mutexHasExecutableEffect(n) {
+		a.unknown("mutation operand effects unsupported")
+		return nil
+	}
 	if a.ambiguousWrite(n) {
 		a.invalidateWrite(n, &s)
 	}
 	if len(n.Children) > 0 {
 		if key := a.lockKey(n.Children[0], s); key != "" {
+			for old := range s.store {
+				if strings.HasPrefix(old, key+".") || strings.HasPrefix(old, key+"[") {
+					s.store[old] = mutexValue{}
+					s.writes[old] = n
+				}
+			}
 			s.store[key] = mutexValue{}
 			s.writes[key] = n
 			if n.GetAttributeString("operator") == "delete" {
@@ -280,6 +294,10 @@ func mutexCallback(n *ASTNode) bool {
 	return false
 }
 func (a *mutexAnalysis) runIf(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	if n.GetAttributeBool("switch") {
+		a.unknown("Yul switch proof unsupported")
+		return nil
+	}
 	if len(n.Children) == 0 {
 		a.unknown("missing branch condition")
 		return nil
@@ -308,6 +326,19 @@ func (a *mutexAnalysis) runIf(n *ASTNode, s mutexState, fn *Function, depth int,
 		}
 	}
 	return out
+}
+func mutexHasExecutableEffect(n *ASTNode) bool {
+	if n == nil {
+		return false
+	}
+	found := false
+	n.WalkDescendants(func(x *ASTNode) bool {
+		if strings.HasPrefix(x.Kind, "call.") || x.Kind == KindStmtAssign || mutexUnaryMutation(x) {
+			found = true
+		}
+		return true
+	})
+	return found
 }
 func (a *mutexAnalysis) callback(n *ASTNode, s mutexState, fn *Function) {
 	if a.replay {
