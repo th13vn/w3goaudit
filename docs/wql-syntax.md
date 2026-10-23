@@ -679,8 +679,7 @@ authored unknown value.
 | `preset.authorization: {type: protected}` | A protected principal check is proven through exact modifier, helper, storage, role, and inheritance evidence. | `not: {preset: {authorization: {type: protected}}}` |
 | `preset.authorization: {type: self_sender}` | The caller is constrained to their own resource or forwarded caller identity. | `not: {preset: {authorization: {type: self_sender}}}` |
 | `preset.initializer: {takeover: possible}` | First-call takeover evidence is present for the selected initializer entry. | `preset: {initializer: {takeover: possible}}` |
-| `preset: reentrancy_guarded` | An applied modifier body proves a reentrancy mutex. | `not: {preset: reentrancy_guarded}` |
-| `reentrancy_guarded` | A reentrancy-guard modifier (`nonReentrant`/`lock`/`mutex`/etc.) is present. | `not: { preset: reentrancy_guarded }` |
+| `preset: reentrancy_guarded` | Bounded entry/runtime analysis proves held-lock rejection at every modeled callback, without a known sibling reset/bypass. Unknown evidence does not satisfy this preset. | `not: {preset: reentrancy_guarded}` |
 
 `protected` and `self_sender` are intentionally distinct. Use `protected` when
 only a contract-fixed principal such as `owner`, `pair`, or `pool` may call.

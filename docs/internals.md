@@ -782,21 +782,38 @@ Two precision sub-decisions live here:
   Principal alternatives are normalized before comparison.
 - `preset.authorization.type: self_sender` uses `ComparesCallerIdentity` and
   models caller self-scoping separately from privileged authorization.
-- `preset: reentrancy_guarded` uses `HasReentrancyGuard`, proven from an applied
-  modifier body. Empty or unavailable bodies never prove a mutex, regardless of
-  a name such as `nonReentrant`.
+- `preset: reentrancy_guarded` uses bounded entry/runtime mutex analysis. At each
+  callback it replays a fresh entry under held storage and requires rejection on
+  every modeled path, exact checked/acquired storage identity, and no proven
+  sibling reset or unguarded shared callback suffix. Names never prove safety.
 - `preset.initializer.takeover: possible` uses first-call takeover evidence from
   `HasOneTimeInitGuardIn` and related lifecycle facts. Mutex, constructor, proxy,
   deployment, and atomicity details remain internal evidence.
 Vulnerability detectors use ordinary `not:` when the property must be absent.
 Unknown preset names are rejected at load (`IsKnownPreset`).
 
-Both mutex proofs share `collectStateWriteTargets`, which counts an inline-assembly
+Initializer heuristics alone use `collectStateWriteTargets`, which counts an inline-assembly
 `sstore(SLOT, …)` as a write to `SLOT` — non-OZ proxies keep the flag in an explicit
 storage slot, so Axelar's `sload(INITIALIZED_SLOT)` / `sstore(INITIALIZED_SLOT, true)`
 split across `_isInitialized()` / `_initialize()` proves one-time init. Recognizing
 only `stmt.assign` collected the read and never the write, reporting
 `InterchainToken.init()` as an unprotected initializer.
+
+Reentrancy analysis is separate from initializer heuristics. It composes ordered
+modifiers, multiple placeholders, direct function bodies and exact internal
+helpers. Scalar boolean/integer/address admission predicates and fixed-index
+mapping/member paths are modeled, including literal Yul sload/sstore and
+tload/tstore slots. Persistent slots and Solidity state writes conservatively
+invalidate potentially aliased values. Local storage aliases, unknown effects,
+loops, dynamic slots and exhausted budgets cannot establish a guard. Default
+limits are depth16,8192 AST steps per traversal,256 paths and256 runtime entries.
+
+The SDK returns proven, unproven or unknown callback obligations. Unknown analysis
+in the engine records an incomplete `analysis.semantic_unsupported` diagnostic
+and does not suppress findings. Evidence appears in `Finding.Context.reentrancyGuard`
+when a mutex preset was evaluated. A self-entry mutex is not an economic or
+whole-contract safety proof. Unknown cross-function accounting interactions
+still need manual review; touching balances alone is not an exploit proof.
 
 ### 6.7 Location provenance, reachability & related sites
 

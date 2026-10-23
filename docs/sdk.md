@@ -2,6 +2,14 @@
 
 Complete SDK reference for integrating W3GoAudit into your Go applications.
 
+Mutex evidence is available through
+`fn.AnalyzeReentrancyGuard(db, runtimeContract, types.ReentrancyAnalysisOptions{})`.
+The result has `Status` proven/unproven/unknown, per-callback `Obligations`, and
+ordered `Reasons`. Options set MaxDepth, MaxSteps, MaxPaths and MaxEntries; zero
+uses16/8192/256/256. `HasReentrancyGuard(db)` projects proven for the exact owner.
+Use the runtime-aware API for inherited entries. Unknown never establishes a
+guard. See [implementation limits](internals.md).
+
 ---
 
 ## Table of Contents

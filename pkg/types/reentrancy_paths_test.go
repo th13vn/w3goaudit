@@ -37,6 +37,7 @@ func TestReentrancyPathComposition(t *testing.T) {
 		{"asm-callback-in-acquire", `modifier guard(){assembly {if sload(0){revert(0,0)}sstore(0,call(gas(),caller(),0,0,0,0,0))}_;}`, false},
 		{"asm-callback-before-acquire", `modifier guard(){assembly{sstore(5,call(gas(),caller(),0,0,0,0,0))}require(!entered);entered=true;_;}`, false},
 		{"transient-hidden-callback", `modifier guard(){assembly{tstore(5,call(gas(),caller(),0,0,0,0,0))if tload(0){revert(0,0)}tstore(0,1)}_;assembly{tstore(0,0)}}`, false},
+		{"modifier-return-epilogue", `function early() internal {return;}modifier guard(){require(!entered);entered=true;_;entered=false;(bool ok,)=msg.sender.call("");require(ok);}`, false},
 		{"narrow-cast-lock", `modifier guard(){require(status==0);status=uint8(256);_;}`, false},
 		{"asm-switch-acquire", `modifier guard(){assembly{if sload(0){revert(0,0)}switch caller() case 0{sstore(0,1)} default{}}_;}`, false},
 		{"callback-in-return", `function reset() internal returns(bool){entered=false;(bool ok,)=msg.sender.call("");return ok;}modifier guard(){require(!entered);entered=true;reset();_;}`, false},

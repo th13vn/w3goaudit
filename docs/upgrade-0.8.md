@@ -5,6 +5,12 @@ SDK and CLI compatibility are intentionally not preserved during beta.
 It pairs with official pack 3.0.1 and W3Solidity 0.2.0. This is a
 release candidate until the owner tags and publishes it.
 
+Reentrancy guard decisions now use bounded storage-transition and callback
+proofs, not modifier names or read/write coincidence. Rebuild cached results.
+Unsupported proof can add incomplete semantic diagnostics; this may change
+`analysisComplete` and opt-in CI outcomes. Known sibling lock resets or unguarded
+shared callbacks can prevent suppression even when one entry has a valid lock.
+
 ## Install the engine, then rebuild cached results
 
 Use the Go security floor in go.mod or a newer patched toolchain. Rebuild or

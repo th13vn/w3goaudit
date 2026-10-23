@@ -45,6 +45,12 @@ engine or editor changes. No new real-corpus measurement is claimed.
 
 ### Changed
 
+- Reentrancy guard suppression now checks exact lock transitions, callback lock
+  duration, body/helper/transient guards and known cross-entry lock resets.
+  Unknown proof records incomplete semantic diagnostics instead of proving
+  safety. A labeled mutex matrix pairs static source/cache results with EVM
+  attacker controls. These bounded controls are not a universal accuracy claim.
+
 - Direct scalar/helper bindings, named/tuple returns, exact runtime overrides,
   source-unit functions, bounded loops and Yul control contribute structural
   workflow evidence. These are not exhaustive EVM path or exploit proofs.
