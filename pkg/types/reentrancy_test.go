@@ -1,9 +1,11 @@
 package types_test
 
 import (
+	"fmt"
 	"github.com/th13vn/w3goaudit/pkg/builder"
 	"github.com/th13vn/w3goaudit/pkg/types"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -153,5 +155,27 @@ func TestReentrancyModifierEpilogueAfterReturn(t *testing.T) {
 	a := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
 	if a.Status == "proven" {
 		t.Fatalf("return skipped modifier epilogue: %+v", a)
+	}
+}
+
+func TestReentrancyBoundedStress(t *testing.T) {
+	for _, count := range []int{1, 8, 32} {
+		t.Run(fmt.Sprint(count), func(t *testing.T) {
+			calls := strings.Repeat(`(bool ok,)=msg.sender.call("");require(ok);`, count)
+			src := `pragma solidity ^0.8.28;contract C{bool entered;modifier guard(){require(!entered);entered=true;_;entered=false;}function f() external guard{` + calls + `}}`
+			db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Stress.sol", Content: src}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := db.GetContractByID("/Stress.sol#C")
+			a := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+			if a.Status != "proven" || len(a.Obligations) != count {
+				t.Fatalf("%+v count=%d", a, count)
+			}
+			limited := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{MaxSteps: 1})
+			if limited.Status != "unknown" {
+				t.Fatal("stress limit failed")
+			}
+		})
 	}
 }
