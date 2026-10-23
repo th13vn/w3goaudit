@@ -171,3 +171,19 @@ func TestReentrancyReviewBranchCoverage(t *testing.T) {
 		t.Fatal("modifier call argument lost")
 	}
 }
+
+func TestReentrancyBudgetFailureBranches(t *testing.T) {
+	a := malformedMutexAnalysis()
+	a.opts.MaxSteps = 1
+	a.steps = 2
+	a.work = new(int)
+	a.runNode(&ASTNode{Kind: KindExprLiteral, Value: "1"}, newMutexState(), &Function{}, 0, nil)
+	if !a.reasons["step budget exhausted"] {
+		t.Fatal("traversal budget")
+	}
+	*a.work = 2
+	a.expandedBodies(&Function{AST: &ASTNode{}}, map[string]bool{}, 0)
+	if !a.reasons["global replay step budget exhausted"] {
+		t.Fatal("expansion budget")
+	}
+}
