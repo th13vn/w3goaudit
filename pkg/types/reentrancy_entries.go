@@ -67,6 +67,9 @@ func mutexEntrySharesCallbackState(entry, sibling *Function) bool {
 	shared := false
 	sibling.AST.WalkDescendants(func(n *ASTNode) bool {
 		if n.Kind == KindStmtAssign && len(n.Children) > 0 {
+			if roots[n.Children[0].RefID] {
+				shared = true
+			}
 			n.Children[0].WalkDescendants(func(x *ASTNode) bool {
 				if roots[x.RefID] {
 					shared = true
