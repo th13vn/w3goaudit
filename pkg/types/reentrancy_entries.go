@@ -19,7 +19,7 @@ func (a *mutexAnalysis) crossEntry(held mutexState, key string) string {
 			if f == a.entry {
 				continue
 			}
-			replay := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: f, opts: a.opts, replay: true, reasons: map[string]bool{}}
+			replay := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: f, opts: a.opts, replay: true, continueCallbacks: true, reasons: map[string]bool{}}
 			initial := newMutexState()
 			for k, v := range held.store {
 				initial.store[k] = v
@@ -31,7 +31,7 @@ func (a *mutexAnalysis) crossEntry(held mutexState, key string) string {
 				return "unproven"
 			}
 			for _, s := range states {
-				if _, written := s.writes[key]; written {
+				if len(s.writes) > 0 {
 					probe := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: a.entry, opts: a.opts, replay: true, reasons: map[string]bool{}}
 					probe.runFunction(a.entry, s, 0)
 					if probe.reached {

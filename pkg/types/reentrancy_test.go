@@ -106,3 +106,16 @@ func BenchmarkReentrancyGuard(b *testing.B) {
 		}
 	}
 }
+
+func TestReentrancyTypedCallbackCast(t *testing.T) {
+	src := `pragma solidity ^0.8.28;interface I{function pay() external;}contract C{bool entered;modifier guard(){require(!entered);entered=true;_;entered=false;}function f() external guard{I(msg.sender).pay();}}`
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Cast.sol", Content: src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := db.GetContractByID("/Cast.sol#C")
+	a := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+	if a.Status != "proven" {
+		t.Fatalf("%+v", a)
+	}
+}

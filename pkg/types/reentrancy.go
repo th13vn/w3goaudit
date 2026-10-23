@@ -22,16 +22,17 @@ type ReentrancyGuardObligation struct {
 }
 
 type mutexAnalysis struct {
-	db          *Database
-	runtime     *Contract
-	entry       *Function
-	opts        ReentrancyAnalysisOptions
-	steps       int
-	reasons     map[string]bool
-	obligations []ReentrancyGuardObligation
-	replay      bool
-	reached     bool
-	captured    []mutexState
+	db                *Database
+	runtime           *Contract
+	entry             *Function
+	opts              ReentrancyAnalysisOptions
+	steps             int
+	reasons           map[string]bool
+	obligations       []ReentrancyGuardObligation
+	replay            bool
+	reached           bool
+	captured          []mutexState
+	continueCallbacks bool
 }
 
 func mutexOptions(o ReentrancyAnalysisOptions) ReentrancyAnalysisOptions {

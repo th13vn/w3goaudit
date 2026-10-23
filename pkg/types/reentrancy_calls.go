@@ -76,6 +76,9 @@ func (a *mutexAnalysis) runCall(n *ASTNode, s mutexState, host *Function, depth 
 		}
 	}
 	if f == nil {
+		if a.contractCast(n, host) {
+			return []mutexState{s}
+		}
 		a.unknown("unresolved internal helper")
 		return nil
 	}
@@ -92,6 +95,23 @@ func (a *mutexAnalysis) runCall(n *ASTNode, s mutexState, host *Function, depth 
 		out[i].locals = s.clone().locals
 	}
 	return out
+}
+func (a *mutexAnalysis) contractCast(n *ASTNode, host *Function) bool {
+	if len(n.Children) != 1 || host == nil {
+		return false
+	}
+	owner := a.db.GetContractByID(MakeContractID(host.SourceFile, host.ContractName))
+	if owner == nil {
+		return false
+	}
+	if n.GetAttributeString("type_kind") == TypeKindContract || n.GetAttributeString("type_kind") == TypeKindInterface {
+		return true
+	}
+	matches := a.db.FindContractsByName(n.Name)
+	if len(matches) != 1 {
+		return false
+	}
+	return matches[0].SourceFile == host.SourceFile
 }
 func (a *mutexAnalysis) isCast(n *ASTNode) bool {
 	if len(n.Children) != 1 {

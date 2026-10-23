@@ -47,11 +47,8 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 	if n.Kind == KindExprBinaryOp && (n.GetAttributeString("operator") == "&&" || n.GetAttributeString("operator") == "||") {
 		return a.shortCircuit(n, s, fn, depth, placeholder)
 	}
-	if n.Kind == KindExprUnaryOp && len(n.Children) == 1 {
-		op := n.GetAttributeString("operator")
-		if op == "delete" || op == "++" || op == "--" {
-			return a.mutate(n, s)
-		}
+	if mutexUnaryMutation(n) {
+		return a.mutate(n, s)
 	}
 	switch n.Kind {
 	case KindDeclFunction, KindDeclModifier, KindStmtBlock, KindStmtUnchecked, KindAsmBlock:
@@ -61,13 +58,11 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 	case KindCheckRevert, KindAsmRevert:
 		return nil
 	case KindStmtReturn, KindAsmReturn:
-		states := a.runSequence(n.Children, []mutexState{s}, fn, depth, placeholder)
-		for i := range states {
-			states[i].stopped = true
-		}
-		return states
+		return a.returnStates(n, s, fn, depth, placeholder)
 	case KindStmtIf:
 		return a.runIf(n, s, fn, depth, placeholder)
+	case KindStmtEmit:
+		return a.emit(n, s, fn, depth, placeholder)
 	case KindStmtLoop, KindStmtTryCatch:
 		a.unknown("unsupported loop or try/catch")
 		return nil
@@ -77,7 +72,11 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 		return a.assign(n, s, fn, depth, placeholder)
 	case KindAsmSstore, KindAsmOperation:
 		if n.Name == "sstore" || n.Name == "tstore" {
-			return a.storageWrite(n, s)
+			out := []mutexState{}
+			for _, x := range a.runSequence(n.Children, []mutexState{s}, fn, depth, placeholder) {
+				out = append(out, a.storageWrite(n, x)...)
+			}
+			return out
 		}
 	}
 	states := a.runSequence(n.Children, []mutexState{s}, fn, depth, placeholder)
@@ -88,7 +87,7 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 		for _, x := range states {
 			a.callback(n, x, fn)
 		}
-		if a.replay {
+		if a.replay && !a.continueCallbacks {
 			return nil
 		}
 		return states
@@ -118,6 +117,30 @@ func (a *mutexAnalysis) check(n *ASTNode, s mutexState, fn *Function, depth int,
 		out = append(out, x)
 	}
 	return out
+}
+func mutexUnaryMutation(n *ASTNode) bool {
+	if n.Kind != KindExprUnaryOp || len(n.Children) != 1 {
+		return false
+	}
+	switch n.GetAttributeString("operator") {
+	case "delete", "++", "--":
+		return true
+	}
+	return false
+}
+func (a *mutexAnalysis) emit(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	out := []mutexState{s}
+	for _, event := range n.Children {
+		out = a.runSequence(event.Children, out, fn, depth, p)
+	}
+	return out
+}
+func (a *mutexAnalysis) returnStates(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	states := a.runSequence(n.Children, []mutexState{s}, fn, depth, p)
+	for i := range states {
+		states[i].stopped = true
+	}
+	return states
 }
 func (a *mutexAnalysis) assign(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
 	if len(n.Children) > 0 && n.Children[0].GetAttributeString("data_location") == "storage" && n.Children[0].RefKind != "state_var" {

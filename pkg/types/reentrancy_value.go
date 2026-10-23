@@ -2,6 +2,7 @@ package types
 
 import (
 	"math/big"
+	"strconv"
 	"strings"
 )
 
@@ -114,7 +115,10 @@ func (a *mutexAnalysis) value(n *ASTNode, s mutexState) mutexValue {
 		return mutexScalar(n.Value)
 	}
 	if key := a.lockKeyValue(n, s); key != "" {
-		return s.store[key]
+		if v, ok := s.store[key]; ok {
+			return v
+		}
+		return a.constant(n, s)
 	}
 	if n.Kind == KindExprIdentifier {
 		if v, ok := s.locals[n.RefID]; ok && n.RefID != "" {
@@ -142,8 +146,20 @@ func (a *mutexAnalysis) value(n *ASTNode, s mutexState) mutexValue {
 		left, right := a.value(n.Children[0], s), a.value(n.Children[1], s)
 		return mutexCompare(op, left, right)
 	}
-	if n.Kind == KindCallInternal && len(n.Children) == 1 && (n.Name == "address" || n.Name == "payable" || strings.HasPrefix(n.Name, "uint")) {
-		return a.value(n.Children[0], s)
+	if n.Kind == KindCallInternal && a.isCast(n) {
+		v := a.value(n.Children[0], s)
+		if strings.HasPrefix(n.Name, "uint") && len(n.Name) > 4 && v.scalar != "" {
+			bits, err := strconv.Atoi(n.Name[4:])
+			if err == nil {
+				num, _ := new(big.Int).SetString(v.scalar, 10)
+				mod := new(big.Int).Lsh(big.NewInt(1), uint(bits))
+				return mutexScalar(num.Mod(num, mod).String())
+			}
+		}
+		if n.Name == "address" || n.Name == "payable" || n.Name == "uint" || n.Name == "uint256" {
+			return v
+		}
+		return mutexValue{}
 	}
 	return mutexValue{}
 }

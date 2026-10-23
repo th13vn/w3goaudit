@@ -38,6 +38,7 @@ func TestReentrancyCrossEntry(t *testing.T) {
 	}{
 		{"reset", `function reset() external {entered=false;}`, false},
 		{"reset-then-callback", `function reset() external {entered=false;(bool ok,)=msg.sender.call("");require(ok);}`, false},
+		{"callback-then-reset", `function reset() external {(bool ok,)=msg.sender.call("");require(ok);entered=false;}`, false},
 		{"unguarded-suffix", `function otherWithdraw() external {(bool ok,)=msg.sender.call("");require(ok);balances[msg.sender]=0;}`, false},
 		{"readonly", `function viewLock() external view returns(bool){return entered;}`, true},
 		{"unrelated", `uint unrelated;function set() external {unrelated=1;}`, true},
@@ -81,5 +82,18 @@ func TestReentrancyEntryProofCacheAndUnknown(t *testing.T) {
 	checkReentrancyGuarded(f, c, e)
 	if len(db.Diagnostics) != n {
 		t.Fatal("duplicate diagnostics")
+	}
+}
+
+func TestReentrancyResetNonFirstCheckedKey(t *testing.T) {
+	src := `pragma solidity ^0.8.28;contract C{bool entered;uint status;modifier guard(){require(status<3);status=2;require(!entered);entered=true;_;entered=false;status=1;}function withdraw() external guard{(bool ok,)=msg.sender.call("");require(ok);}function reset() external{entered=false;}}`
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Two.sol", Content: src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := db.GetContractByID("/Two.sol#C")
+	a := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+	if a.Status == "proven" {
+		t.Fatalf("selected wrong mutex key: %+v", a)
 	}
 }
