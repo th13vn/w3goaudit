@@ -118,6 +118,7 @@ func TestExtractDiffUsesNormalizedExactContractAndFunctionIdentities(t *testing.
 				db.Semantics.AuthorizationFacts = append(db.Semantics.AuthorizationFacts, &types.AuthorizationFact{FunctionID: id})
 			}
 		}
+		db.CalculateMainContracts()
 		return db
 	}
 

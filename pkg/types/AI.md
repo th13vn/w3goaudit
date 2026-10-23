@@ -32,6 +32,7 @@ reporter, SDK, and extension.
 - Versioned fact slices return normalized deep copies. Serialized caches require
   the current cacheFormatVersion; old caches must be rebuilt.
 - Cache loads require current semantic/workflow versions, per-function effects and authorization facts, exact owners/MRO/entry references and non-null declarations. Invalid caches fail before analysis.
+- Main/entry inventory is re-derived on a temporary database copy and compared, never repaired. Resolved call edges require existing exact function/modifier targets.
 - Reentrancy protection requires an applied modifier body with enforcement-positive mutex evidence. Modifier names and unavailable bodies never prove safety.
 - Bounded queries require caller limits and exact identities.
 - Unknown or ambiguous semantic evidence remains unknown.

@@ -43,6 +43,9 @@ fields are rejected instead of being reinterpreted.
 Current semantic/workflow capability versions and exact source, owner, MRO and
 entry references are required before analysis. Corrupt caches return a rebuild
 error rather than silently reducing detector coverage.
+Main and entry inventories must equal the declaration-derived inventory, and
+resolved call edges must point to existing scopes. Missing records are rejected,
+not silently reconstructed.
 Only `overview`, `source`, `evidence`, and `diff` are supported extract commands. Repeated evidence queries
 must use the returned cursor without changing the source or query.
 

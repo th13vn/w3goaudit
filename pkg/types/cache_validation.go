@@ -38,6 +38,9 @@ func (db *Database) validateCache() error {
 			}
 		}
 	}
+	if err := db.validateCacheInventory(); err != nil {
+		return err
+	}
 	for _, f := range db.FreeFunctions {
 		if f == nil || db.SourceFiles[f.SourceFile] == nil {
 			return fmt.Errorf("missing free function source; rebuild the database")
@@ -46,6 +49,9 @@ func (db *Database) validateCache() error {
 	for _, edge := range db.CallGraph.Edges {
 		if edge == nil {
 			return fmt.Errorf("null call edge; rebuild the database")
+		}
+		if !db.cacheScopeExists(edge.From) || edge.Resolved && !db.cacheScopeExists(edge.To) {
+			return fmt.Errorf("dangling call edge %q -> %q; rebuild the database", edge.From, edge.To)
 		}
 	}
 	for _, root := range db.Workflows.Roots {
@@ -60,6 +66,36 @@ func (db *Database) validateCache() error {
 		}
 	}
 	return nil
+}
+
+func (db *Database) validateCacheInventory() error {
+	derived := *db
+	derived.CalculateMainContracts()
+	if len(derived.MainContracts) != len(db.MainContracts) {
+		return fmt.Errorf("incomplete main contract inventory; rebuild the database")
+	}
+	for id, expected := range derived.MainContracts {
+		entry := db.MainContracts[id]
+		if entry == nil || !slices.Equal(entry.EntryFunctions, expected.EntryFunctions) {
+			return fmt.Errorf("incomplete entry inventory for %q; rebuild the database", id)
+		}
+	}
+	return nil
+}
+
+func (db *Database) cacheScopeExists(id string) bool {
+	if db.cacheFunctionExists(id) {
+		return true
+	}
+	file, owner, name := ParseFunctionID(id)
+	if c := db.Contracts[MakeContractID(file, owner)]; c != nil {
+		for _, m := range c.Modifiers {
+			if m != nil && m.Name == name {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (db *Database) validateCacheContract(id string, c *Contract) error {

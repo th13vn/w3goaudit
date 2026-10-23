@@ -19,6 +19,13 @@ func TestReleaseCacheRejectsMissingCapabilitiesAndBrokenIdentities(t *testing.T)
 		t.Fatal(err)
 	}
 	mutations := map[string]func(map[string]any){
+		"empty-main-inventory": func(d map[string]any) { d["mainContracts"] = map[string]any{} },
+		"empty-entry-inventory": func(d map[string]any) {
+			d["mainContracts"].(map[string]any)["/C.sol#C"].(map[string]any)["entryFunctions"] = []any{}
+		},
+		"dangling-resolved-edge": func(d map[string]any) {
+			d["callGraph"].(map[string]any)["edges"] = []any{map[string]any{"from": "/C.sol#C.missing()", "to": "/C.sol#C.absent()", "resolved": true, "type": "internal"}}
+		},
 		"missing-authorization-facts": func(d map[string]any) { delete(d["semantics"].(map[string]any), "authorizationFacts") },
 		"missing-effects":             func(d map[string]any) { delete(d["semantics"].(map[string]any), "functionEffects") },
 		"null-call-edge":              func(d map[string]any) { d["callGraph"].(map[string]any)["edges"] = []any{nil} },
