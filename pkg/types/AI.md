@@ -36,6 +36,7 @@ reporter, SDK, and extension.
 - Main/entry inventory is re-derived on a temporary database copy and compared, never repaired. Resolved call edges require existing exact function/modifier targets.
 - Reentrancy protection uses ordered modifier/body/helper analysis and fresh-entry replay at every callback. Modifier names and unavailable bodies never prove safety.
 - AnalyzeReentrancyGuard returns proven/unproven/unknown with callback obligations. Exact keys distinguish mapping indexes and transient/persistent slots; unknown or exhausted traversal never proves safety. This is a callback-entry proof, not whole-contract exploitability.
+- Literal constants use the same typed, time/currency-denomination evaluator as direct literals; unsupported constant expressions do not become exact scalar evidence.
 - Cross-entry replay checks exact runtime siblings for held-lock resets. Disjoint writes do not imply economic safety; unknown sibling effects remain unknown.
 - Bounded queries require caller limits and exact identities.
 - Unknown or ambiguous semantic evidence remains unknown.

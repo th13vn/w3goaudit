@@ -810,7 +810,9 @@ limits are depth16,8192 shared replay/AST work steps per entry analysis,256 path
 and256 runtime entries. All callback and sibling replays share that work budget.
 Yul switches and side-effecting modifier arguments/assignment targets are
 explicitly unknown. Yul and/or use integer bitwise semantics; supported Solidity
-literal time/currency denominations are normalized before comparison.
+literal time/currency denominations are normalized before comparison, including
+literal constant initializers. Unsupported constant expressions remain unavailable
+instead of being interpreted as raw numeric text.
 
 The SDK returns proven, unproven or unknown callback obligations. Unknown analysis
 in the engine records an incomplete `analysis.semantic_unsupported` diagnostic

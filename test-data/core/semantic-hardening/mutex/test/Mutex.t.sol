@@ -45,4 +45,6 @@ contract MutexProof {
     function testConstantStatus() external {check(new ConstantStatus(),true);}
     function testHelperBinding() external {check(new HelperBinding(),true);}
     function testTwoPlaceholders() external {check(new TwoPlaceholders(),true);}
+    function testConstantUnitVulnerable() external {check(new ConstantUnitVulnerable(),false);}
+    function testConstantUnitSafe() external {check(new ConstantUnitSafe(),true);}
 }

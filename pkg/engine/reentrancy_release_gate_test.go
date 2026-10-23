@@ -26,7 +26,7 @@ func TestMutexReleaseGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	labels := map[string]bool{"NoGuard": false, "EmptyName": false, "SameValue": false, "WeakPredicate": false, "ConditionalAcquire": false, "EarlyRelease": false, "DifferentKey": false, "ObservationalIf": false, "SafeBool": true, "SafeStatus": true, "SafeAddress": true, "SafeIfRevert": true, "SafeHelper": true, "SafeBody": true, "SafeMapping": true, "SafeTransient": true}
-	for name, safe := range map[string]bool{"DeleteRelease": false, "TernaryAcquire": false, "ShortCircuitAcquire": false, "TransientEarlyRelease": false, "ResetSibling": false, "ConstantStatus": true, "HelperBinding": true, "TwoPlaceholders": true} {
+	for name, safe := range map[string]bool{"DeleteRelease": false, "TernaryAcquire": false, "ShortCircuitAcquire": false, "TransientEarlyRelease": false, "ResetSibling": false, "ConstantStatus": true, "HelperBinding": true, "TwoPlaceholders": true, "ConstantUnitVulnerable": false, "ConstantUnitSafe": true} {
 		labels[name] = safe
 	}
 	raw, err := json.Marshal(db)

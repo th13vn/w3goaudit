@@ -62,6 +62,10 @@ engine or editor changes. No new real-corpus measurement is claimed.
 
 ### Fixed
 
+- Mutex literal constants preserve Solidity time/currency denominations.
+  Equivalent-unit safe and differing-unit vulnerable controls are verified
+  against attacker balance assertions and source/cache classification.
+
 - Cache loading rejects missing semantic/workflow capabilities and dangling
   source, owner, MRO and entry references before analysis.
 - Empty or unresolved modifiers never prove a mutex solely from their names.

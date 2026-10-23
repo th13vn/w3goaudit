@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 import "./fixtures.sol";
+
+contract ConstantUnitVulnerable is Vault {
+ uint constant BLOCKED=1 minutes;
+ modifier guard(){require(status!=BLOCKED);status=1 seconds;_;status=0;}
+ function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
+}
+contract ConstantUnitSafe is Vault {
+ uint constant BLOCKED=1 minutes;
+ modifier guard(){require(status!=BLOCKED);status=60 seconds;_;status=0;}
+ function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
+}
 contract DeleteRelease is Vault {
  modifier guard(){require(!entered);entered=true;delete entered;_;}
  function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}

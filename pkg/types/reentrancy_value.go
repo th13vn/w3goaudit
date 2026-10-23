@@ -250,7 +250,7 @@ func (a *mutexAnalysis) constant(n *ASTNode, s mutexState) mutexValue {
 			if v.IsConstant && c.ID+"."+v.Name == n.RefID {
 				for _, init := range c.Initializers {
 					if len(init.Children) == 2 && init.Children[0].RefID == n.RefID && init.Children[1].Kind == KindExprLiteral {
-						return mutexScalar(init.Children[1].Value)
+						return a.value(init.Children[1], s)
 					}
 				}
 			}

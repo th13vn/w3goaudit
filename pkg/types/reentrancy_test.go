@@ -51,6 +51,27 @@ func TestReentrancyAdmissionTransition(t *testing.T) {
 	}
 }
 
+func TestReentrancyConstantDenominations(t *testing.T) {
+	for _, tc := range []struct{ unit, equivalent string }{
+		{"wei", "1"}, {"gwei", "1000000000"}, {"ether", "1000000000000000000"},
+		{"seconds", "1"}, {"minutes", "60"}, {"hours", "3600"}, {"days", "86400"}, {"weeks", "604800"},
+	} {
+		t.Run(tc.unit, func(t *testing.T) {
+			for _, safe := range []bool{false, true} {
+				acquire := "2"
+				if safe {
+					acquire = tc.equivalent
+				}
+				db, f, c := mutexDB(t, "uint constant BLOCKED=1 "+tc.unit+"; modifier guard(){require(status!=BLOCKED);status="+acquire+";_;status=0;}")
+				a := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+				if a.Status == "unknown" || (a.Status == "proven") != safe {
+					t.Fatalf("safe=%v analysis=%+v", safe, a)
+				}
+			}
+		})
+	}
+}
+
 func TestReentrancyLockIdentity(t *testing.T) {
 	for _, tc := range []struct{ name, body, status string }{
 		{"same-key", `require(!locks[0]);locks[0]=true;_;locks[0]=false;`, "proven"},
