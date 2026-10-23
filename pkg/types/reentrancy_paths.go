@@ -195,6 +195,16 @@ func (a *mutexAnalysis) mutate(n *ASTNode, s mutexState) []mutexState {
 	}
 	if len(n.Children) > 0 {
 		if key := a.lockKey(n.Children[0], s); key != "" {
+			// Solidity mutations can alias any tracked assembly persistent slot,
+			// just as assignments do. Without a storage-layout proof retain none.
+			if strings.HasPrefix(key, "state:") {
+				for old := range s.store {
+					if strings.HasPrefix(old, "persistent:") {
+						s.store[old] = mutexValue{}
+						s.writes[old] = n
+					}
+				}
+			}
 			for old := range s.store {
 				if strings.HasPrefix(old, key+".") || strings.HasPrefix(old, key+"[") {
 					s.store[old] = mutexValue{}

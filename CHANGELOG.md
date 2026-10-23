@@ -65,6 +65,8 @@ engine or editor changes. No new real-corpus measurement is claimed.
 - Mutex literal constants preserve Solidity time/currency denominations.
   Equivalent-unit safe and differing-unit vulnerable controls are verified
   against attacker balance assertions and source/cache classification.
+- Solidity state mutations invalidate potentially aliased assembly lock values,
+  matching the conservative handling of ordinary state assignments.
 
 - Cache loading rejects missing semantic/workflow capabilities and dangling
   source, owner, MRO and entry references before analysis.

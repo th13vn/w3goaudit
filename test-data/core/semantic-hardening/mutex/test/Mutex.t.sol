@@ -47,4 +47,6 @@ contract MutexProof {
     function testTwoPlaceholders() external {check(new TwoPlaceholders(),true);}
     function testConstantUnitVulnerable() external {check(new ConstantUnitVulnerable(),false);}
     function testConstantUnitSafe() external {check(new ConstantUnitSafe(),true);}
+    function testAssemblyDeleteReset() external {check(new AssemblyDeleteReset(),false);}
+    function testAssemblyIncrementReset() external {check(new AssemblyIncrementReset(),false);}
 }

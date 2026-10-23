@@ -72,6 +72,25 @@ func TestReentrancyConstantDenominations(t *testing.T) {
 	}
 }
 
+func TestReentrancyInheritedVirtualSearch(t *testing.T) {
+	src := `pragma solidity ^0.8.28;contract Base{bool entered;function other() external{}function acquire() internal virtual{require(!entered);entered=true;}modifier guard(){acquire();_;entered=false;}function withdraw() external guard{(bool ok,)=msg.sender.call("");require(ok);}}contract Derived is Base{function unrelated() external{}}`
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Inherited.sol", Content: src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := db.GetContractByID("/Inherited.sol#Base")
+	for _, f := range base.Functions {
+		if f.Name == "withdraw" {
+			a := f.AnalyzeReentrancyGuard(db, db.GetContractByID("/Inherited.sol#Derived"), types.ReentrancyAnalysisOptions{})
+			if a.Status != "proven" {
+				t.Fatalf("%+v", a)
+			}
+			return
+		}
+	}
+	t.Fatal("missing withdraw")
+}
+
 func TestReentrancyLockIdentity(t *testing.T) {
 	for _, tc := range []struct{ name, body, status string }{
 		{"same-key", `require(!locks[0]);locks[0]=true;_;locks[0]=false;`, "proven"},

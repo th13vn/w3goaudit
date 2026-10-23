@@ -12,6 +12,14 @@ contract ConstantUnitSafe is Vault {
  modifier guard(){require(status!=BLOCKED);status=60 seconds;_;status=0;}
  function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
 }
+contract AssemblyDeleteReset is Vault {
+ modifier guard(){assembly{if sload(1){revert(0,0)}sstore(1,1)}delete entered;_;}
+ function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
+}
+contract AssemblyIncrementReset is Vault {
+ modifier guard(){assembly{if eq(sload(2),2){revert(0,0)}sstore(2,2)}status++;_;}
+ function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
+}
 contract DeleteRelease is Vault {
  modifier guard(){require(!entered);entered=true;delete entered;_;}
  function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
