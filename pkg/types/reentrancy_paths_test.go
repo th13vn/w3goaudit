@@ -21,6 +21,9 @@ func TestReentrancyPathComposition(t *testing.T) {
 		{"two-placeholders-unsafe", `modifier guard(){require(!entered);entered=true;_;entered=false;_;}`, false},
 		{"branch-both-acquire", `modifier guard(){require(!entered);if(status>1){entered=true;}else{entered=true;}_;entered=false;}`, true},
 		{"branch-one-acquire", `modifier guard(){require(!entered);if(status>1){entered=true;}_;entered=false;}`, false},
+		{"delete-release", `modifier guard(){require(!entered);entered=true;delete entered;_;}`, false},
+		{"mutating-helper-name", `function uintRelease(uint x) internal returns(uint){entered=false;return x;}modifier guard(){require(!entered);entered=true;uintRelease(1);_;}`, false},
+		{"early-helper-return", `function acquire() internal {if(status>0){return;}require(!entered);entered=true;}modifier guard(){acquire();_;}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, f, c := mutexDB(t, tc.decl)
@@ -32,6 +35,11 @@ func TestReentrancyPathComposition(t *testing.T) {
 				t.Fatal("boolean API differs from proof")
 			}
 		})
+	}
+	db, f, c := mutexDB(t, `function other() external {}modifier guard(){require(!entered);entered=true;_;entered=false;}`)
+	a := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{MaxEntries: 1})
+	if a.Status != "unknown" {
+		t.Fatalf("entry budget=%+v", a)
 	}
 }
 

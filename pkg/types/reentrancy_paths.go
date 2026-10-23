@@ -41,6 +41,12 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 		}
 		return placeholder(s)
 	}
+	if n.Kind == KindExprUnaryOp && len(n.Children) == 1 {
+		op := n.GetAttributeString("operator")
+		if op == "delete" || op == "++" || op == "--" {
+			return a.mutate(n, s)
+		}
+	}
 	switch n.Kind {
 	case KindDeclFunction, KindDeclModifier, KindStmtBlock, KindStmtUnchecked, KindAsmBlock:
 		return a.runSequence(n.Children, []mutexState{s}, fn, depth, placeholder)
@@ -56,6 +62,8 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 	case KindStmtLoop, KindStmtTryCatch:
 		a.unknown("unsupported loop or try/catch")
 		return nil
+	case KindStmtStateMutation:
+		return a.mutate(n, s)
 	case KindStmtAssign:
 		if len(n.Children) < 2 {
 			a.unknown("incomplete assignment")
@@ -78,30 +86,12 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 		return states
 	case KindAsmSstore, KindAsmOperation:
 		if n.Name == "sstore" || n.Name == "tstore" {
-			if len(n.Children) != 2 {
-				a.unknown("incomplete storage write")
-				return nil
-			}
-			key := a.lockKey(n, s)
-			if key == "" {
-				a.unknown("dynamic storage slot")
-				return nil
-			}
-			s.store[key] = a.value(n.Children[1], s)
-			s.writes[key] = n
-			return []mutexState{s}
+			return a.storageWrite(n, s)
 		}
 	}
 	states := a.runSequence(n.Children, []mutexState{s}, fn, depth, placeholder)
 	if n.Kind == KindCallInternal {
-		if a.isCast(n) {
-			return states
-		}
-		out := []mutexState{}
-		for _, x := range states {
-			out = append(out, a.runCall(n, x, fn, depth)...)
-		}
-		return out
+		return a.runInternal(n, states, fn, depth)
 	}
 	if mutexCallback(n) {
 		for _, x := range states {
@@ -135,6 +125,42 @@ func (a *mutexAnalysis) check(n *ASTNode, s mutexState, fn *Function, depth int,
 		}
 		x.guards = append(x.guards, n.Children[0])
 		out = append(out, x)
+	}
+	return out
+}
+func (a *mutexAnalysis) mutate(n *ASTNode, s mutexState) []mutexState {
+	if len(n.Children) > 0 {
+		if key := a.lockKey(n.Children[0], s); key != "" {
+			s.store[key] = mutexValue{}
+			s.writes[key] = n
+			if n.GetAttributeString("operator") == "delete" {
+				s.store[key] = mutexScalar("0")
+			}
+		}
+	}
+	return []mutexState{s}
+}
+func (a *mutexAnalysis) storageWrite(n *ASTNode, s mutexState) []mutexState {
+	if len(n.Children) != 2 {
+		a.unknown("incomplete storage write")
+		return nil
+	}
+	key := a.lockKey(n, s)
+	if key == "" {
+		a.unknown("dynamic storage slot")
+		return nil
+	}
+	s.store[key] = a.value(n.Children[1], s)
+	s.writes[key] = n
+	return []mutexState{s}
+}
+func (a *mutexAnalysis) runInternal(n *ASTNode, states []mutexState, fn *Function, depth int) []mutexState {
+	if a.isCast(n) {
+		return states
+	}
+	out := []mutexState{}
+	for _, s := range states {
+		out = append(out, a.runCall(n, s, fn, depth)...)
 	}
 	return out
 }
@@ -213,6 +239,12 @@ func (a *mutexAnalysis) callback(n *ASTNode, s mutexState, fn *Function) {
 	if o.Status == "proven" && o.LockKey == "" {
 		o.Status = "unproven"
 		o.Reason = "no exact checked-and-acquired lock"
+	}
+	if o.Status == "proven" {
+		if status := a.crossEntry(s, o.LockKey); status != "proven" {
+			o.Status = status
+			o.Reason = "cross-entry lock reset or unavailable effects"
+		}
 	}
 	a.obligations = append(a.obligations, o)
 }

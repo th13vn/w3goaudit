@@ -48,6 +48,9 @@ type Engine struct {
 	currentContract   *types.Contract   // Context for recursive call checking
 	currentSourceFile *types.SourceFile // Context for version checking
 	currentTaintEnv   map[string][]string
+	mutexEntry        *types.Function
+	mutexRuntime      *types.Contract
+	mutexCache        map[string]types.ReentrancyGuardAnalysis
 	recursionDepth    int // Guards Verify against unbounded recursion.
 
 	// match, when non-nil, captures matched-node provenance during Verify
@@ -313,6 +316,7 @@ func newFinding(tmpl *Template, loc Location) *Finding {
 // matched site from an earlier branch is deduplicated; duplicates within one
 // branch and imprecise legacy findings remain. Branch order is deterministic.
 func (e *Engine) Execute(tmpl *Template) []*Finding {
+	e.mutexCache = nil
 	normalized, err := normalizedTemplateCopy(tmpl)
 	if err != nil {
 		e.logf("Template normalization failed: %v", err)
@@ -1066,6 +1070,12 @@ func (e *Engine) executeOnEntryFunctions(tmpl *Template) []*Finding {
 			f := newFinding(tmpl, loc)
 			e.enrichFindingFromTrace(f, trace, fn, fnContract)
 			e.enrichFunctionRelatedLocations(f, fn, contract, tmpl.Query.Match, true)
+			if proof, exists := e.mutexCache[types.MakeFunctionID(fn.SourceFile, fn.ContractName, fn.Selector)+"@"+contract.ID]; exists {
+				if f.Context == nil {
+					f.Context = map[string]interface{}{}
+				}
+				f.Context["reentrancyGuard"] = proof
+			}
 			findings = append(findings, f)
 		}
 

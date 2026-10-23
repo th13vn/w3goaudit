@@ -16,6 +16,7 @@ reachability.
 | semantic_model.go | Evaluator model and evidence |
 | semantic_analysis.go | Taint, reachability, semantic checks |
 | semantic_lower.go | Rule lowering and composition |
+| reentrancy_context.go | Entry/runtime-scoped mutex proof cache and durable unsupported diagnostics |
 | presets.go | Public parameterized presets |
 
 ## WQL contract
@@ -55,6 +56,7 @@ SARIF uses Unicode-code-point columns and exact hop files.
   a positive finding by accident.
 - Finding IDs and fingerprints are assigned by the report boundary from exact rule, identity and source context. Absolute checkout paths and line movement are not primary group keys.
 - The engine has no model transport or AI review path.
+- reentrancy_guarded uses the originating entry/runtime across internal helper matching. Proof cache resets each Execute. Unsupported proof records incomplete semantic diagnostics and cannot suppress findings.
 
 ## Change checklist
 

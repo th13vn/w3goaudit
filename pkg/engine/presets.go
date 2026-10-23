@@ -65,12 +65,12 @@ func checkCallerChecked(fn *types.Function, contract *types.Contract, e *Engine)
 	return fn.IsAccessControlledIn(e.db, contract) || fn.ComparesCallerIdentity(e.db)
 }
 
-// checkReentrancyGuarded reports whether a reentrancy guard is present, proven
-// from the applied modifier's body rather than its name. See
-// types.Function.HasReentrancyGuard for the proven shape and for when the name
-// vocabulary is still used as a fallback.
-func checkReentrancyGuarded(fn *types.Function, _ *types.Contract, e *Engine) bool {
-	return fn.HasReentrancyGuard(e.db)
+// checkReentrancyGuarded requires a complete proof for the originating runtime entry.
+func checkReentrancyGuarded(fn *types.Function, contract *types.Contract, e *Engine) bool {
+	if e.mutexEntry != nil {
+		fn, contract = e.mutexEntry, e.mutexRuntime
+	}
+	return e.reentrancyAnalysis(fn, contract).Status == "proven"
 }
 
 // checkInitializerGuarded reports whether the function can only run once, proven

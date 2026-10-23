@@ -1619,6 +1619,9 @@ func (e *Engine) VerifyAtFunction(fn *types.Function, r Rule, contract *types.Co
 // entrypoint match rules so helper functions inherit the caller's actual
 // argument sources.
 func (e *Engine) VerifyAtFunctionWithCallees(fn *types.Function, r Rule, contract *types.Contract) bool {
+	priorEntry, priorRuntime := e.mutexEntry, e.mutexRuntime
+	e.mutexEntry, e.mutexRuntime = fn, contract
+	defer func() { e.mutexEntry, e.mutexRuntime = priorEntry, priorRuntime }()
 	normalized, ok := e.preparedRule(r, "VerifyAtFunctionWithCallees")
 	if !ok {
 		return false

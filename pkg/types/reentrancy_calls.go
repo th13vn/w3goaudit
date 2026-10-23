@@ -1,6 +1,6 @@
 package types
 
-import "strings"
+import "strconv"
 
 func (a *mutexAnalysis) runFunction(f *Function, s mutexState, depth int) []mutexState {
 	if depth >= a.opts.MaxDepth {
@@ -97,5 +97,24 @@ func (a *mutexAnalysis) isCast(n *ASTNode) bool {
 	if len(n.Children) != 1 {
 		return false
 	}
-	return n.Name == "address" || n.Name == "payable" || n.Name == "bool" || n.Name == "bytes32" || n.Name == "uint" || strings.HasPrefix(n.Name, "uint") || strings.HasPrefix(n.Name, "int")
+	if n.RefID != "" || n.GetAttributeString("resolved_function_id") != "" {
+		return false
+	}
+	switch n.Name {
+	case "address", "payable", "bool", "uint", "int", "bytes", "string":
+		return true
+	}
+	for _, prefix := range []string{"uint", "int", "bytes"} {
+		if len(n.Name) > len(prefix) && n.Name[:len(prefix)] == prefix {
+			size, err := strconv.Atoi(n.Name[len(prefix):])
+			if err != nil {
+				return false
+			}
+			if prefix == "bytes" {
+				return size >= 1 && size <= 32
+			}
+			return size >= 8 && size <= 256 && size%8 == 0
+		}
+	}
+	return false
 }
