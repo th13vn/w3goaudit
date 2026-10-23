@@ -179,3 +179,20 @@ func TestReentrancyBoundedStress(t *testing.T) {
 		})
 	}
 }
+
+func TestReentrancyGlobalReplayBudget(t *testing.T) {
+	siblings := ""
+	for i := 0; i < 12; i++ {
+		siblings += fmt.Sprintf("function sibling%d() external {", i) + strings.Repeat("status;", 24) + "}"
+	}
+	src := `pragma solidity ^0.8.28;contract C{bool entered;uint status;modifier guard(){require(!entered);entered=true;_;entered=false;}function f() external guard{(bool ok,)=msg.sender.call("");require(ok);}` + siblings + `}`
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Global.sol", Content: src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := db.GetContractByID("/Global.sol#C")
+	a := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{MaxSteps: 200})
+	if a.Status != "unknown" {
+		t.Fatalf("aggregate replay budget not enforced: %+v", a)
+	}
+}

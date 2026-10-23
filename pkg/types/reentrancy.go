@@ -33,6 +33,7 @@ type mutexAnalysis struct {
 	reached           bool
 	captured          []mutexState
 	continueCallbacks bool
+	work              *int
 }
 
 func mutexOptions(o ReentrancyAnalysisOptions) ReentrancyAnalysisOptions {
@@ -54,7 +55,8 @@ func mutexOptions(o ReentrancyAnalysisOptions) ReentrancyAnalysisOptions {
 // AnalyzeReentrancyGuard proves that every modeled callback rejects a fresh
 // entry under the held storage state. Unsupported paths never prove a guard.
 func (f *Function) AnalyzeReentrancyGuard(db *Database, runtime *Contract, opts ReentrancyAnalysisOptions) ReentrancyGuardAnalysis {
-	a := &mutexAnalysis{db: db, runtime: runtime, entry: f, opts: mutexOptions(opts), reasons: map[string]bool{}}
+	work := 0
+	a := &mutexAnalysis{db: db, runtime: runtime, entry: f, opts: mutexOptions(opts), reasons: map[string]bool{}, work: &work}
 	result := ReentrancyGuardAnalysis{Status: "unknown", Obligations: []ReentrancyGuardObligation{}}
 	if f == nil || db == nil || f.AST == nil || runtime == nil || db.GetContractByID(runtime.ID) != runtime {
 		result.Reasons = []string{"exact entry/runtime or body unavailable"}
@@ -88,6 +90,17 @@ func (f *Function) AnalyzeReentrancyGuard(db *Database, runtime *Contract, opts 
 }
 
 func (a *mutexAnalysis) unknown(reason string) { a.reasons[reason] = true }
+func (a *mutexAnalysis) charge() bool {
+	if a.work == nil {
+		a.work = new(int)
+	}
+	*a.work++
+	if *a.work > a.opts.MaxSteps {
+		a.unknown("global replay step budget exhausted")
+		return false
+	}
+	return true
+}
 
 func mutexRange(n *ASTNode, file string) SemanticSourceRange {
 	if n == nil {

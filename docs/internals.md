@@ -806,7 +806,8 @@ mapping/member paths are modeled, including literal Yul sload/sstore and
 tload/tstore slots. Persistent slots and Solidity state writes conservatively
 invalidate potentially aliased values. Local storage aliases, unknown effects,
 loops, dynamic slots and exhausted budgets cannot establish a guard. Default
-limits are depth16,8192 AST steps per traversal,256 paths and256 runtime entries.
+limits are depth16,8192 shared replay/AST work steps per entry analysis,256 paths
+and256 runtime entries. All callback and sibling replays share that work budget.
 Yul switches and side-effecting modifier arguments/assignment targets are
 explicitly unknown. Yul and/or use integer bitwise semantics; supported Solidity
 literal time/currency denominations are normalized before comparison.

@@ -19,7 +19,7 @@ func (a *mutexAnalysis) crossEntry(held mutexState, key string) string {
 			if f == a.entry {
 				continue
 			}
-			replay := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: f, opts: a.opts, replay: true, continueCallbacks: true, reasons: map[string]bool{}}
+			replay := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: f, opts: a.opts, replay: true, continueCallbacks: true, reasons: map[string]bool{}, work: a.work}
 			initial := newMutexState()
 			for k, v := range held.store {
 				initial.store[k] = v
@@ -32,7 +32,7 @@ func (a *mutexAnalysis) crossEntry(held mutexState, key string) string {
 			}
 			for _, s := range states {
 				if len(s.writes) > 0 {
-					probe := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: a.entry, opts: a.opts, replay: true, reasons: map[string]bool{}}
+					probe := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: a.entry, opts: a.opts, replay: true, reasons: map[string]bool{}, work: a.work}
 					frame := newMutexState()
 					for k, v := range s.store {
 						frame.store[k] = v
@@ -127,6 +127,9 @@ func (a *mutexAnalysis) expandedSharedState(entry, sibling *Function) bool {
 	return false
 }
 func (a *mutexAnalysis) expandedBodies(f *Function, seen map[string]bool, depth int) []*ASTNode {
+	if !a.charge() {
+		return nil
+	}
 	if f == nil || f.AST == nil {
 		return nil
 	}

@@ -30,6 +30,9 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 		return nil
 	}
 	a.steps++
+	if !a.charge() {
+		return nil
+	}
 	if a.steps > a.opts.MaxSteps {
 		a.unknown("step budget exhausted")
 		return nil
@@ -347,7 +350,7 @@ func (a *mutexAnalysis) callback(n *ASTNode, s mutexState, fn *Function) {
 		return
 	}
 	o := ReentrancyGuardObligation{Callback: mutexRange(n, fn.SourceFile), Status: "unproven", Reason: "fresh entry can reach a callback"}
-	replay := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: a.entry, opts: a.opts, replay: true, reasons: map[string]bool{}}
+	replay := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: a.entry, opts: a.opts, replay: true, reasons: map[string]bool{}, work: a.work}
 	initial := newMutexState()
 	for k, v := range s.store {
 		initial.store[k] = v
