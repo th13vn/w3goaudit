@@ -21,6 +21,10 @@ func (a *mutexAnalysis) runSequence(nodes []*ASTNode, states []mutexState, fn *F
 	return states
 }
 func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth int, placeholder func(mutexState) []mutexState) []mutexState {
+	if depth >= a.opts.MaxDepth {
+		a.unknown("call depth budget exhausted")
+		return nil
+	}
 	if n == nil {
 		a.unknown("nil AST node")
 		return nil
@@ -41,21 +45,7 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 	case KindDeclFunction, KindDeclModifier, KindStmtBlock, KindStmtUnchecked, KindAsmBlock:
 		return a.runSequence(n.Children, []mutexState{s}, fn, depth, placeholder)
 	case KindCheckRequire, KindCheckAssert:
-		states := a.runSequence(n.Children, []mutexState{s}, fn, depth, placeholder)
-		out := []mutexState{}
-		for _, x := range states {
-			if len(n.Children) == 0 {
-				a.unknown("missing check condition")
-				continue
-			}
-			v, known := a.value(n.Children[0], x).truth()
-			if known && !v {
-				continue
-			}
-			x.guards = append(x.guards, n.Children[0])
-			out = append(out, x)
-		}
-		return out
+		return a.check(n, s, fn, depth, placeholder)
 	case KindCheckRevert, KindAsmRevert:
 		return nil
 	case KindStmtReturn, KindAsmReturn:
@@ -130,6 +120,23 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 		a.unknown("unsupported call kind")
 	}
 	return states
+}
+func (a *mutexAnalysis) check(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	states := a.runSequence(n.Children, []mutexState{s}, fn, depth, p)
+	out := []mutexState{}
+	for _, x := range states {
+		if len(n.Children) == 0 {
+			a.unknown("missing check condition")
+			continue
+		}
+		v, known := a.value(n.Children[0], x).truth()
+		if known && !v {
+			continue
+		}
+		x.guards = append(x.guards, n.Children[0])
+		out = append(out, x)
+	}
+	return out
 }
 func mutexCallback(n *ASTNode) bool {
 	switch n.Kind {

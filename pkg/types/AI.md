@@ -34,7 +34,7 @@ reporter, SDK, and extension.
   the current cacheFormatVersion; old caches must be rebuilt.
 - Cache loads require current semantic/workflow versions, per-function effects and authorization facts, exact owners/MRO/entry references and non-null declarations. Invalid caches fail before analysis.
 - Main/entry inventory is re-derived on a temporary database copy and compared, never repaired. Resolved call edges require existing exact function/modifier targets.
-- Reentrancy protection requires an applied modifier body with enforcement-positive mutex evidence. Modifier names and unavailable bodies never prove safety.
+- Reentrancy protection uses ordered modifier/body/helper analysis and fresh-entry replay at every callback. Modifier names and unavailable bodies never prove safety.
 - AnalyzeReentrancyGuard returns proven/unproven/unknown with callback obligations. Exact keys distinguish mapping indexes and transient/persistent slots; unknown or exhausted traversal never proves safety. This is a callback-entry proof, not whole-contract exploitability.
 - Bounded queries require caller limits and exact identities.
 - Unknown or ambiguous semantic evidence remains unknown.

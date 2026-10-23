@@ -694,41 +694,14 @@ func sortedBindingNames(bindings map[string]bool) string {
 	return strings.Join(params, ",")
 }
 
-// HasReentrancyGuard reports whether an applied modifier proves a reentrancy
-// mutex from its actual BODY, rather than from its name.
-//
-// The proven shape is the one every real guard uses, including OpenZeppelin's
-// nonReentrant: before yielding to the function body (`_;`), the modifier both
-//
-//  1. CHECKS a state variable, and
-//  2. WRITES that same state variable.
-//
-// Re-entering therefore cannot pass step 1, because the first entry already
-// changed the value step 1 tests. Both halves are required: a modifier that only
-// reads the flag proves nothing (it is observational), and one that only writes it
-// never blocks anything.
-//
-// This is name-independent by design. A purely name-based check recognized
-// `reEntrantLock` while missing its siblings `reEntrantAgent` and
-// `reEntrantApproved` in the same contract — identical mutexes, differing only in
-// spelling. Missing modifier bodies remain unproven; names never establish a mutex.
+// HasReentrancyGuard projects the exact-owner bounded callback proof.
+// Unknown evidence never suppresses a finding. Names do not establish safety.
 func (f *Function) HasReentrancyGuard(db *Database) bool {
-	if f == nil {
+	if f == nil || db == nil {
 		return false
 	}
-	for _, call := range f.Calls {
-		if call == nil || call.CallType != CallTypeModifier {
-			continue
-		}
-		_, mod := resolveExactAppliedModifier(db, call)
-		if mod == nil || mod.AST == nil {
-			continue
-		}
-		if modifierBodyProvesMutex(mod.AST) {
-			return true
-		}
-	}
-	return false
+	runtime := db.GetContractByID(MakeContractID(f.SourceFile, f.ContractName))
+	return f.AnalyzeReentrancyGuard(db, runtime, ReentrancyAnalysisOptions{}).Status == "proven"
 }
 
 // HasOneTimeInitGuard reports whether a function proves it can only ever run once,
@@ -830,29 +803,6 @@ func calleeGuardsInitialization(f *Function, metadata *FunctionCall, callee *Fun
 		}
 		if current.Kind == KindDeclFunction {
 			return false
-		}
-	}
-	return false
-}
-
-// modifierBodyProvesMutex reports whether the statements executed BEFORE the `_`
-// placeholder both test and assign one common state variable.
-func modifierBodyProvesMutex(body *ASTNode) bool {
-	if body == nil {
-		return false
-	}
-	checked := make(map[string]bool)
-	written := make(map[string]bool)
-	for _, stmt := range body.Children {
-		if isModifierPlaceholder(stmt) {
-			break // Only statements before `_;` can block re-entry.
-		}
-		collectGuardedStateReads(stmt, checked)
-		collectStateWriteTargets(stmt, written)
-	}
-	for name := range checked {
-		if written[name] {
-			return true
 		}
 	}
 	return false

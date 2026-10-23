@@ -1,0 +1,59 @@
+package types_test
+
+import (
+	"github.com/th13vn/w3goaudit/pkg/types"
+	"testing"
+)
+
+func TestReentrancyPathComposition(t *testing.T) {
+	for _, tc := range []struct {
+		name, decl string
+		safe       bool
+	}{
+		{"same-value", `modifier guard(){require(!entered);entered=false;_;}`, false},
+		{"conditional", `modifier guard(){require(!entered);if(false){entered=true;}_;entered=false;}`, false},
+		{"early-release", `modifier guard(){require(!entered);entered=true;entered=false;_;}`, false},
+		{"fake-if", `modifier guard(){if(entered){}entered=true;_;entered=false;}`, false},
+		{"if-revert", `modifier guard(){if(entered){revert();}entered=true;_;entered=false;}`, true},
+		{"helpers", `function acquire() internal {require(!entered);entered=true;} function release() internal{entered=false;} modifier guard(){acquire();_;release();}`, true},
+		{"body-reset", `function release() internal{entered=false;} modifier guard(){require(!entered);entered=true;release();_;}`, false},
+		{"two-placeholders-safe", `modifier guard(){require(!entered);entered=true;_;_;entered=false;}`, true},
+		{"two-placeholders-unsafe", `modifier guard(){require(!entered);entered=true;_;entered=false;_;}`, false},
+		{"branch-both-acquire", `modifier guard(){require(!entered);if(status>1){entered=true;}else{entered=true;}_;entered=false;}`, true},
+		{"branch-one-acquire", `modifier guard(){require(!entered);if(status>1){entered=true;}_;entered=false;}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, f, c := mutexDB(t, tc.decl)
+			a := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+			if (a.Status == "proven") != tc.safe {
+				t.Fatalf("analysis=%+v want safe=%v", a, tc.safe)
+			}
+			if f.HasReentrancyGuard(db) != tc.safe {
+				t.Fatal("boolean API differs from proof")
+			}
+		})
+	}
+}
+
+func TestReentrancyUnknownBudgets(t *testing.T) {
+	db, f, c := mutexDB(t, `modifier guard(){require(!entered);entered=true;_;entered=false;}`)
+	for _, o := range []types.ReentrancyAnalysisOptions{{MaxSteps: 1}, {MaxDepth: 1}, {MaxPaths: 1}} {
+		if o.MaxPaths == 1 {
+			db, f, c = mutexDB(t, `modifier guard(){require(!entered);if(status>0){entered=true;}else{entered=true;}_;}`)
+		}
+		a := f.AnalyzeReentrancyGuard(db, c, o)
+		if a.Status != "unknown" || len(a.Reasons) == 0 {
+			t.Fatalf("budget=%+v got=%+v", o, a)
+		}
+	}
+	db, f, c = mutexDB(t, `function again() internal {again();}modifier guard(){require(!entered);entered=true;again();_;}`)
+	a := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+	if a.Status != "unknown" {
+		t.Fatalf("recursive=%+v", a)
+	}
+	db, f, c = mutexDB(t, `modifier guard(){require(!entered);entered=true;for(uint i=0;i<status;i++){}_;}`)
+	a = f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+	if a.Status != "unknown" {
+		t.Fatalf("loop=%+v", a)
+	}
+}
