@@ -115,4 +115,11 @@ func TestReentrancyDecisionEdges(t *testing.T) {
 	if len(a.mutate(&ASTNode{Kind: KindStmtStateMutation, Children: []*ASTNode{transient}}, newMutexState())) != 1 {
 		t.Fatal("nonpersistent mutation traversal")
 	}
+	s = newMutexState()
+	a.storageWrite(&ASTNode{Kind: KindAsmOperation, Name: "tstore", Children: []*ASTNode{lit("0"), lit("1")}}, s)
+	a.storageWrite(&ASTNode{Kind: KindAsmOperation, Name: "sstore", Children: []*ASTNode{lit("0"), lit("1")}}, s)
+	a.runtime = nil
+	if a.constant(state, s).scalar != "" || a.crossEntry(s, "") != "proven" {
+		t.Fatal("absent runtime must not fabricate effects")
+	}
 }
