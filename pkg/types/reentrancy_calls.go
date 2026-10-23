@@ -29,7 +29,15 @@ func (a *mutexAnalysis) runFunction(f *Function, s mutexState, depth int) []mute
 		}
 		host := &Function{SourceFile: owner.SourceFile, ContractName: owner.Name, Name: mod.Name, Calls: mod.Calls, Parameters: mod.Parameters, AST: mod.AST}
 		x = a.bind(x, mod.Parameters, mods[i].Arguments)
-		return a.runNode(mod.AST, x, host, depth+1, func(y mutexState) []mutexState { return expand(i+1, y) })
+		return a.runNode(mod.AST, x, host, depth+1, func(y mutexState) []mutexState {
+			states := expand(i+1, y)
+			// A Solidity return exits the wrapped body but still runs the
+			// modifier epilogue. Do not drop its unlocks or callbacks.
+			for i := range states {
+				states[i].stopped = false
+			}
+			return states
+		})
 	}
 	return expand(0, s)
 }

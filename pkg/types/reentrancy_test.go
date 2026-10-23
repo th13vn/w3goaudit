@@ -141,3 +141,16 @@ func TestReentrancyVirtualRuntimeAndSuper(t *testing.T) {
 		}
 	}
 }
+
+func TestReentrancyModifierEpilogueAfterReturn(t *testing.T) {
+	src := `pragma solidity ^0.8.28;contract C{bool entered;modifier guard(){require(!entered);entered=true;_;entered=false;(bool ok,)=msg.sender.call("");require(ok);}function withdraw() external guard{(bool ok,)=msg.sender.call("");require(ok);return;}}`
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Return.sol", Content: src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := db.GetContractByID("/Return.sol#C")
+	a := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+	if a.Status == "proven" {
+		t.Fatalf("return skipped modifier epilogue: %+v", a)
+	}
+}
