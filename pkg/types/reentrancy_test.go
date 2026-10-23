@@ -119,3 +119,25 @@ func TestReentrancyTypedCallbackCast(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+func TestReentrancyVirtualRuntimeAndSuper(t *testing.T) {
+	src := `pragma solidity ^0.8.28;contract Base{bool entered;modifier guard(){acquire();_;entered=false;}function acquire() internal virtual{require(!entered);entered=true;}function withdraw() external guard{(bool ok,)=msg.sender.call("");require(ok);}}contract Broken is Base{function acquire() internal override{entered=false;}}contract Safe is Base{function acquire() internal override{super.acquire();}}`
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Virtual.sol", Content: src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := db.GetContractByID("/Virtual.sol#Base")
+	var f *types.Function
+	for _, fn := range base.Functions {
+		if fn.Name == "withdraw" {
+			f = fn
+		}
+	}
+	for _, name := range []string{"Broken", "Safe"} {
+		c := db.GetContractByID("/Virtual.sol#" + name)
+		a := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+		if (a.Status == "proven") != (name == "Safe") {
+			t.Fatalf("%s %+v", name, a)
+		}
+	}
+}
