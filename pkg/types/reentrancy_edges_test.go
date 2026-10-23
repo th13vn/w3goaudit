@@ -111,4 +111,8 @@ func TestReentrancyDecisionEdges(t *testing.T) {
 	if mutexEntrySharesCallbackState(read, &Function{AST: &ASTNode{Children: []*ASTNode{{Kind: KindStmtAssign, Children: []*ASTNode{unrelatedMember, lit("0")}}}}}) {
 		t.Fatal("unrelated member write shares storage")
 	}
+	transient := &ASTNode{Kind: KindAsmOperation, Name: "tload", Children: []*ASTNode{lit("0")}}
+	if len(a.mutate(&ASTNode{Kind: KindStmtStateMutation, Children: []*ASTNode{transient}}, newMutexState())) != 1 {
+		t.Fatal("nonpersistent mutation traversal")
+	}
 }
