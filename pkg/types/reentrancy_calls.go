@@ -56,7 +56,10 @@ func (a *mutexAnalysis) runFunction(f *Function, s mutexState, depth int) []mute
 			// modifier epilogue. Do not drop its unlocks or callbacks.
 			for i := range states {
 				states[i].stopped = false
-				states[i].locals = outerLocals
+				states[i].locals = map[string]mutexValue{}
+				for k, v := range outerLocals {
+					states[i].locals[k] = v
+				}
 			}
 			return states
 		})

@@ -105,6 +105,10 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 	return states
 }
 func (a *mutexAnalysis) check(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	if len(n.Children) > 0 && a.predicateEffects(n.Children[0]) {
+		a.unknown("effectful predicate result unavailable")
+		return nil
+	}
 	states := a.runSequence(n.Children, []mutexState{s}, fn, depth, p)
 	out := []mutexState{}
 	for _, x := range states {
@@ -319,7 +323,7 @@ func mutexCallback(n *ASTNode) bool {
 	return false
 }
 func (a *mutexAnalysis) runIf(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
-	if len(n.Children) > 0 && mutexHasExecutableEffect(n.Children[0]) {
+	if len(n.Children) > 0 && a.predicateEffects(n.Children[0]) {
 		a.unknown("effectful predicate result unavailable")
 		return nil
 	}
@@ -368,6 +372,24 @@ func mutexHasExecutableEffect(n *ASTNode) bool {
 		return true
 	})
 	return found
+}
+
+func (a *mutexAnalysis) predicateEffects(n *ASTNode) bool {
+	if n == nil {
+		return false
+	}
+	if strings.HasPrefix(n.Kind, "call.") && !(n.Kind == KindCallInternal && a.isCast(n)) {
+		return true
+	}
+	if n.Kind == KindStmtAssign || mutexUnaryMutation(n) {
+		return true
+	}
+	for _, child := range n.Children {
+		if a.predicateEffects(child) {
+			return true
+		}
+	}
+	return false
 }
 func (a *mutexAnalysis) callback(n *ASTNode, s mutexState, fn *Function) {
 	if a.replay {
@@ -432,6 +454,10 @@ func (a *mutexAnalysis) guardKeys(n *ASTNode, s mutexState) []string {
 }
 
 func (a *mutexAnalysis) conditional(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	if len(n.Children) > 0 && a.predicateEffects(n.Children[0]) {
+		a.unknown("effectful predicate result unavailable")
+		return nil
+	}
 	if len(n.Children) != 3 {
 		a.unknown("malformed conditional")
 		return nil

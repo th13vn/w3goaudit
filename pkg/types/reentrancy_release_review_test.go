@@ -43,3 +43,13 @@ func TestReentrancyEffectfulPredicateIsUnknown(t *testing.T) {
 		t.Fatalf("effectful expression cannot be re-evaluated: %+v", a)
 	}
 }
+
+func TestReentrancyEffectfulChecksAreUnknown(t *testing.T) {
+	for _, expr := range []string{`require(status==0&&flip());`, `bool selected=(status==0&&flip())?true:false;`} {
+		db, f, c := mutexDB(t, `function flip() internal returns(bool){status=1;return true;}modifier guard(){require(!entered);entered=true;`+expr+`_;entered=false;}`)
+		a := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+		if a.Status != "unknown" {
+			t.Fatalf("effectful check cannot be re-evaluated: %+v", a)
+		}
+	}
+}
