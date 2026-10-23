@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 import "../fixtures.sol";
+import "../extra.sol";
 interface Vm { function deal(address,uint256) external; }
 contract Attacker {
     Vault internal vault;
@@ -8,6 +9,7 @@ contract Attacker {
     function attack(Vault target) external payable { vault=target; vault.deposit{value:1 ether}(); vault.withdraw(); }
     receive() external payable {
         received+=msg.value;
+        (bool reset,)=address(vault).call(abi.encodeWithSignature("reset()"));reset;
         if(received<2 ether){ (bool ignored,)=address(vault).call(abi.encodeWithSignature("withdraw()")); ignored; }
     }
 }
@@ -35,4 +37,12 @@ contract MutexProof {
     function testSafeBody() external {check(new SafeBody(),true);}
     function testSafeMapping() external {check(new SafeMapping(),true);}
     function testSafeTransient() external {check(new SafeTransient(),true);}
+    function testDeleteRelease() external {check(new DeleteRelease(),false);}
+    function testTernaryAcquire() external {check(new TernaryAcquire(),false);}
+    function testShortCircuitAcquire() external {check(new ShortCircuitAcquire(),false);}
+    function testTransientEarlyRelease() external {check(new TransientEarlyRelease(),false);}
+    function testResetSibling() external {check(new ResetSibling(),false);}
+    function testConstantStatus() external {check(new ConstantStatus(),true);}
+    function testHelperBinding() external {check(new HelperBinding(),true);}
+    function testTwoPlaceholders() external {check(new TwoPlaceholders(),true);}
 }

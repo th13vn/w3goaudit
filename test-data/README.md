@@ -19,8 +19,8 @@ official scan as a labeled pack-quality check and fails when its finding count o
 identity shape changes unexpectedly.
 
 The mutex gate in `pkg/engine/reentrancy_release_gate_test.go` labels every
-contract in `core/semantic-hardening/mutex/fixtures.sol`. Paired Forge tests
-assert attacker/vault balances for the same16 controls.
+contract in `core/semantic-hardening/mutex/{fixtures,extra}.sol`. Paired Forge
+tests assert attacker/vault balances for the same24 controls.
 
 | Group | What it holds | Used by |
 |---|---|---|
