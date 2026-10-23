@@ -20,8 +20,9 @@ identity shape changes unexpectedly.
 
 The mutex gate in `pkg/engine/reentrancy_release_gate_test.go` labels every
 contract in `core/semantic-hardening/mutex/{fixtures,extra}.sol`. Paired Forge
-tests assert attacker/vault balances for the same 28 controls, including equivalent
-and differing time-denominated constant locks and Solidity mutations of assembly locks.
+tests assert attacker/vault balances for the same 33 controls, including equivalent
+and differing time-denominated constant locks, Solidity mutations of assembly locks,
+aggregate replacement, modifier shadowing, composed sibling resets and runtime overrides.
 
 | Group | What it holds | Used by |
 |---|---|---|

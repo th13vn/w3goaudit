@@ -20,6 +20,33 @@ contract AssemblyIncrementReset is Vault {
  modifier guard(){assembly{if eq(sload(2),2){revert(0,0)}sstore(2,2)}status++;_;}
  function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
 }
+contract AggregateCopyReset is Vault {
+ struct Cell{bool locked;} Cell cell;Cell other;
+ modifier guard(){require(!cell.locked);cell.locked=true;cell=other;_;}
+ function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
+}
+contract ModifierShadowReset is Vault {
+ modifier outer(bool v){require(!entered);entered=true;_;entered=v;uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
+ modifier inner(bool v){_;}
+ function withdraw() external override outer(false) inner(true) {}
+}
+contract SequentialReset is Vault {
+ bool otherLock;
+ modifier guard(){require(!entered&&!otherLock);entered=true;otherLock=true;_;entered=false;otherLock=false;}
+ function clearA() external{entered=false;}
+ function clearB() external{otherLock=false;}
+ function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
+}
+abstract contract VirtualGuardBase is Vault {
+ modifier guard() virtual {require(!entered);entered=true;_;entered=false;}
+ function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
+}
+contract VirtualGuardReset is VirtualGuardBase {modifier guard() override{_;}}
+contract DeadSiblingSafe is Vault {
+ modifier guard(){require(!entered);entered=true;_;entered=false;}
+ function unrelated() external{if(false){balances[msg.sender]=0;}(bool ok,)=msg.sender.call("");require(ok);}
+ function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}
+}
 contract DeleteRelease is Vault {
  modifier guard(){require(!entered);entered=true;delete entered;_;}
  function withdraw() external override guard {uint n=balances[msg.sender];require(n>0);(bool ok,)=msg.sender.call{value:n}("");require(ok);balances[msg.sender]=0;}

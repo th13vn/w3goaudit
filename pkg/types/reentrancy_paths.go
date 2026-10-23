@@ -169,6 +169,12 @@ func (a *mutexAnalysis) assign(n *ASTNode, s mutexState, fn *Function, depth int
 			v = mutexValue{}
 		}
 		if key != "" {
+			for old := range states[i].store {
+				if strings.HasPrefix(old, key+".") || strings.HasPrefix(old, key+"[") {
+					states[i].store[old] = mutexValue{}
+					states[i].writes[old] = n
+				}
+			}
 			if strings.HasPrefix(key, "state:") {
 				for old := range states[i].store {
 					if strings.HasPrefix(old, "persistent:") {
@@ -181,6 +187,12 @@ func (a *mutexAnalysis) assign(n *ASTNode, s mutexState, fn *Function, depth int
 			states[i].writes[key] = n
 		} else {
 			states[i].locals[n.Children[0].RefID] = v
+			n.Children[0].WalkDescendants(func(x *ASTNode) bool {
+				if x.RefKind == "state_var" && x.RefID != "" {
+					states[i].writes["state:"+x.RefID] = n
+				}
+				return true
+			})
 		}
 	}
 	return states
@@ -307,6 +319,10 @@ func mutexCallback(n *ASTNode) bool {
 	return false
 }
 func (a *mutexAnalysis) runIf(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
+	if len(n.Children) > 0 && mutexHasExecutableEffect(n.Children[0]) {
+		a.unknown("effectful predicate result unavailable")
+		return nil
+	}
 	if n.GetAttributeBool("switch") {
 		a.unknown("Yul switch proof unsupported")
 		return nil

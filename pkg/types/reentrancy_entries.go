@@ -1,33 +1,46 @@
 package types
 
+import (
+	"sort"
+	"strings"
+)
+
 // crossEntry checks lock-resetting siblings under the callback storage.
 // It does not equate touching the same accounting variable with exploitation.
 func (a *mutexAnalysis) crossEntry(held mutexState, key string) string {
 	seen := map[string]bool{}
-	count := 0
+	entries := []*Function{}
 	for _, c := range a.db.LinearizedContracts(a.runtime) {
 		for _, f := range c.Functions {
 			if f == nil || !f.IsEntrypoint() || seen[f.Selector] {
 				continue
 			}
 			seen[f.Selector] = true
-			count++
-			if count > a.opts.MaxEntries {
+			if len(seen) > a.opts.MaxEntries {
 				a.unknown("entry budget exhausted")
 				return "unknown"
 			}
 			if f == a.entry {
 				continue
 			}
+			entries = append(entries, f)
+		}
+	}
+	queue := []mutexState{held}
+	visited := map[string]bool{mutexStorageFingerprint(held): true}
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+		for _, f := range entries {
 			replay := &mutexAnalysis{db: a.db, runtime: a.runtime, entry: f, opts: a.opts, replay: true, continueCallbacks: true, reasons: map[string]bool{}, work: a.work}
 			initial := newMutexState()
-			for k, v := range held.store {
+			for k, v := range current.store {
 				initial.store[k] = v
 			}
 			// No write to the held lock in the exact expanded tree is disjoint.
 			states := replay.runFunction(f, initial, 0)
 			states = append(states, replay.captured...)
-			if replay.reached && a.expandedSharedState(a.entry, f) {
+			if replay.reached && a.reachableSharedWrites(a.entry, states) {
 				return "unproven"
 			}
 			for _, s := range states {
@@ -45,6 +58,15 @@ func (a *mutexAnalysis) crossEntry(held mutexState, key string) string {
 						a.unknown("cross-entry reset replay incomplete")
 						return "unknown"
 					}
+					id := mutexStorageFingerprint(s)
+					if !visited[id] {
+						if len(visited) >= a.opts.MaxPaths {
+							a.unknown("cross-entry state budget exhausted")
+							return "unknown"
+						}
+						visited[id] = true
+						queue = append(queue, s)
+					}
 				}
 			}
 			if len(replay.reasons) > 0 {
@@ -55,6 +77,47 @@ func (a *mutexAnalysis) crossEntry(held mutexState, key string) string {
 		}
 	}
 	return "proven"
+}
+
+func mutexStorageFingerprint(s mutexState) string {
+	keys := make([]string, 0, len(s.store))
+	for k := range s.store {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var out strings.Builder
+	for _, k := range keys {
+		out.WriteString(k)
+		out.WriteByte(0)
+		out.WriteString(s.store[k].scalar)
+		if s.store[k].nonzero {
+			out.WriteByte(1)
+		}
+		out.WriteByte(0)
+	}
+	return out.String()
+}
+
+func (a *mutexAnalysis) reachableSharedWrites(entry *Function, states []mutexState) bool {
+	roots := map[string]bool{}
+	for _, body := range a.expandedBodies(entry, map[string]bool{}, 0) {
+		body.WalkDescendants(func(n *ASTNode) bool {
+			if n.RefKind == "state_var" && n.RefID != "" {
+				roots["state:"+n.RefID] = true
+			}
+			return true
+		})
+	}
+	for _, state := range states {
+		for key := range state.writes {
+			for root := range roots {
+				if key == root || strings.HasPrefix(key, root+".") || strings.HasPrefix(key, root+"[") {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func mutexEntrySharesCallbackState(entry, sibling *Function) bool {

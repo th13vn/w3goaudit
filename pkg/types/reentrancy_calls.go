@@ -26,6 +26,17 @@ func (a *mutexAnalysis) runFunction(f *Function, s mutexState, depth int) []mute
 			return a.runNode(f.AST, x, f, depth, nil)
 		}
 		owner, mod := resolveExactAppliedModifier(a.db, mods[i])
+		if mod != nil && !strings.Contains(mods[i].Target, ".") {
+		modifierDispatch:
+			for _, candidateOwner := range a.db.LinearizedContracts(a.runtime) {
+				for _, candidate := range candidateOwner.Modifiers {
+					if candidate.Name == mod.Name {
+						owner, mod = candidateOwner, candidate
+						break modifierDispatch
+					}
+				}
+			}
+		}
 		if mod == nil || mod.AST == nil {
 			a.unknown("modifier body unavailable")
 			return nil
@@ -39,11 +50,13 @@ func (a *mutexAnalysis) runFunction(f *Function, s mutexState, depth int) []mute
 		}
 		x = a.bind(x, mod.Parameters, mods[i].Arguments)
 		return a.runNode(mod.AST, x, host, depth+1, func(y mutexState) []mutexState {
+			outerLocals := y.clone().locals
 			states := expand(i+1, y)
 			// A Solidity return exits the wrapped body but still runs the
 			// modifier epilogue. Do not drop its unlocks or callbacks.
 			for i := range states {
 				states[i].stopped = false
+				states[i].locals = outerLocals
 			}
 			return states
 		})

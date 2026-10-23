@@ -38,6 +38,7 @@ reporter, SDK, and extension.
 - AnalyzeReentrancyGuard returns proven/unproven/unknown with callback obligations. Exact keys distinguish mapping indexes and transient/persistent slots; unknown or exhausted traversal never proves safety. This is a callback-entry proof, not whole-contract exploitability.
 - Literal constants use the same typed, time/currency-denomination evaluator as direct literals; unsupported constant expressions do not become exact scalar evidence.
 - Cross-entry replay checks exact runtime siblings for held-lock resets. Disjoint writes do not imply economic safety; unknown sibling effects remain unknown.
+- Sibling storage states compose through a bounded visited-state queue; state/work exhaustion is unknown. Modifier scopes restore their local bindings and unqualified modifier applications follow runtime MRO. Effectful branch predicates are unknown until expression results can be preserved.
 - Bounded queries require caller limits and exact identities.
 - Unknown or ambiguous semantic evidence remains unknown.
 - `TypeInfo.StructID` is optional additive evidence for exact storage-struct declarations and aggregate receivers. Old cache formats are rejected instead of backfilled.

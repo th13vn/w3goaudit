@@ -67,6 +67,11 @@ engine or editor changes. No new real-corpus measurement is claimed.
   against attacker balance assertions and source/cache classification.
 - Solidity state mutations invalidate potentially aliased assembly lock values,
   matching the conservative handling of ordinary state assignments.
+- Mutex proof preserves modifier-local scopes, runtime modifier dispatch and
+  aggregate replacement semantics. Address casts truncate exact numeric values
+  to their storage width. Sibling reset sequences are explored within shared
+  state/work budgets, dead sibling writes do not invalidate a proof, and
+  effectful branch predicates remain explicitly unknown.
 
 - Cache loading rejects missing semantic/workflow capabilities and dangling
   source, owner, MRO and entry references before analysis.

@@ -117,6 +117,7 @@ func TestReentrancyNestedModifiersAndBindings(t *testing.T) {
 		{"parameter-false", `modifier parametrized(bool v){require(!entered);entered=v;_;}`, "parametrized(false)", false},
 		{"nested", `modifier outer(){require(!entered);entered=true;_;entered=false;}modifier inner(){_;}`, "outer inner", true},
 		{"nested-reset", `modifier outer(){require(!entered);entered=true;_;entered=false;}modifier inner(){entered=false;_;}`, "outer inner", false},
+		{"modifier-binding-shadow", `modifier outer(bool v){require(!entered);entered=true;_;entered=v;(bool ok,)=msg.sender.call("");require(ok);}modifier inner(bool v){_;}`, "outer(false) inner(true)", false},
 		{"review-modifier-argument", `function release() internal returns(bool){entered=false;return true;}modifier outer(){require(!entered);entered=true;_;entered=false;}modifier withArg(bool value){_;}`, "outer withArg(release())", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

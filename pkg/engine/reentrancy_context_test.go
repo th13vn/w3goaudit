@@ -56,6 +56,7 @@ func TestReentrancyCrossEntry(t *testing.T) {
 		{"readonly", `function viewLock() external view returns(bool){return entered;}`, true},
 		{"unrelated", `uint unrelated;function set() external {unrelated=1;}`, true},
 		{"guarded-reset", `function reset() external guard {entered=false;}`, true},
+		{"dead-sibling-write", `function other() external {if(false){balances[msg.sender]=0;}(bool ok,)=msg.sender.call("");require(ok);}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := `pragma solidity ^0.8.28;contract C {bool entered;mapping(address=>uint) balances;modifier guard(){require(!entered);entered=true;_;entered=false;}function withdraw() external guard {(bool ok,)=msg.sender.call("");require(ok);balances[msg.sender]=0;}` + tc.sibling + `}`

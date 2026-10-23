@@ -31,6 +31,9 @@ func TestMutexReleaseGate(t *testing.T) {
 	}
 	labels["AssemblyDeleteReset"] = false
 	labels["AssemblyIncrementReset"] = false
+	for name, safe := range map[string]bool{"AggregateCopyReset": false, "ModifierShadowReset": false, "SequentialReset": false, "VirtualGuardReset": false, "DeadSiblingSafe": true} {
+		labels[name] = safe
+	}
 	raw, err := json.Marshal(db)
 	if err != nil {
 		t.Fatal(err)
@@ -51,14 +54,24 @@ func TestMutexReleaseGate(t *testing.T) {
 	for mode, d := range map[string]*types.Database{"source": db, "cache": loaded} {
 		analyses := map[string]types.ReentrancyGuardAnalysis{}
 		for _, c := range d.Contracts {
-			if c.Name == "Vault" {
+			if c.Name == "Vault" || c.Name == "VirtualGuardBase" {
 				continue
 			}
 			safe, ok := labels[c.Name]
 			if !ok {
 				t.Fatalf("unlabeled contract %s", c.Name)
 			}
-			for _, f := range c.Functions {
+			functions := []*types.Function{}
+			seenSelectors := map[string]bool{}
+			for _, owner := range d.LinearizedContracts(c) {
+				for _, f := range owner.Functions {
+					if !seenSelectors[f.Selector] {
+						seenSelectors[f.Selector] = true
+						functions = append(functions, f)
+					}
+				}
+			}
+			for _, f := range functions {
 				if f.Name != "withdraw" {
 					continue
 				}
@@ -81,7 +94,11 @@ func TestMutexReleaseGate(t *testing.T) {
 		previous = analyses
 		counts := map[string]int{}
 		for _, f := range NewWithOptions(d, Options{}).Execute(rule) {
-			counts[f.Location.Contract]++
+			name := f.Location.Contract
+			if name == "VirtualGuardBase" {
+				name = "VirtualGuardReset"
+			}
+			counts[name]++
 			if f.Context["reentrancyGuard"] == nil {
 				t.Error("missing proof evidence")
 			}

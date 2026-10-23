@@ -10,6 +10,8 @@ contract Attacker {
     receive() external payable {
         received+=msg.value;
         (bool reset,)=address(vault).call(abi.encodeWithSignature("reset()"));reset;
+        (bool clearA,)=address(vault).call(abi.encodeWithSignature("clearA()"));clearA;
+        (bool clearB,)=address(vault).call(abi.encodeWithSignature("clearB()"));clearB;
         if(received<2 ether){ (bool ignored,)=address(vault).call(abi.encodeWithSignature("withdraw()")); ignored; }
     }
 }
@@ -49,4 +51,9 @@ contract MutexProof {
     function testConstantUnitSafe() external {check(new ConstantUnitSafe(),true);}
     function testAssemblyDeleteReset() external {check(new AssemblyDeleteReset(),false);}
     function testAssemblyIncrementReset() external {check(new AssemblyIncrementReset(),false);}
+    function testAggregateCopyReset() external {check(new AggregateCopyReset(),false);}
+    function testModifierShadowReset() external {check(new ModifierShadowReset(),false);}
+    function testSequentialReset() external {check(new SequentialReset(),false);}
+    function testVirtualGuardReset() external {check(new VirtualGuardReset(),false);}
+    function testDeadSiblingSafe() external {check(new DeadSiblingSafe(),true);}
 }

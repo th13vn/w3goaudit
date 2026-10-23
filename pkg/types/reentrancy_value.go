@@ -162,6 +162,9 @@ func (a *mutexAnalysis) value(n *ASTNode, s mutexState) mutexValue {
 	}
 	if n.Kind == KindCallInternal && a.isCast(n) {
 		v := a.value(n.Children[0], s)
+		if n.Name == "address" {
+			return mutexAddress(v)
+		}
 		if strings.HasPrefix(n.Name, "uint") && len(n.Name) > 4 && v.scalar != "" {
 			bits, err := strconv.Atoi(n.Name[4:])
 			if err == nil {
@@ -176,6 +179,14 @@ func (a *mutexAnalysis) value(n *ASTNode, s mutexState) mutexValue {
 		return mutexValue{}
 	}
 	return mutexValue{}
+}
+
+func mutexAddress(v mutexValue) mutexValue {
+	if v.scalar == "" {
+		return v
+	}
+	num, _ := new(big.Int).SetString(v.scalar, 10)
+	return mutexScalar(num.Mod(num, new(big.Int).Lsh(big.NewInt(1), 160)).String())
 }
 
 // Avoid recursion between value and the indexed-key expression.
