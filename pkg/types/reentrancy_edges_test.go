@@ -122,4 +122,45 @@ func TestReentrancyDecisionEdges(t *testing.T) {
 	if a.constant(state, s).scalar != "" || a.crossEntry(s, "") != "proven" {
 		t.Fatal("absent runtime must not fabricate effects")
 	}
+	if a.predicateEffects(nil) || !a.predicateEffects(&ASTNode{Kind: KindStmtAssign}) {
+		t.Fatal("predicate effect classification")
+	}
+	if v := mutexAddress(mutexValue{}); v != (mutexValue{}) {
+		t.Fatal("unknown address")
+	}
+	for _, name := range []string{"uint", "payable"} {
+		if a.value(&ASTNode{Kind: KindCallInternal, Name: name, Children: []*ASTNode{lit("1")}}, s).scalar != "1" {
+			t.Fatal("identity cast")
+		}
+	}
+	a.runtime = &Contract{ID: "/C.sol#C", Name: "C", SourceFile: "/C.sol"}
+	a.db.Contracts[a.runtime.ID] = a.runtime
+	if a.reachableSharedWrites(nil, nil) {
+		t.Fatal("missing entry cannot share writes")
+	}
+	if a.reachableSharedWrites(host, []mutexState{newMutexState()}) {
+		t.Fatal("empty writes")
+	}
+	s = newMutexState()
+	s.writes["other"] = state
+	if a.reachableSharedWrites(host, []mutexState{s}) {
+		t.Fatal("empty roots")
+	}
+	read.AST.Children = []*ASTNode{state}
+	if a.reachableSharedWrites(read, []mutexState{s}) {
+		t.Fatal("unrelated root")
+	}
+	if !a.expandedSharedState(read, &Function{AST: &ASTNode{Children: []*ASTNode{{Kind: KindStmtAssign, Children: []*ASTNode{state, lit("0")}}}}}) {
+		t.Fatal("legacy helper exact shared write")
+	}
+	a.assign(&ASTNode{Kind: KindStmtAssign, Children: []*ASTNode{local, lit("1")}}, newMutexState(), host, 0, nil)
+	// A newly discovered sibling storage state must honor MaxPaths.
+	a.entry = &Function{Name: "entry", Selector: "entry()", SourceFile: "/C.sol", ContractName: "C", Visibility: VisibilityExternal, AST: &ASTNode{Kind: KindDeclFunction, Children: []*ASTNode{stopped}}}
+	a.runtime.Functions = []*Function{a.entry, {Selector: "write()", Visibility: VisibilityExternal, AST: &ASTNode{Kind: KindDeclFunction, Children: []*ASTNode{{Kind: KindStmtAssign, Children: []*ASTNode{state, lit("1")}}}}}}
+	a.opts.MaxPaths = 1
+	if a.crossEntry(newMutexState(), "") != "unknown" || !a.reasons["cross-entry state budget exhausted"] {
+		t.Fatal("state budget not enforced")
+	}
+	localTuple := &ASTNode{Kind: KindExprTuple, Children: []*ASTNode{local, lit("0")}}
+	a.assign(&ASTNode{Kind: KindStmtAssign, Children: []*ASTNode{localTuple, lit("1")}}, newMutexState(), host, 0, nil)
 }

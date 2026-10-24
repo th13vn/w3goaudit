@@ -2,8 +2,8 @@
 
 The beta-dev W3GoAudit 0.8.0 uses output schema 2.0.0 and the root scan command.
 SDK and CLI compatibility are intentionally not preserved during beta.
-It pairs with official pack 3.0.1 and W3Solidity 0.2.0. This is a
-release candidate until the owner tags and publishes it.
+It pairs with official pack 3.0.1 and W3Solidity 0.2.0. The companion VSIX is
+distributed with the core GitHub release; no Marketplace publication is implied.
 
 Reentrancy guard decisions now use bounded storage-transition and callback
 proofs, not modifier names or read/write coincidence. Rebuild cached results.

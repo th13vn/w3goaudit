@@ -73,7 +73,7 @@ func TestReentrancyConstantDenominations(t *testing.T) {
 }
 
 func TestReentrancyInheritedVirtualSearch(t *testing.T) {
-	src := `pragma solidity ^0.8.28;contract Base{bool entered;function other() external{}function acquire() internal virtual{require(!entered);entered=true;}modifier guard(){acquire();_;entered=false;}function withdraw() external guard{(bool ok,)=msg.sender.call("");require(ok);}}contract Derived is Base{function unrelated() external{}}`
+	src := `pragma solidity ^0.8.28;contract Base{bool entered;function other() external{}function acquire() internal virtual{require(!entered);entered=true;}modifier guard(){acquire();_;entered=false;}function withdraw() external guard{(bool ok,)=msg.sender.call("");require(ok);}}abstract contract Middle is Base{}contract Derived is Middle{function unrelated() external{}}`
 	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Inherited.sol", Content: src}})
 	if err != nil {
 		t.Fatal(err)

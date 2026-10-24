@@ -4,13 +4,14 @@ All notable changes to w3goaudit are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/). Output changes note the `data/*.json`
 `schemaVersion`.
 
-## v0.8.0 - 2026-10-23
+## v0.8.0 - 2026-10-24
 
 Beta breaking cleanup. The result artifact schema 2.0.0 is retained, but legacy
-CLI, SDK and cache compatibility is intentionally removed. This is an unpublished
-release candidate, paired with unchanged official pack3.0.1 and W3Solidity0.2.0.
+CLI, SDK and cache compatibility is intentionally removed. This release is
+paired with unchanged official pack 3.0.1 and W3Solidity 0.2.0.
 Install both binary and VSIX and rebuild caches; template updates cannot deliver
-engine or editor changes. No new real-corpus measurement is claimed.
+engine or editor changes. Official fixtures retain 81 findings; the competitive
+regression gate retains 109 TP / 40 FP / 0 FN. No new real-corpus measurement is claimed.
 
 ### Breaking changes
 
