@@ -45,11 +45,24 @@ func TestReentrancyEffectfulPredicateIsUnknown(t *testing.T) {
 }
 
 func TestReentrancyEffectfulChecksAreUnknown(t *testing.T) {
-	for _, expr := range []string{`require(status==0&&flip());`, `bool selected=(status==0&&flip())?true:false;`} {
+	for _, expr := range []string{`bool selected=(status==0&&flip())?true:false;`} {
 		db, f, c := mutexDB(t, `function flip() internal returns(bool){status=1;return true;}modifier guard(){require(!entered);entered=true;`+expr+`_;entered=false;}`)
 		a := f.AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
 		if a.Status != "unknown" {
 			t.Fatalf("effectful check cannot be re-evaluated: %+v", a)
 		}
+	}
+}
+
+func TestReentrancyReadOnlyPredicateKeepsMutex(t *testing.T) {
+	src := `pragma solidity ^0.8.28;interface I{function balanceOf(address who) external view returns(uint);}contract C{I token;bool locked;modifier guard(){require(!locked);locked=true;_;locked=false;}function run() external guard{uint beforeBalance=token.balanceOf(address(this));(bool ok,)=msg.sender.call("");require(ok);require(token.balanceOf(address(this))>=beforeBalance);}}`
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{Path: "/Readonly.sol", Content: src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := db.GetContractByID("/Readonly.sol#C")
+	a := c.Functions[0].AnalyzeReentrancyGuard(db, c, types.ReentrancyAnalysisOptions{})
+	if a.Status != "proven" {
+		t.Fatalf("%+v", a)
 	}
 }

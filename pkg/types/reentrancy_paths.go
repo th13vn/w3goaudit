@@ -106,8 +106,10 @@ func (a *mutexAnalysis) runNode(n *ASTNode, s mutexState, fn *Function, depth in
 }
 func (a *mutexAnalysis) check(n *ASTNode, s mutexState, fn *Function, depth int, p func(mutexState) []mutexState) []mutexState {
 	if len(n.Children) > 0 && a.predicateEffects(n.Children[0]) {
-		a.unknown("effectful predicate result unavailable")
-		return nil
+		// Execute effects but do not re-evaluate their result or use it as
+		// admission evidence. Keeping all successor states overapproximates
+		// require/assert success without dropping a possible callback route.
+		return a.runSequence(n.Children, []mutexState{s}, fn, depth, p)
 	}
 	states := a.runSequence(n.Children, []mutexState{s}, fn, depth, p)
 	out := []mutexState{}
@@ -378,7 +380,7 @@ func (a *mutexAnalysis) predicateEffects(n *ASTNode) bool {
 	if n == nil {
 		return false
 	}
-	if strings.HasPrefix(n.Kind, "call.") && !(n.Kind == KindCallInternal && a.isCast(n)) {
+	if strings.HasPrefix(n.Kind, "call.") && n.Kind != KindCallLowlevelStatic && !(n.Kind == KindCallInternal && a.isCast(n)) {
 		return true
 	}
 	if n.Kind == KindStmtAssign || mutexUnaryMutation(n) {
