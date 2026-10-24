@@ -817,8 +817,10 @@ Aggregate replacement invalidates member/index evidence, address conversion
 truncates known numeric values to 160 bits, and modifier-local bindings are
 restored before outer epilogues. Unqualified modifiers follow runtime MRO.
 Sibling entry effects compose through a bounded storage-state queue; state or
-work budget loss is unknown. Effectful branch predicates are also unknown,
-because re-reading a condition after its effects does not preserve its result.
+work budget loss is unknown. Effectful branch predicates are unknown, because
+re-reading a condition after its effects does not preserve its result. For
+require/assert, effects execute but the resulting predicate is not reused as
+admission evidence; all successor states are retained conservatively.
 
 The SDK returns proven, unproven or unknown callback obligations. Unknown analysis
 in the engine records an incomplete `analysis.semantic_unsupported` diagnostic
