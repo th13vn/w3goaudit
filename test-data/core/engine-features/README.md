@@ -1,12 +1,8 @@
 # engine-features/
 
-Fixtures exercising individual WQL engine operators. Each `.sol` file pairs
-with a low-confidence template under [`../../../templates/test/`](../../../templates/test/);
-the dev-workflow smoke test is:
-
-```bash
-w3goaudit test-data/core/engine-features/ --template templates/test/
-```
+These fixtures isolate individual WQL operators. A fixture describes a test
+condition, not a detector in the official catalog. Run `go test ./pkg/engine`
+from the repository root to exercise the engine tests.
 
 | File | Operator under test | Match-vs-no-match |
 |---|---|---|
@@ -18,8 +14,7 @@ w3goaudit test-data/core/engine-features/ --template templates/test/
 
 ## Engine regression fixtures
 
-These pair with Go tests in `pkg/engine/` rather than a `templates/test/`
-template:
+The following Go tests also verify exact source identity.
 
 | Path | Guards | Driven by |
 |---|---|---|

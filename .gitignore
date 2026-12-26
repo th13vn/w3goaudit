@@ -16,10 +16,41 @@ __pycache__/
 # and is not published. Benchmark-dependent Go tests skip when it is absent.
 /scripts/
 
-# Benchmark runs are generated host artifacts. Keep only the directory marker;
-# default and named runs must never be tracked.
-benchmarks/results/*
-!benchmarks/results/.gitkeep
+# Local audit inputs, outputs and workspace state.
+/assets/
+/benchmarks/
+/review/
+/cached-review/
+agents/
+audit/
+evidence/
+exports/
+findings/
+logs/
+mainnet/
+poc/
+reports/
+results/
+scans/
+scan-history/
+scanning-history/
+work/
+*.log
+findings.json
+diagnostics.json
+REVIEW.md
+SHA256SUMS*
+AGENTS.md
+
+# Local secrets and key material.
+.env.*
+.envrc
+credentials/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Private template lanes. Never publish these local rules or fixtures:
 # candidates/ holds generic detectors under evaluation, incidents/ holds

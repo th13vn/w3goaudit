@@ -32,6 +32,8 @@ reporter, SDK, and extension.
 - AST and declaration copies are deterministic and safe to serialize.
 - Versioned fact slices return normalized deep copies. Serialized caches require
   the current cacheFormatVersion; old caches must be rebuilt.
+- The current cache format is `beta-20261223`. The database records its parser producer at build time. A reader must not
+  rewrite that version as the version bundled with the reader.
 - Cache loads require current semantic/workflow versions, per-function effects and authorization facts, exact owners/MRO/entry references and non-null declarations. Invalid caches fail before analysis.
 - Main/entry inventory is re-derived on a temporary database copy and compared, never repaired. Resolved call edges require existing exact function/modifier targets.
 - Reentrancy protection uses ordered modifier/body/helper analysis and fresh-entry replay at every callback. Modifier names and unavailable bodies never prove safety.

@@ -794,7 +794,7 @@ func TestIsAccessControlledAcceptsHardcodedAddress(t *testing.T) {
 	}
 }
 
-// TestForwardedOwnerOfIsSelfScopingNotAccessControl covers the SpiceFiNFT4626
+// TestForwardedOwnerOfIsSelfScopingNotAccessControl covers the synthetic
 // case: an entry point forwards msg.sender into an internal helper
 // (`_withdraw(msg.sender, tokenId, receiver)`), and the helper checks
 // `if (ownerOf(tokenId) != caller) revert`. `ownerOf(tokenId)` is indexed by a

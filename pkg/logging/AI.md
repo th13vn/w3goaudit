@@ -15,6 +15,10 @@ cross-talk between concurrent scans.
 - `(*Logger).Printf()` writes one newline-terminated message. Writes through a
   logger are mutex-serialized, so concurrent stages cannot interleave output.
 
+The full-report CLI writes a log even without verbose terminal output.
+Review and terminal-only profiles do not create a log file. Never log
+credentials or include private scan logs in an issue or release.
+
 ## Construction
 
 All components use option-based constructors and injected loggers. Package-global verbose APIs were removed.

@@ -65,9 +65,23 @@ func TestBuildExternalBoundariesCoversSolidityAndYulKinds(t *testing.T) {
 			t.Errorf("boundary kind %s not indexed; got=%v", kind, got)
 		}
 	}
-	create := boundaryFact(t, db, types.MakeContractID(fixtureAbs(t, externalBoundariesFixture), "ExternalBoundaryMatrix"), "createKinds(uint256)", types.KindCallCreate)
-	if create.Target.Resolution != types.BoundaryTargetResolved || create.Target.ContractID != types.MakeContractID(fixtureAbs(t, externalBoundariesFixture), "BoundaryChild") {
-		t.Fatalf("create target = %+v", create.Target)
+	abs := fixtureAbs(t, externalBoundariesFixture)
+	id := types.MakeFunctionID(abs, "ExternalBoundaryMatrix", "createKinds(uint256)")
+	var count, withValue int
+	for _, create := range db.Semantics.ExternalBoundaries {
+		if create.FunctionID != id || create.Kind != types.KindCallCreate {
+			continue
+		}
+		count++
+		if create.Value != nil {
+			withValue++
+		}
+		if create.Target.Resolution != types.BoundaryTargetResolved || create.Target.ContractID != types.MakeContractID(abs, "BoundaryChild") || create.ReentryClass != types.BoundaryReentryConstructorPossible || len(create.Limitations) == 0 {
+			t.Fatalf("unexpected creation boundary: %+v", create)
+		}
+	}
+	if count != 2 || withValue != 1 {
+		t.Fatalf("expected two creations, one with value; got %d creations and %d values", count, withValue)
 	}
 	if db.Semantics.ExternalBoundaryVersion != types.ExternalBoundaryFactsVersion {
 		t.Fatalf("facts version = %q", db.Semantics.ExternalBoundaryVersion)
@@ -282,7 +296,6 @@ func TestBuildExternalBoundariesClassifiesReentryAndLimitations(t *testing.T) {
 		{"lowLevelKinds(address,bytes)", types.KindCallLowlevelStatic, types.BoundaryReentryReadOnlyPossible},
 		{"etherKinds(address,uint256)", types.KindCallBuiltinSend, types.BoundaryReentryStipendLimited},
 		{"selfTarget(bytes)", types.KindCallExternal, types.BoundaryReentrySameContract},
-		{"createKinds(uint256)", types.KindCallCreate, types.BoundaryReentryConstructorPossible},
 	}
 	for _, tc := range cases {
 		fact := boundaryFact(t, db, contractID, tc.selector, tc.kind)
@@ -544,9 +557,7 @@ contract Uses {
 
 // A captured low-level call result is handled when it is checked directly,
 // through a local copy, by an internal helper it is passed to, later in the
-// same loop iteration, or when it is handed back to the caller. These are the
-// shapes of OpenZeppelin Address and SafeERC20, Axelar SafeTokenCall, Euler's
-// EVC and a KyberSwap-style router loop; each read as unchecked. The controls
+// same loop iteration, or when it is handed back to the caller. The controls
 // must stay unchecked: a result only logged, passed to a helper that ignores
 // it, or returned only through such a helper.
 func TestBuildExternalBoundariesFollowCapturedResultHandling(t *testing.T) {

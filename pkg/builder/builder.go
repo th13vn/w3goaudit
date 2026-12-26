@@ -35,6 +35,7 @@ func NewWithOptions(opts Options) *Builder {
 		logger = logging.Disabled()
 	}
 	db := types.NewDatabaseWithOptions(types.DatabaseOptions{Logger: logger})
+	db.ParserVersion = "solast-go/v0.1.16"
 	db.ProjectRoot = opts.ProjectRoot
 	db.ScanTarget = opts.ScanTarget
 	db.Diagnostics = append(db.Diagnostics, opts.Diagnostics...)

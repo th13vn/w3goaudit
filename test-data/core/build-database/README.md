@@ -20,7 +20,7 @@ This test suite validates the W3GoAudit database builder with focused, simple te
 
 **Expected Results:**
 - 1 Interface, 1 Library, 1 Abstract, 1 Main Contract
-- BasicToken has 4 entry points: `mint()`, `transfer()`, `balanceOf()`, `calculate()`
+- State-changing entries are distinct from read-only functions such as `balanceOf` and `calculate`.
 
 ---
 
@@ -98,12 +98,7 @@ This test suite validates the W3GoAudit database builder with focused, simple te
 ---
 
 ### 06-extract-involve.sol
-**Purpose:** Fixture for the `extract involve` / `extract inheritance` subcommands
-
-**Tests:**
-- Transitive workflow discovery from an internal helper to its entrypoints
-- `extract inheritance` accepting a main contract and rejecting a library
-- Library calls preserved across an `abstract → concrete` inheritance chain
+**Purpose:** Check the call graph and inheritance recorded in the database.
 
 **Contract shape:**
 - `Math` (library) — `clamp(v, max)`
@@ -111,10 +106,9 @@ This test suite validates the W3GoAudit database builder with focused, simple te
 - `VaultV1` (main, inherits `VaultBase`) — entries `deposit()` and `withdraw()` both call `_settle()`, which calls `_clamp()`
 
 **Expected Results:**
-- `extract involve _settle` → 2 workflows (`deposit`, `withdraw`)
-- `extract involve _clamp` → 2 workflows (transitively, via `_settle`)
-- `extract inheritance VaultV1` → succeeds
-- `extract inheritance Math` → fails (library, not deployable)
+- Both entry points reach `_settle` and transitively `_clamp`.
+- Only the concrete vault is deployable. The library and abstract base still
+  contribute declarations and call targets.
 
 ---
 
@@ -316,7 +310,7 @@ permissionless functions.
 ### Verify Results
 ```bash
 # Check statistics
-cat test-db.json | jq '.mainContracts | length'  # Should be 5-6
+cat test-db.json | jq '.mainContracts | length'
 
 # Check contract types
 cat test-db.json | jq '.contracts | to_entries[] | select(.value.kind == "interface") | .key'
@@ -325,26 +319,14 @@ cat test-db.json | jq '.contracts | to_entries[] | select(.value.kind == "interf
 cat test-db.json | jq '.contracts["path#ContractName"].functions[] | select(.visibility == "external" or .visibility == "public") | .name'
 ```
 
-### Generate Summary
+### Generate a summary
+
 ```bash
-./w3goaudit test-data/core/build-database/ --md -o build-test-summary.md
+./w3goaudit extract overview --db test-db.json --format=md -o build-test-summary.md
 ```
 
----
-
-## Expected Statistics
-
-| Metric | Expected Value |
-|--------|---------------|
-| Total Files | 16 (numbered 01 through 15, with two `10-*` fixtures) |
-| Total Contracts | ~51 |
-| Interfaces | ~9 |
-| Libraries | ~3 |
-| Main Contracts | ~15 |
-| Total Functions | ~120 |
-| Entry Functions | ~45 |
-
----
+Use the overview for current inventory counts rather than relying on fixed
+numbers as fixtures change. A summary is not a full scan report.
 
 ## Validation Checklist
 

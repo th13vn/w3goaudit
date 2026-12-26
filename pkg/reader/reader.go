@@ -387,7 +387,7 @@ func (r *Reader) loadImport(importPath string, fromFile string) (string, error) 
 	}
 
 	// Skip if empty or same as import path (couldn't resolve)
-	if resolved == "" || resolved == importPath {
+	if resolved == "" || (resolved == importPath && !filepath.IsAbs(resolved)) {
 		return "", fmt.Errorf("could not resolve import path")
 	}
 

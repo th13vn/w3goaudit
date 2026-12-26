@@ -1,6 +1,12 @@
 # Extension Output — `nav.json` + `explorer.json` + `xref.json`
 
-Every scan's result folder (see [Result Folder Layout](./usage.md#result-folder-layout))
+W3Solidity v0.2.0 loads only full reports. It requires `data/manifest.json`
+and all five paths under `files.data`: `nav`, `explorer`, `findings`, `xref`
+and `workflows`. Each document must have a numeric three-part schema version
+with major 2. A `--review` manifest uses a different file map. Its schema
+version alone does not make it an editor input.
+
+The full report (see [Result Folder Layout](./usage.md#result-folder-layout))
 writes navigation and semantic evidence files under `data/` alongside `manifest.json`,
 `database.json`, `findings.json`, `overview.json`, `diagnostics.json`, the
 Agent-facing `interactions.json`, hunter-facing `hunter.json`, and authorization
@@ -513,7 +519,7 @@ identifier/name token or the call expression. Resolved reference kinds:
 
 - **identifiers** — state vars, parameters, locals, emitted when the builder can
   pin an exact position (member/call receivers, array-index bases, assignment
-  lvalues; see `pkg/builder/AI.md`, "Identifier position backfill").
+  lvalues; see [source locations](../pkg/builder/location.go)).
 - **calls** — internal/external/self/super and library `using` calls
   (`x.toUint128()`, `Lib.foo()`) bind to the resolved function via the call graph
   (`function` / `library`).
@@ -531,35 +537,22 @@ across runs.
 
 ## Consumption model
 
-The human reports are not an editor data dependency. W3Solidity and other
-editor consumers discover only `files.data.nav`, `files.data.explorer`,
-`files.data.findings`, and `files.data.xref`. Consolidating Markdown and HTML
-therefore does not require an editor schema change. The additive
-`files.data.interactions` path is likewise optional for current editor
-consumers.
+The human reports are not an editor data dependency. The full-report loader
+reads `data/manifest.json` and requires these five paths relative to the result
+folder. It does not infer file names if a declaration is missing.
 
-All three files are plain, static JSON — no server, no long-lived process, no
-schema negotiation beyond checking `schemaVersion`. A consumer:
+| Manifest key | Editor use |
+| --- | --- |
+| `files.data.nav` | Symbols, reverse call edges and interface implementations |
+| `files.data.explorer` | Contract, storage and function trees |
+| `files.data.findings` | Vulnerability view, diagnostics and flow references |
+| `files.data.xref` | Declaration IDs and resolved reference occurrences |
+| `files.data.workflows` | Shared graphs, numbered flows, omissions and state access |
 
-1. Reads `data/manifest.json` to discover the relative paths
-   (`files.data.nav`, `files.data.explorer`, `files.data.xref`, and optionally
-   `files.data.interactions`) alongside every
-   other artifact.
-2. Loads `nav.json` once per scan to build a symbol table + reverse-call
-   index in memory (ID → `SrcRange`, ID → `[]NavCaller`).
-3. Loads `explorer.json` once per scan to populate an explorer tree keyed
-   by main-contract ID.
-4. Loads `xref.json` once per scan to build a declaration table
-   (`refId` → `SrcRange`) plus an occurrence index for go-to-definition and
-   find-references; a cursor position maps to the reference whose `range`
-   covers it.
-5. Uses `SrcRange.file` + 1-based line/col (or the byte offsets, for exact
-   substring extraction) to open the source file and jump to or highlight
-   the exact span — no re-parsing of Solidity required.
+`files.data.interactions` is additional evidence, not a replacement for any
+required path. A full rescan builds a new index. A refresh reads the saved
+files. A review packet contains source text but not the five editor documents.
 
-Because all three are regenerated on every `WriteBundle` call, re-scanning after
-an edit simply produces a fresh, self-consistent set of files; there is no
-incremental-update protocol to implement on the consumer side.
 ### Evidence and continuous scanning
 
 Workflow roots include `flowFindings`, a map from exact flow ID to indexes in the accompanying findings array. These links use the matched source range on each route. Consumers must not infer that every root-level finding appears on every branch. State-access IDs can resolve through xref declarations for source jumps.

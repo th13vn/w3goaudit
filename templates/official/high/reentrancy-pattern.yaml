@@ -26,10 +26,9 @@ query:
         # asm call. A raw call counts when it can hand control to the caller:
         # it sends ETH, its target is chosen by the caller, or its calldata
         # carries the caller's identity or input, as a token transfer to or
-        # from msg.sender does (a hook token then calls the caller back; the
-        # Lendf.Me ERC777 drain). A value-free call to a contract-held address
-        # with contract-built calldata, such as a governance-set hook or
-        # interest-rate model, gives the caller nothing to re-enter with.
+        # from msg.sender does. A hook can transfer control to the caller.
+        # A fixed target with contract-built input and no value does not
+        # establish that handoff by itself.
         - any:
             - and:
                 - block: eth_transfer

@@ -315,8 +315,7 @@ func hasNonScalarQuerySelect(raw []byte) bool {
 
 // lower converts a parsed WQL document into evaluator IR, dispatching on the
 // query's form: a single select/from/where query, an and: join, or an or:
-// union. See .vscode/specs/2026-07-17-wql-query-composition.md for the
-// composition semantics.
+// union. See the WQL syntax guide for composition semantics.
 func (t *TemplateDoc) lower() (*Template, error) {
 	q := t.Query
 	if q == nil {

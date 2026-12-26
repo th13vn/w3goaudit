@@ -170,20 +170,6 @@ w3goaudit/
 │
 ├── templates/              # WQL detection templates (embed.go embeds official/)
 │   ├── official/           # 20 curated WQL detectors, embedded as the default
-│   └── test/               # 5 WQL engine feature-exercise templates
-├── scripts/benchmark/      # Benchmark harness (local CLI; Docker for multi-tool)
-│   ├── compose.yaml        # Multi-tool comparison host entry point
-│   ├── run_benchmark.py    # CLI and sequential orchestration
-│   ├── benchmark_core.py   # Paths, indexes, process I/O, aliases, manifests
-│   ├── benchmark_adapters.py # Scanner commands + native-output normalization
-│   ├── benchmark_scoring.py  # Exact/relaxed matching and metrics
-│   ├── benchmark_reporting.py # benchmark.md rendering
-│   ├── call_chain.py       # Internal-call reachability helper
-│   ├── assert_thresholds.py # Release-quality threshold gate
-│   ├── templates/          # the competitive WQL benchmark detector ports
-│   ├── corpus/             # Active answer keys + registry
-│   ├── fixtures/           # Split benchmark-family Solidity fixtures
-│   └── results/            # Sole host output mount; generated/ignored
 ├── test-data/              # Test contracts (core/, security/)
 └── docs/                   # Documentation
     ├── workflows.md        # Internal workflow details
@@ -206,8 +192,8 @@ w3goaudit/
 - Automatic exclusion of build/test directories
 - Recursive import resolution
 - Project root detection
-- Framework identification (Foundry/Hardhat/Truffle)
-- Remapping support for dependency resolution
+- Framework identification (Foundry, Hardhat, Truffle, Brownie and Ape)
+- Read declarative local mappings and installed dependencies. See [project detection](usage.md#project-detection). The resolver does not run JavaScript configuration or install packages.
 - Solidity-aware import parsing ignores comments/string lookalikes and decodes
   valid Solidity string escapes before filesystem resolution
 - Foundry remappings honor the active `FOUNDRY_PROFILE`, optional context,
@@ -320,9 +306,8 @@ alter the scanner's official finding set.
 
 **Capabilities:**
 - Load YAML templates as **WQL** (`meta` plus `query:`) with `select`/`from`/
-  `where` or a query-level `and:`/`or:` composition. All 20 official and 5
-  feature-test templates use it; benchmark templates live in the maintainer-only
-  harness. Unknown keys at any level
+  `where` or a query-level `and:`/`or:` composition. The 20 official rules use this format.
+  Unknown keys at any level
   are rejected by the strict parser. `TemplateDoc.lower()`
   (`pkg/engine/wql.go`) compiles the document into evaluator `Rule` IR
   before matching, taint, and reachability run. Full load-time validation includes:
@@ -487,11 +472,16 @@ byte offsets.
 
 **Responsibility:** Format results and write the scan **result folder**.
 
-**Result folder** (`report.WriteBundle`, [pkg/report/bundle.go](../pkg/report/bundle.go)):
+v0.9.0 also supports [source review packets](usage.md#source-review-packet).
+They keep snapshots and a compact definition index, not a reusable database or
+editor artifacts. The CLI writes no folder with `--stdout`.
+
+**Default full report** (`report.WriteBundle`, [pkg/report/bundle.go](../pkg/report/bundle.go)):
 - `README.md`, `audit.md` — bounded landing and consolidated human audit
 - `results.sarif` — SARIF 2.1.0 (always)
 - `data/{database.json,findings.json,overview.json,diagnostics.json}` — machine-readable; the
   canonical database lives only here (reusable via `--db`)
+- `data/workflows.json`: mandatory numbered workflow records for W3Solidity.
 - `data/hunter.json` — ranked entry-point reading order projected from boundary and authorization facts
 - `data/authorization.json` — versioned authorization evidence for exact function/scope consumers
 - `data/interactions.json` — timestamp-free semantic external-boundary evidence
@@ -524,7 +514,7 @@ byte offsets.
 
 **Console:** color-coded summary header, findings grouped by severity with
 reachability traces, an unresolved-references section, and the result-folder
-location. `run.log` (written by the CLI) always captures full verbose detail.
+location. The CLI captures verbose detail in `run.log` for full reports only.
 
 **Code:** [pkg/report/](../pkg/report)
 
@@ -547,47 +537,14 @@ config and the template home that mirrors the published template pack.
   rollback-safe staged directory swap
 - Trust boundary: GitHub source zipballs are authenticated by TLS but provide
   no digest/signature for independent verification
-- `config.yml` load with built-in defaults; every key is overridable by a CLI flag
+- `config.yml` loads built-in defaults. See the [configuration reference](usage.md#configuration) for supported overrides.
 - `UpdateTemplates` powers `--update-templates`; tool self-update (`--update`)
   lives in `cmd/w3goaudit/update.go` (runs `go install …@latest`)
 
 **Template precedence:** `--template` > `~/.w3goaudit/templates/` (when populated)
 > embedded official pack.
 
-**Code:** [pkg/home/](../pkg/home)
-
----
-
-### 7. Competitive Benchmark Harness
-
-**Responsibility:** Run the reproducible competitive corpus, normalize native
-scanner output, score it against the shared answer key, and enforce W3GoAudit's
-release-quality gate.
-
-| Module | Responsibility |
-|---|---|
-| `run_benchmark.py` | CLI and sequential orchestration. |
-| `benchmark_core.py` | Paths, source indexes, process I/O, aliases, and manifests. |
-| `benchmark_adapters.py` | Scanner commands and native-output normalization. |
-| `benchmark_scoring.py` | Exact/call-chain-relaxed matching and metrics. |
-| `benchmark_reporting.py` | `benchmark.md` rendering. |
-| `call_chain.py` | Internal-call reachability helper. |
-| `assert_thresholds.py` | Release-quality threshold gate. |
-
-Scanner and corpus-case execution remains sequential so tool timings are not
-distorted by CPU, memory, compiler-cache, or disk contention. The only
-supported multi-tool host workflow remains:
-
-```bash
-docker compose -f scripts/benchmark/compose.yaml run --rm benchmark
-```
-
-Fallback Semgrep/4naly3er source attribution uses one length- and
-newline-preserving Solidity sanitizer for declaration matching and brace
-counting. Comments, quoted strings, and escapes are masked so fake declarations
-and quoted braces cannot move a finding to the wrong scope.
-
-**Code:** [scripts/benchmark/](../scripts/benchmark/)
+**Code:** [template provisioning](../pkg/home/home.go)
 
 ---
 
@@ -758,7 +715,7 @@ function _processWithdraw() internal {
 - Source and evidence accept exact identities; ambiguous queries fail closed.
 
 **Reporting**
-- One **result folder** per scan: README.md, audit.md, always-on
+- One **result folder** per full scan: README.md, audit.md, always-on
   `results.sarif` + `run.log`, unchanged `data/`, and one Markdown deep dive per
   main contract
 - Console with severity icons and reachability traces
@@ -784,10 +741,10 @@ function _processWithdraw() internal {
 
 **CLI**
 - The scan is the root command (no `scan` subcommand); build, extract, completion, version
-- Long + short forms for every scan flag
-- Folder-based output (Markdown + SARIF + JSON data/)
+- See the [CLI flag table](usage.md#flags) for short forms and long-only options
+- Full report by default. `--review` uses a new directory and `--stdout` produces no report.
 - Database caching via JSON files (reuse `data/database.json` with `--db`)
-- Verbose terminal mode; full detail always captured in `run.log`
+- Verbose terminal mode; only the full profile captures `run.log`
 - Source/cache warning parity; `--strict-imports` rejects persisted unresolved
   imports before template execution/report generation
 
@@ -903,13 +860,15 @@ go test ./pkg/...
 ```
 test-data/
 ├── security/               # Security detection fixtures (paired with templates/official/)
-│   └── 15 *.sol            # canonical matrices/regressions; no aggregate test-* copies
+│   └── authorization-runtime/ # inherited and modifier authorization controls
 │
 └── core/                   # Core pipeline / tool fixtures (not security detection)
-    ├── build-database/     # 16 parser/builder/report fixtures (01-..15-, two 10-* cases)
-    ├── engine-features/    # WQL engine operator tests (paired with templates/test/)
+    ├── build-database/     # parser/builder/report fixtures including two 10-* cases
+    ├── engine-features/    # WQL engine operator tests
     ├── extract/            # CLI `extract` demo fixture (defi-vault.sol)
-    └── identity-collision/ # same-named contracts in separate source paths
+    ├── identity-collision/ # same-named contracts in separate source paths
+    ├── semantic-hardening/ # source and cache parity for semantic facts
+    └── workflow-audit/     # numbered routes and limitations
 ```
 
 ### Running Tests
@@ -926,20 +885,7 @@ go test ./pkg/...
   --template templates/official/ \
   -o test-report/
 
-# Competitive quality gate via the local CLI (no Docker).
-go build -o /tmp/w3goaudit ./cmd/w3goaudit
-python3 scripts/benchmark/run_benchmark.py --suite competitive --tools w3goaudit \
-  --w3goaudit-bin /tmp/w3goaudit --out benchmarks/results/latest
-python3 scripts/benchmark/assert_thresholds.py benchmarks/results/latest/benchmark.json
-
-# Docker Compose only for the multi-tool comparison; the image derives and
-# verifies Go directly from go.mod.
-docker compose -f scripts/benchmark/compose.yaml run --rm benchmark
 ```
-
-The image verifies the reviewed generated-lock hash for the pinned 4naly3er
-commit before proving that its dependencies install offline from the completed
-lockfile.
 
 ---
 
@@ -977,15 +923,9 @@ lockfile.
 
 ### Memory Usage
 
-**Typical project (50 contracts, 500 functions):**
-- Database: ~10-20 MB
-- AST trees: ~5-10 MB
-- Call graph: ~1-2 MB
-- **Total: ~20-30 MB**
-
-**Large project (500 contracts, 5000 functions):**
-- Database: ~100-200 MB
-- **Total: ~200-300 MB**
+Memory use depends on source size, graph structure and the number of stored
+routes. Compare the same input and rules when measuring the writer. Review mode
+omits full report generation but still runs the analysis and builds a database.
 
 ### Optimization Opportunities
 
@@ -1003,7 +943,7 @@ Run govulncheck against the toolchain used for the release binary.
 
 ### Direct Dependencies
 
-- **solast-go** — Solidity AST parser
+- **solast-go**: the hand-written Solidity AST parser pinned in `go.mod`
   - https://github.com/th13vn/solast-go
   - Used for parsing Solidity source into AST
 
@@ -1035,5 +975,5 @@ MIT License
 - [Workflows](./workflows.md) - Detailed internal workflows
 - [Usage Guide](./usage.md) - CLI and SDK usage
 - [WQL Syntax](./wql-syntax.md) - WQL template language reference
-- [Extension Output](./extension-output.md) - `data/nav.json` + `data/explorer.json` schema
+- [Extension output](./extension-output.md): manifest and five required editor documents
 - [README](../README.md) - Quick start guide

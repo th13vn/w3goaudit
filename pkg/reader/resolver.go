@@ -19,8 +19,9 @@ type Remapping struct {
 // In a monorepo the scan root (e.g. a git root) contains several of these, each
 // with its own foundry.toml/remappings.txt and its own lib/.
 type subProject struct {
-	Root       string
-	Remappings []Remapping
+	Root         string
+	Remappings   []Remapping
+	LibraryRoots []string
 }
 
 // Resolver handles import resolution and remapping.
@@ -37,7 +38,8 @@ type Resolver struct {
 	logger      *logging.Logger
 
 	// subCache memoizes per-sub-project remappings keyed by the sub-project root.
-	subCache map[string]*subProject
+	subCache     map[string]*subProject
+	libraryRoots []string
 }
 
 func newResolver(projectRoot string, loggers ...*logging.Logger) *Resolver {
@@ -71,86 +73,52 @@ func (r *Resolver) logf(format string, args ...any) {
 
 // loadRemappings loads remappings for the top-level project root.
 func (r *Resolver) loadRemappings() {
-	r.Remappings = append(r.Remappings, loadRemappingsFor(r.ProjectRoot, r.Framework, r.logf)...)
+	project := r.loadSubProject(r.ProjectRoot)
+	r.Remappings = append(r.Remappings, project.Remappings...)
+	r.libraryRoots = project.LibraryRoots
 	r.logf("Loaded %d remappings for root %s (framework: %v)", len(r.Remappings), r.ProjectRoot, r.Framework)
 }
 
-// loadRemappingsFor gathers all remappings that apply within a single project
-// root: remappings.txt entries, foundry.toml `remappings = [...]` entries, and
-// framework-derived defaults (forge-std, lib/*, node_modules/@openzeppelin).
-// Targets are kept as written (often relative to root); Resolve joins them
-// against the owning root.
-func loadRemappingsFor(root string, framework Framework, logf func(string, ...any)) []Remapping {
+// loadRemappingsFor reads declarative configuration only. Convention-based
+// paths are considered after explicit and compiler-derived remappings.
+func loadRemappingsFor(root string, config foundryTomlConfig, logf func(string, ...any)) []Remapping {
 	var out []Remapping
-
-	// remappings.txt (Foundry style)
-	remappingsPath := filepath.Join(root, "remappings.txt")
-	if remappings, err := parseRemappingsFile(remappingsPath); err == nil {
-		logf("  Loaded %d remappings from %s", len(remappings), remappingsPath)
-		out = append(out, remappings...)
-	} else if !os.IsNotExist(err) {
-		logf("  Could not parse remappings from %s: %v", remappingsPath, err)
+	path := filepath.Join(root, "remappings.txt")
+	if hasRegularConfig(root, "remappings.txt") {
+		if remappings, err := parseRemappingsFile(path); err == nil {
+			out = append(out, remappings...)
+		} else {
+			logf("  Could not parse %s: %v", path, err)
+		}
 	}
-
-	// foundry.toml `remappings = [...]` array (used when auto_detect_remappings
-	// is off and there is no remappings.txt — common in modern Foundry repos).
-	foundryToml := filepath.Join(root, "foundry.toml")
-	if remappings, err := parseFoundryTomlRemappings(foundryToml); err == nil && len(remappings) > 0 {
-		logf("  Loaded %d remappings from %s", len(remappings), foundryToml)
-		out = append(out, remappings...)
-	} else if err != nil && !os.IsNotExist(err) {
-		logf("  Could not parse remappings from %s: %v", foundryToml, err)
-	}
-
-	// Framework-derived defaults.
-	out = append(out, defaultRemappings(root, framework)...)
+	out = append(out, remappingsFromSpecs(activeFoundryRemappingSpecs(config))...)
+	out = append(out, loadYAMLRemappings(root, logf)...)
+	out = append(out, loadCompilerRemappings(root, logf)...)
 	return out
 }
 
-// defaultRemappings returns framework-specific default remappings rooted at root.
-func defaultRemappings(root string, framework Framework) []Remapping {
-	var out []Remapping
-	switch framework {
-	case FrameworkFoundry:
-		// Add forge-std if lib/forge-std exists
-		forgeStd := filepath.Join(root, "lib", "forge-std", "src")
-		if _, err := os.Stat(forgeStd); err == nil {
-			out = append(out, Remapping{From: "forge-std/", To: forgeStd + "/"})
-		}
-
-		// Add lib/* remappings
-		libDir := filepath.Join(root, "lib")
-		if entries, err := os.ReadDir(libDir); err == nil {
-			for _, entry := range entries {
-				if entry.IsDir() {
-					name := entry.Name()
-					srcPath := filepath.Join(libDir, name, "src")
-					if _, err := os.Stat(srcPath); err == nil {
-						out = append(out, Remapping{From: name + "/", To: srcPath + "/"})
-					}
-				}
-			}
-		}
-
-	case FrameworkHardhat:
-		// Add @openzeppelin if node_modules/@openzeppelin exists
-		ozPath := filepath.Join(root, "node_modules", "@openzeppelin", "contracts")
-		if _, err := os.Stat(ozPath); err == nil {
-			out = append(out, Remapping{From: "@openzeppelin/contracts/", To: ozPath + "/"})
-		}
+func detectedLibraryRoots(config foundryTomlConfig) []string {
+	libs := activeFoundryStrings(config, config.Libs, func(p foundryTomlProfile) *[]string { return p.Libs })
+	if libs == nil {
+		return []string{"lib"}
 	}
-	return out
+	return libs
 }
 
-// hasProjectConfig reports whether dir looks like a Foundry/Hardhat/Truffle
-// project root (carries a config file that defines source/remapping layout).
+func (r *Resolver) loadSubProject(root string) *subProject {
+	path := filepath.Join(root, "foundry.toml")
+	config, err := readFoundryToml(path)
+	if err != nil && !os.IsNotExist(err) {
+		r.logf("  Could not parse %s: %v", path, err)
+		config = foundryTomlConfig{}
+	}
+	return &subProject{Root: root, Remappings: loadRemappingsFor(root, config, r.logf), LibraryRoots: detectedLibraryRoots(config)}
+}
+
+// hasProjectConfig reports whether dir carries a declarative Solidity config
+// or a framework marker. It never executes the framework config.
 func hasProjectConfig(dir string) bool {
-	for _, marker := range []string{"foundry.toml", "remappings.txt", "hardhat.config.js", "hardhat.config.ts", "truffle-config.js"} {
-		if _, err := os.Stat(filepath.Join(dir, marker)); err == nil {
-			return true
-		}
-	}
-	return false
+	return hasRegularConfig(dir, solidityProjectConfigs...) || hasRegularConfig(dir, compilerConfigFiles...)
 }
 
 // findSubRoot walks up from fromFile to the nearest enclosing project root,
@@ -239,12 +207,12 @@ func pathWithinRoot(root, candidate string) bool {
 func (r *Resolver) subProjectFor(fromFile string) *subProject {
 	root := r.findSubRoot(fromFile)
 	if root == r.ProjectRoot {
-		return &subProject{Root: r.ProjectRoot, Remappings: r.Remappings}
+		return &subProject{Root: r.ProjectRoot, Remappings: r.Remappings, LibraryRoots: r.libraryRoots}
 	}
 	if sp, ok := r.subCache[root]; ok {
 		return sp
 	}
-	sp := &subProject{Root: root, Remappings: loadRemappingsFor(root, DetectFramework(root), r.logf)}
+	sp := r.loadSubProject(root)
 	r.logf("Discovered sub-project %s with %d remappings", root, len(sp.Remappings))
 	r.subCache[root] = sp
 	return sp
@@ -254,18 +222,13 @@ func (r *Resolver) subProjectFor(fromFile string) *subProject {
 func (r *Resolver) Resolve(importPath string, fromFile string) (string, error) {
 	r.logf("Resolving import: '%s' from file: %s", importPath, fromFile)
 
-	// Handle relative imports (independent of any project root).
+	// Relative imports are resolved from the importing file.
 	if strings.HasPrefix(importPath, "./") || strings.HasPrefix(importPath, "../") {
-		baseDir := filepath.Dir(fromFile)
-		resolved := filepath.Join(baseDir, importPath)
-		absPath, err := filepath.Abs(resolved)
-		r.logf("  → Relative import resolved to: %s", absPath)
-		if _, statErr := os.Stat(absPath); statErr == nil {
-			r.logf("  ✓ File exists")
-		} else {
-			r.logf("  ✗ File NOT found")
+		candidate := filepath.Join(filepath.Dir(fromFile), filepath.FromSlash(importPath))
+		if isRegularFile(candidate) && withinRoot(r.ProjectRoot, candidate) {
+			return filepath.Abs(candidate)
 		}
-		return absPath, err
+		return "", nil
 	}
 
 	// Resolve against the sub-project that owns fromFile so that per-package
@@ -273,8 +236,43 @@ func (r *Resolver) Resolve(importPath string, fromFile string) (string, error) {
 	sub := r.subProjectFor(fromFile)
 	r.logf("  Sub-project root: %s (%d remappings)", sub.Root, len(sub.Remappings))
 
-	// Context specificity takes precedence over import-prefix specificity;
-	// declaration order breaks exact ties without mutating configured mappings.
+	if candidate := r.resolveRemapping(sub, importPath, fromFile); candidate != "" {
+		return candidate, nil
+	}
+	// Absolute source-unit names can match an earlier explicit remapping.
+	if filepath.IsAbs(importPath) {
+		if isRegularFile(importPath) && withinRoot(sub.Root, importPath) {
+			return filepath.Abs(importPath)
+		}
+		return "", nil
+	}
+	if candidate := r.resolveNPM(importPath, fromFile); candidate != "" {
+		return filepath.Abs(candidate)
+	}
+	if candidate := resolveLibrary(sub, importPath); candidate != "" {
+		return filepath.Abs(candidate)
+	}
+	if candidate := filepath.Join(sub.Root, importPath); isRegularFile(candidate) && withinRoot(sub.Root, candidate) {
+		return filepath.Abs(candidate)
+	}
+	if candidate, ok := resolveByConvention(sub.Root, importPath); ok {
+		r.logf("  Resolved via conventional-layout heuristic: %s", candidate)
+		return filepath.Abs(candidate)
+	}
+	if candidate, ok := r.resolveBySuffixMatch(sub.Root, importPath); ok {
+		r.logf("  Resolved via suffix-match heuristic: %s", candidate)
+		return filepath.Abs(candidate)
+	}
+	r.logf("  Import not resolved: %s", importPath)
+	return importPath, nil
+}
+
+func (r *Resolver) resolveRemapping(sub *subProject, importPath, fromFile string) string {
+	// Context specificity outranks import-prefix specificity; declaration
+	// order breaks exact ties without mutating configured mappings.
+	if len(sub.Remappings) == 0 {
+		return ""
+	}
 	matchingRemappings := applicableRemappings(sub.Remappings, sub.Root, fromFile, importPath)
 	for i, remap := range matchingRemappings {
 		r.logf("  Trying remapping [%d]: context '%s', '%s' → '%s'", i, remap.Context, remap.From, remap.To)
@@ -288,56 +286,66 @@ func (r *Resolver) Resolve(importPath string, fromFile string) (string, error) {
 			continue
 		}
 		r.logf("  → Remapped to: %s", absPath)
-		if info, statErr := os.Stat(absPath); statErr == nil && info.Mode().IsRegular() {
+		if info, statErr := os.Stat(absPath); statErr == nil && info.Mode().IsRegular() && withinRoot(sub.Root, absPath) {
 			r.logf("  ✓ Regular file exists - using this remapping")
-			return absPath, nil
+			return absPath
 		} else if statErr != nil {
 			r.logf("  ✗ File NOT found: %v", statErr)
 		} else {
-			r.logf("  ✗ Candidate is not a regular file")
+			r.logf("  ✗ Candidate is not a regular in-project file")
 		}
 	}
 
-	// Try node_modules
-	nodeModulesPath := filepath.Join(sub.Root, "node_modules", importPath)
-	r.logf("  Trying node_modules: %s", nodeModulesPath)
-	if info, err := os.Stat(nodeModulesPath); err == nil && info.Mode().IsRegular() {
-		r.logf("  ✓ Found in node_modules")
-		return filepath.Abs(nodeModulesPath)
-	}
+	return ""
+}
 
-	// Try lib directory (Foundry)
-	libPath := filepath.Join(sub.Root, "lib", importPath)
-	r.logf("  Trying lib directory: %s", libPath)
-	if info, err := os.Stat(libPath); err == nil && info.Mode().IsRegular() {
-		r.logf("  ✓ Found in lib")
-		return filepath.Abs(libPath)
+// resolveNPM picks the closest installed copy, including hoisted packages,
+// without walking above the selected project or following external symlinks.
+func (r *Resolver) resolveNPM(importPath, fromFile string) string {
+	root, err := canonicalBoundaryPath(r.ProjectRoot)
+	if err != nil {
+		return ""
 	}
+	dir, err := canonicalBoundaryPath(filepath.Dir(fromFile))
+	if err != nil || !pathWithinRoot(root, dir) {
+		return ""
+	}
+	for dirPath := filepath.Dir(fromFile); pathWithinRoot(root, dir); dirPath = filepath.Dir(dirPath) {
+		candidate := filepath.Join(dirPath, "node_modules", importPath)
+		if isRegularFile(candidate) && withinRoot(root, candidate) {
+			return candidate
+		}
+		if dir == root || filepath.Dir(dir) == dir || filepath.Dir(dirPath) == dirPath {
+			return ""
+		}
+		dir = filepath.Dir(dir)
+	}
+	return ""
+}
 
-	// Try relative to the sub-project root
-	rootPath := filepath.Join(sub.Root, importPath)
-	r.logf("  Trying project root: %s", rootPath)
-	if info, err := os.Stat(rootPath); err == nil && info.Mode().IsRegular() {
-		r.logf("  ✓ Found in project root")
-		return filepath.Abs(rootPath)
+func resolveLibrary(sub *subProject, importPath string) string {
+	pkg, tail, hasTail := strings.Cut(importPath, "/")
+	libs := sub.LibraryRoots
+	if libs == nil {
+		libs = []string{"lib"}
 	}
-
-	// Fallback heuristics (last resort). These accept only an existing regular
-	// file contained within the sub-project, so they cannot invent a path or
-	// escape the scan tree; on failure resolution still returns the import
-	// unchanged and the unresolved-import diagnostic is recorded downstream.
-	if candidate, ok := resolveByConvention(sub.Root, importPath); ok {
-		r.logf("  ✓ Resolved via conventional-layout heuristic: %s", candidate)
-		return filepath.Abs(candidate)
+	for _, lib := range libs {
+		if filepath.IsAbs(lib) {
+			continue
+		}
+		root := filepath.Join(sub.Root, lib)
+		if hasTail {
+			candidate := filepath.Join(root, pkg, "src", tail)
+			if isRegularFile(candidate) && withinRoot(sub.Root, candidate) {
+				return candidate
+			}
+		}
+		candidate := filepath.Join(root, importPath)
+		if isRegularFile(candidate) && withinRoot(sub.Root, candidate) {
+			return candidate
+		}
 	}
-	if candidate, ok := r.resolveBySuffixMatch(sub.Root, importPath); ok {
-		r.logf("  ✓ Resolved via suffix-match heuristic: %s", candidate)
-		return filepath.Abs(candidate)
-	}
-
-	// Return as-is if nothing found
-	r.logf("  ✗ Import NOT resolved, returning as-is: %s", importPath)
-	return importPath, nil
+	return ""
 }
 
 // AddRemapping adds a custom remapping

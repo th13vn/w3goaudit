@@ -1,84 +1,83 @@
-# w3goaudit project map
+# w3goaudit
+Go CLI and SDK for static analysis of Solidity. It builds a deterministic contract database, runs WQL
+templates, and writes findings plus evidence for humans and editor tools. A change is done when focused
+tests cover the new behavior, the gates below pass, the touched package AI.md and canonical docs are
+updated, and the root `w3goaudit` binary is rebuilt (it is gitignored, so it is never committed).
 
-## Purpose
+## Distribution boundaries
 
-w3goaudit is a Go CLI and SDK for static analysis of Solidity projects. It reads Solidity sources, builds a deterministic contract database, executes WQL templates, and writes findings plus evidence for humans and editor tools.
+- The version in `cmd/w3goaudit/root.go` is the release version. v0.8.1 and v0.8.2 were never published; their changes ship in v0.9.0.
+- Only `templates/official/` ships as rules. It is a copy of `official/` in w3goaudit-templates and must match its published main byte for byte. Push the pack first, then the core.
+- Never include non-official rules, private targets, generated reports, execution logs or workspace records in a release. Check history and file contents, not just extensions.
+- The optional benchmark harness is maintained separately. A source checkout can run unit tests without it.
 
-## Pipeline
+## Run and verify
+- Run: `./w3goaudit <path>`
+- Verify: `gofmt`, `go mod tidy -diff`, `go test -count=1 ./...`, `go test -race -count=1 ./...`,
+  `go test -shuffle=on -count=3 ./...`, `go vet ./...`, `staticcheck ./...`,
+  `test -z "$(gocyclo -over 35 cmd pkg)"`, `go build -trimpath -o w3goaudit ./cmd/w3goaudit`, `./w3goaudit --version`.
+- Release or report changes also need the official fixture scan and the separate maintainer-local quality gate (`CONTRIBUTING.md`).
 
-Reader -> Builder -> Database -> Engine -> Report
+## Invariants
+- Core v0.9.0 uses the rule definitions of official pack v3.0.1 and W3Solidity v0.2.0. Output schema stays 2.0.0,
+  because W3Solidity accepts schema major 2 only. Beta CLI/SDK compatibility is not retained.
+- Database `cacheFormatVersion` is `beta-20261223`. Old or incomplete caches are rejected and must be rebuilt,
+  because reinterpreting them could silently reduce detector coverage (`docs/upgrade-0.8.md`).
+- The root command is the scan: `w3goaudit <path>`. There is no scan subcommand.
+- Use the Go version declared in `go.mod` and do not copy it into scripts or docs, because `go.mod` declares the Go security floor.
+- `Function.Selector` is canonical text such as `transfer(address,uint256)`; `Function.Signature` is the four-byte Keccak value.
+- Source columns are one-based Unicode code points and byte offsets are zero-based UTF-8 ranges. Both ends are
+  half-open and neither is an LSP position, because SARIF declares `columnKind: unicodeCodePoints` and
+  W3Solidity does its own conversion to editor positions.
+- Exact contract identity is `absPath#Contract`, and function identity includes the canonical selector. Duplicate
+  names are never resolved by map order, because scan output must be deterministic. Ambiguous queries fail with
+  sorted candidates.
+- Keep source/cache parity, deterministic ordering, and exact identities in every change.
+- Parse loss is loud: `parse.recovered` and `parse.skipped` appear on stderr and in report output, and
+  `--strict-parse` fails before report generation. Parse loss removes declarations from every detector, so a
+  confident finding count could otherwise hide a file the analyzer never read.
+- Output cannot overlap the selected source scope, including symlink aliases. Reports render into a sibling stage
+  and publish with a rollback backup, so a write failure keeps the previous report generation. Managed paths are
+  created exclusively inside that stage.
+- WQL is canonical select/from/where, or one-level and/or composition. Unknown keys, merge keys, malformed required
+  values, and unsupported aliases fail closed, and template loading is fail-closed unless lenient loading is
+  explicitly enabled, because a typo would otherwise produce a silent zero-finding scan.
+- The scanner has no model transport, credentials, AI callback, or model-generated verdict. It emits deterministic
+  evidence for external consumers, which must not change official scan results.
+- A normal scan writes `README.md`, `audit.md`, `results.sarif`, `run.log`, data JSON, and one Markdown deep dive
+  per main contract. `--html` adds `audit.html`.
+- `--review` requires a fresh output directory and never replaces an existing
+  report. It shares findings and diagnostics with full output, and writes one
+  copy of each analyzed source, not a cache or an editor report.
+- Versioned fact surfaces include authorization, transaction context, and external boundaries
+  (`docs/extension-output.md`, `docs/internals.md`).
+- Workflow audit facts are versioned and include numbered per-function flow pages with conditions, steps, and
+  observed state reads/writes. Runtime coverage is still limited. Human call graphs stay in Markdown/HTML, and AI and
+  extension consumers use structured workflow records, because W3Solidity does not parse Markdown or Mermaid.
+- Workflows bind direct scalar calls/returns and expand zero/one loop iterations, Yul branches, and source-unit
+  functions. Bounded routes are structural evidence, not an exhaustive EVM feasibility proof. Evidence joins
+  external boundaries by exact source spans.
+- CI baseline comparisons record rule, filter, source-scope, and version provenance. Coverage regression or missing
+  metadata cannot imply a resolved finding.
+- Contract function sequences follow exact resolved internal helpers. Contract joins do not prove guard dominance,
+  same-pool identity, or economic exploitability.
+- Mutex suppression requires bounded exact-storage admission replay at every modeled callback in the entry/runtime
+  context, because unknown effects or limits never prove safety. The labeled mutex release matrix and EVM controls
+  live in `test-data/core/semantic-hardening/mutex/`.
+- Builder call graphs resolve exact storage-struct `using` library receivers through mappings, arrays, nested struct
+  members, and direct internal `struct storage` returns, keeping library function IDs through JSON caches.
+  Ambiguous imports, external helpers, and dynamic roots stay unresolved.
 
-- reader discovers sources, project roots, imports, remappings, and git data.
-- builder parses sources and builds AST, inheritance, call graph, effects, type, authorization, transaction-context, and external-boundary facts.
-- types owns the serialized database and stable identities.
-- engine validates and executes canonical WQL templates.
-- report writes Markdown, HTML, SARIF, JSON artifacts, and contract deep dives.
-- cmd/w3goaudit composes the pipeline and exposes the CLI.
-
-## Package map
-
-| Path | Responsibility | Guide |
-|---|---|---|
-| cmd/w3goaudit/ | CLI, scan/build/extract commands, output safety | cmd/w3goaudit/AI.md |
-| pkg/reader/ | Source discovery and import resolution | pkg/reader/AI.md |
-| pkg/logging/ | Scan-local serialized logging | pkg/logging/AI.md |
-| pkg/builder/ | Database construction and semantic facts | pkg/builder/AI.md |
-| pkg/types/ | Database, AST, identities, and fact schemas | pkg/types/AI.md |
-| pkg/engine/ | WQL loading, validation, matching, findings | pkg/engine/AI.md |
-| pkg/report/ | Result folders, JSON, Markdown, HTML, SARIF | pkg/report/AI.md |
-| pkg/home/ | User config and template home | pkg/home/AI.md |
-| templates/ | Embedded official WQL detector pack | templates/AI.md |
-| test-data/ | Security and core fixtures | test-data/README.md |
-| scripts/benchmark/ | Maintainer-local benchmark harness; ignored in fresh clones | scripts/benchmark/README.md |
-| scripts/solodit-etl/ | Standalone ingestion and publishing service | scripts/solodit-etl/AI.md |
-
-## Current invariants
-
-- Core v0.8.0 pairs with unchanged official pack v3.0.1 and W3Solidity v0.2.0. Output schema remains 2.0.0; beta CLI/SDK compatibility is not retained. Database cacheFormatVersion is beta-20261022. Private candidate and incident lanes are ignored, not embedded, and excluded from published history and release archives.
-
-- The root command is the scan: w3goaudit path. There is no scan subcommand.
-- Use the Go version declared in go.mod. Do not duplicate it in scripts or docs.
-- Function.Selector is canonical text such as transfer(address,uint256); Function.Signature is the four-byte Keccak value.
-- Source columns are one-based Unicode code points. Byte offsets are zero-based UTF-8 ranges. Both end positions are half-open and neither is an LSP position.
-- Exact contract identity is absPath#Contract; function identity includes the canonical selector. Never resolve duplicate names by map order.
-- Parse loss is loud. parse.recovered and parse.skipped diagnostics appear in stderr and report output. --strict-parse fails before report generation.
-- Output cannot overlap the selected source scope, including symlink aliases. Reports render into a sibling stage before publishing with a rollback backup; managed paths are created exclusively inside that stage.
-- WQL is canonical select/from/where, or one-level and/or composition. Unknown keys, merge keys, malformed required values, and unsupported aliases fail closed.
-- Template loading is fail-closed unless lenient loading is explicitly enabled.
-- The scanner has no model transport, credentials, AI callback, or AI review artifact. It emits deterministic evidence for external consumers.
-- A normal scan writes README.md, audit.md, results.sarif, run.log, data JSON, and one Markdown deep dive per main contract. --html adds audit.html.
-- Versioned fact surfaces include authorization, transaction context, and external boundaries. See docs/extension-output.md and docs/internals.md.
-- Workflow audit facts are versioned and include numbered per-function flow pages with conditions, steps and observed state reads/writes. Current runtime coverage remains limited. Human call graphs stay in Markdown/HTML; AI and extension consumers use structured workflow records.
-- Workflows bind direct scalar calls/returns and expand zero/one loop iterations, Yul branches and source-unit functions. Bounded routes are structural evidence, not an exhaustive EVM feasibility proof. Evidence joins external boundaries by exact source spans.
-- CI baseline comparisons record rule/filter/source-scope/version provenance. Coverage regression or missing metadata cannot imply a resolved finding.
-- Contract function sequences follow exact resolved internal helpers. Contract joins do not prove guard dominance, same-pool identity or economic exploitability.
-- Mutex suppression requires bounded exact-storage admission replay at every modeled callback in the entry/runtime context. Unknown effects or limits never prove safety. The labeled mutex release matrix and EVM controls live in test-data/core/semantic-hardening/mutex/.
-- Builder call graphs resolve exact storage-struct `using` library receivers through mappings, arrays, nested struct members and direct internal `struct storage` returns, preserving library function IDs through JSON caches. Ambiguous imports, external helpers and dynamic roots remain unresolved.
-
-## Documentation map
-
-- README.md: quick start and command overview.
-- docs/usage.md: complete CLI usage, flags, artifacts, and troubleshooting.
-- docs/workflows.md: scan/build/report pipeline.
-- docs/project-overview.md: architecture and design decisions.
-- docs/internals.md: implementation and precision details.
-- docs/sdk.md: Go SDK/API reference.
-- docs/wql-syntax.md: WQL authoring reference.
-- docs/extension-output.md: editor-facing JSON artifacts.
-
-Historical design and research records live under .vscode/specs/, .vscode/plans/, and .vscode/reports/. The active handoff is .vscode/.ai/STATUS.md; the append-only work log is .vscode/.ai/JOURNAL.md.
-
-## Change checklist
-
-1. Read the relevant package AI.md and canonical user-facing guide.
-2. Add or update focused tests before changing behavior.
-3. Update every touched package guide and relevant canonical docs.
-4. Preserve source/cache parity, deterministic ordering, and exact identities.
-5. Run the focused test, then the full gates below.
-6. Rebuild the root w3goaudit binary after verification. Do not commit it.
-
-## Verification
-
-Run gofmt, go mod tidy -diff, go test -count=1 ./..., go test -race -count=1 ./..., go test -shuffle=on -count=3 ./..., go vet ./..., staticcheck ./..., test -z "$(gocyclo -over 35 cmd pkg)", go build -trimpath -o w3goaudit ./cmd/w3goaudit, and ./w3goaudit --version.
-
-For release or report changes, also run the official fixture scan and the maintainer-local competitive gate described in docs/usage.md.
+## Read when
+Use these maintained references for changes to the scanner.
+| When you need | Read |
+|---|---|
+| Quick start and command overview | `README.md` |
+| CLI usage, artifacts, troubleshooting, and release gates | `docs/usage.md` |
+| Scan/build/report pipeline | `docs/workflows.md` |
+| Architecture and design decisions | `docs/project-overview.md` |
+| Implementation and precision details | `docs/internals.md` |
+| Go SDK/API reference | `docs/sdk.md` |
+| WQL authoring | `docs/wql-syntax.md` |
+| Editor-facing JSON artifacts | `docs/extension-output.md` |
+| Security and core fixtures | `test-data/README.md` |

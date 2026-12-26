@@ -1428,7 +1428,7 @@ func (e *Engine) collectExpressionTaints(node *types.ASTNode, env map[string][]s
 	// chain, not from the key or index expression. Choosing a mapping key does not
 	// make you the author of the stored value: `proxyPaths_[userIdx]` is
 	// governance-controlled state even though the caller picked the slot, which is
-	// the standard proxy-dispatch idiom (CrocSwapDex, Curve, OZ UUPS). Unioning the
+	// a common proxy-dispatch idiom. Unioning the
 	// index's taint in made every such dispatch look attacker-controlled.
 	//
 	// The base is still followed, so the documented `from[i]` behavior holds: when
@@ -3189,11 +3189,8 @@ func expressionParentAllowsBoundProof(parent, pathChild *types.ASTNode) bool {
 		// evaluation order is unspecified — and that is exactly what
 		// expressionSiblingsAreEffectFree still enforces.
 		//
-		// Rejecting call ancestors outright made the canonical guarded subtraction
-		// a finding: `require(a >= b); unchecked { f(..., a - b); }` is OpenZeppelin
-		// ERC20._spendAllowance, ERC20.decreaseAllowance, and
-		// SafeERC20.safeDecreaseAllowance. Nine of 21 unchecked-arithmetic findings
-		// in a real scan were inside OpenZeppelin itself for this reason.
+		// The enclosing call runs after its arguments. Sibling expressions
+		// still need checking because argument evaluation order can vary.
 		if types.IsAnyCall(parent.Kind) {
 			return expressionSiblingsAreEffectFree(parent, idx)
 		}

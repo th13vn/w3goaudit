@@ -38,7 +38,7 @@ func LoadBaselineDocument(path string) (*BaselineDocument, error) {
 }
 func CompareFindingBaseline(current []*engine.Finding, p *ScanProvenance, old *BaselineDocument) *BaselineComparison {
 	result := &BaselineComparison{Comparable: true, Reasons: []string{}, New: []string{}, Unchanged: []string{}, Resolved: []string{}, Unverified: []string{}}
-	if old == nil || old.Provenance == nil || p == nil || p.IdentityVersion == "" {
+	if old == nil || old.Provenance == nil || p == nil || p.IdentityVersion == "" || p.ParserVersion == "" || old.Provenance.ParserVersion == "" {
 		result.Reasons = append(result.Reasons, "provenance unavailable")
 	} else {
 		previous := old.Provenance

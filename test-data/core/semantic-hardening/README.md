@@ -5,7 +5,7 @@ semantic analyzer in `pkg/engine`. Future stages place focused Solidity cases
 here for access-path construction, exact value provenance, control-state
 merges, operation ordering, and CFG-sensitive behavior.
 
-`mutex/` contains the labeled24-case reentrancy release matrix and executable
+`mutex/` contains the 33 labeled reentrancy controls and executable
 Forge attacker controls. Go tests validate exact guard evidence and source/cache
 parity without Forge. Run the EVM controls separately with `forge test --root
 test-data/core/semantic-hardening/mutex --out <temp>/out --cache-path <temp>/cache`.
@@ -28,7 +28,11 @@ postorder, malformed legacy facts and nested tuple consumers, Solidity numeric
 units, path ownership, terminal classification, and deterministic unsupported
 diagnostics.
 
-Fixtures here must not introduce new serialized semantic-engine or report
-fields unless a separate approved change explicitly requires them. Task 2 adds
-only durable AST attributes, exact RefIDs, and the shared unsupported-analysis
-diagnostic code while keeping schema 2.0.0.
+Changes to these fixtures must preserve existing schema-2 consumers. A new
+serialized fact or field requires a separate review of the data contract.
+
+## Choosing an output
+
+Use the default full report for boundary and workflow documents. A review
+packet provides source snapshots and resolved links, not a copy of all semantic
+facts. Rebuild the database from source when testing a different parser.

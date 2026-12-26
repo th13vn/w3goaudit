@@ -516,16 +516,8 @@ func (e *Engine) executeQuery(tmpl *Template) []*Finding {
 
 // dedupeReachedSites collapses repeat reports of one dangerous source site.
 //
-// Entry-point and function scopes visit every scope item independently, so a
-// dangerous statement inside a shared internal helper was reported once per entry
-// function that reaches it. A router with six `removeLiquidity*` variants over one
-// helper produced six findings for one line; across a real 470-file scan this was
-// 20 of 92 findings (22%), all of them re-reports of a site already listed.
-//
-// The defect is one defect, so it is reported once, anchored at the site. The other
-// reaching entry points are not discarded — they move into
-// `Context["additionalEntryPoints"]`, which is what an auditor actually needs
-// ("this one line is reachable from these six externally-callable functions").
+// A shared helper can be reachable from several entry points. Report the
+// site once and retain the other paths in Context["additionalEntryPoints"].
 //
 // Only findings with a precise identity (exact file plus span) are collapsed;
 // location-less findings are all retained, matching the union-dedup rule in
@@ -1194,13 +1186,8 @@ func (e *Engine) buildLocation(trace *matchTrace, verifierFn *types.Function, ve
 	if trace != nil && trace.Primary != nil && trace.Primary.StartLine > 0 {
 		loc.Line = trace.Primary.StartLine
 		applyNodeSpan(&loc, trace.Primary)
-		// The file must follow the line. For a match inside an inlined callee the
-		// primary node lives in the callee's file, and reporting it against the
-		// ENTRY function's file produced a location that does not exist: real scans
-		// pointed at line 185 of a 112-line OpenZeppelin UUPSUpgradeable.sol because
-		// the delegatecall is really in AddressUpgradeable.sol. Function and Contract
-		// The file follows the primary node so the pair is coherent and the
-		// finding can be opened. buildContractLocation already did this.
+		// Use the source of the primary node. An inlined helper may live in a
+		// different file from its entry point.
 		if primaryFile := e.primaryNodeFile(trace); primaryFile != "" {
 			loc.File = primaryFile
 		}

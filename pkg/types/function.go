@@ -565,9 +565,7 @@ func (a *accessControlAnalysis) bodyControlledWithParams(identity string, f *Fun
 			// A modifier IS applied here but its declaration is not reachable — the
 			// declaring base is missing from the exact MRO, usually because an import
 			// did not resolve. The analyzer has no information about this gate, so it
-			// must not conclude "unprotected": Axelar's
-			// `burn(...) external onlyRole(uint8(Roles.MINTER))` was reported as a
-			// public burn purely because `@axelar-network/…` imports were unresolved.
+			// must not conclude that the function is unprotected.
 			//
 			// The unresolved imports are already surfaced as durable diagnostics (and
 			// `--strict-imports` fails on them), so incompleteness is reported as
@@ -715,7 +713,7 @@ func (f *Function) HasReentrancyGuard(db *Database) bool {
 // Both halves are required, which keeps an observational read
 // (`emit Seen(initialized)`) from counting. Reads and writes are followed one level
 // into resolved internal callees, because the idiom is routinely split that way:
-// Axelar's `if (_isInitialized()) revert AlreadyInitialized(); _initialize();` keeps
+// `if (_isInitialized()) revert AlreadyInitialized(); _initialize();` keeps
 // the read in one helper and the write in another.
 //
 // Name-based recognition is deliberately absent here. The detector previously knew
@@ -852,14 +850,8 @@ func collectStateReads(node *ASTNode, out map[string]bool) {
 // follow the lvalue base chain only, so `map[key] = v` records `map` and never the
 // variables used to compute `key`.
 //
-// An inline-assembly `sstore(SLOT, value)` counts as a write to SLOT. Explicit
-// storage slots are how non-OZ proxies keep their one-time-init and reentrancy
-// flags — Axelar's InterchainToken reads `sload(INITIALIZED_SLOT)` in
-// `_isInitialized()` and writes `sstore(INITIALIZED_SLOT, true)` in
-// `_initialize()`. Matching only `stmt.assign` saw the read but never the write,
-// so the mutex was unprovable and `init()` was reported as unprotected. This
-// mirrors the engine's `state_write` block, which already treats `asm.sstore` as
-// a state write.
+// Include inline assembly writes so slot-based initialization guards
+// and ordinary Solidity state writes receive the same treatment.
 func collectStateWriteTargets(node *ASTNode, out map[string]bool) {
 	if node == nil {
 		return
@@ -935,9 +927,7 @@ func (a *accessControlAnalysis) dispatchVirtualCallee(call *FunctionCall, callee
 	}
 	// `super.f()` deliberately targets the NEXT contract after the caller in the
 	// MRO, not the most-derived override. Redirecting it to the most-derived
-	// declaration points it back at the caller — Euler's
-	// `EVault.transferFrom` is `return super.transferFrom(...)`, so the allowance
-	// check in the base module became invisible and the call resolved to itself.
+	// declaration would cycle back to the caller and hide checks in the base.
 	// Leave super calls with the statically resolved target.
 	if call.CallType == CallTypeSuper {
 		return callee
@@ -1160,12 +1150,7 @@ func privilegedCallerComparison(caller, authority *ASTNode, fn *Function, db *Da
 //  3. the caller has placed it in an ENFORCING position (the caller of this
 //     function only invokes it from require/assert/if-revert conditions).
 //
-// Axelar's `RolesBase` is the motivating case: `if (!_hasRole(_getRoles(msg.sender),
-// role)) revert MissingRole(...)`, where `_getRoles` reads the role bitmap with
-// `assembly { accountRoles := sload(key) }` on a key derived from the account. There
-// is no mapping access to recognize and no authorizing body to descend into, so the
-// body-based analysis could not prove anything and reported a role-gated `burn` as a
-// public burn.
+// A role getter can read an assembly slot rather than a Solidity mapping.
 //
 // All of these are required because any one alone over-accepts:
 // `require(balances[msg.sender] > 0)` forwards a caller identity and is enforcing,
@@ -1175,9 +1160,8 @@ func privilegedCallerComparison(caller, authority *ASTNode, fn *Function, db *Da
 // Every argument that does NOT carry the caller identity must additionally be a
 // FIXED operand, which preserves the existing rule that a caller-selected authority
 // proves nothing: `require(hasRole(role, msg.sender))` with a `bytes32 role`
-// parameter lets the attacker name a role they already hold. Axelar passes
-// `role` from the modifier invocation (`onlyRole(uint8(Roles.MINTER))`), so it is
-// contract-fixed there.
+// parameter lets a caller name a role they already hold. A literal role
+// at the modifier call site, by contrast, is fixed by the contract.
 func authorityCallProvesAuthorization(expr *ASTNode, fn *Function, db *Database, callerParams, fixedParams map[string]bool) bool {
 	if expr == nil || !IsAnyCall(expr.Kind) || !isAccessControlName(expr.Name) {
 		return false

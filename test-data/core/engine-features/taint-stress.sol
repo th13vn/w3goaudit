@@ -4,7 +4,7 @@ pragma solidity ^0.8.20;
 // Taint-source stress suite.
 //
 // Each contract has ONE external entry that calls token.transferFrom(<expr>, ...).
-// The probe template (templates/test/taint-probe-parameter.yaml) flags when the
+// The parameter-taint probe matches when the
 // FIRST arg matches `tainted: parameter`. Contract name encodes the PREDICTED
 // engine result:
 //   Hit_*     → engine SHOULD flag (parameter taint reaches arg0)   [ideal agrees]

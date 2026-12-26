@@ -166,8 +166,7 @@ directory loader and backs the binary's embedded default pack
 (`github.com/th13vn/w3goaudit/templates`.`Official`). `ParseTemplate` is the
 inline equivalent of `LoadTemplate` for SDK consumers that hold YAML in memory.
 
-> **WQL:** A WQL document is meta plus one query: block. The repository currently
-> contains 20 official templates plus benchmark and feature-test templates using that block
+> **WQL:** A WQL document is meta plus one query: block. The 20 official rules use that block
 > to hold `select`/`from`/`where` or a query-level `and:`/`or:` composition (see
 > [`docs/wql-syntax.md`](./wql-syntax.md)). `LoadTemplate`, `LoadTemplates`,
 > `LoadTemplatesFromFS`, and `ParseTemplate` accept this schema only; unknown
@@ -362,9 +361,8 @@ type FunctionCall struct {
 > nodes with no source counterpart. `FunctionCall` and `CallEdge` (the
 > call-graph edge type) gained a matching `Col`/`Byte` pair for the call site.
 > Output `schemaVersion` bumped `1.0.0` → `2.0.0` for this change. See
-> [`pkg/types/AI.md`](../pkg/types/AI.md) and
-> [`pkg/builder/AI.md`](../pkg/builder/AI.md#locationgo) for the full
-> field/helper reference.
+> [source locations](../pkg/builder/location.go) and the
+> [database model](../pkg/types/database.go) for the field definitions.
 > SARIF declares `columnKind: unicodeCodePoints` and intentionally omits
 > `charOffset`/`charLength`; UTF-8 byte offsets are not SARIF character offsets.
 > These line/column fields are not LSP positions. LSP lines and characters are
@@ -456,7 +454,7 @@ The split report renderers were removed. Use the canonical renderers or WriteBun
 - Create call graph visualizations
 - Extract code snippets
 
-`WriteBundle` always emits `data/diagnostics.json` and
+In the full profile, `WriteBundle` emits `data/diagnostics.json` and
 `data/interactions.json`. `BuildInteractionsJSON` returns a deterministic deep
 copy of the complete versioned boundary fact set, or `available: false` with a
 rebuild limitation for unavailable fact families. It intentionally stores no timestamp and
@@ -631,6 +629,11 @@ func main() {
 ---
 
 ## Core Workflow
+
+`report.WriteBundle` with `report.BundleOptions{Review: true}` is the SDK
+equivalent of `--review`. It writes a source review packet to a path that must not exist. It needs the database but not a summary.
+The CLI's source and cache overlap checks are the caller's responsibility when
+using the SDK directly. See [Source review packet](./usage.md#source-review-packet).
 
 ### Correct Usage Flow
 
@@ -1098,7 +1101,7 @@ type ReachStep struct {
     Visibility string // public/external/internal/private
     Line       int
     // AuthVerdict and AuthReasons are populated once the semantic
-    // access-control analyzer ships (see .vscode/2026-05-28-…).
+    // access-control analysis supplies a result.
     AuthVerdict string
     AuthReasons []string
 }

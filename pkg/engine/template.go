@@ -230,13 +230,8 @@ type Rule struct {
 	// Receiver matches the sub-rule against the call's DIRECT tagged receiver
 	// child (`token` in `token.call(data)`), and nothing else.
 	//
-	// This exists because `has: {receiver: true, …}` searches every descendant, so
-	// the receiver of a NESTED call inside the arguments satisfied it: CrocSwapDex's
-	// `proxyPaths_[CONST].delegatecall(abi.encodeWithSignature(…, curve.pullPriceTick(), …))`
-	// was reported as an attacker-controlled delegatecall because `curve` is
-	// caller-derived. `receiver:` gives the guarantee `receiver_name` already
-	// provides for names. Authored as `receiver: {…}`; the scalar `receiver: true`
-	// remains the attribute marker on a receiver node itself.
+	// A nested call in an argument has its own receiver. Only the direct
+	// receiver of this call can satisfy the nested receiver rule.
 	Receiver *Rule `json:"receiver,omitempty"`
 
 	// ========== FILTER-SPECIFIC ==========

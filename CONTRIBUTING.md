@@ -6,12 +6,15 @@ with a YAML-based detection language (WQL). The most valuable contributions are
 
 ## Ground rules
 
+Use only self-contained synthetic fixtures. Never include credentials, audit
+records, generated output, machine paths or non-official rule files in a patch.
+Check the staged content, comments, commit message and exported tree. A clean
+working directory does not clear sensitive data from history.
+
 - Discuss non-trivial changes in an issue first.
 - Every code change must keep `go build ./...`, `go test ./...`, `go vet ./...`,
   and `gofmt -l ./cmd ./pkg ./templates` (empty output) green.
-- Update the relevant `AI.md` and `docs/` when you change behavior — each
-  `pkg/*` and top-level folder with an `AI.md` documents its own change
-  checklist; see `docs/project-overview.md` for the overall architecture.
+- Update the relevant guides in `docs/` and the CLI examples when behavior changes.
 - New detectors **and** engine changes need tests (vulnerable + safe fixtures).
 
 ## Dev setup
@@ -29,35 +32,14 @@ go test ./...
 
 ## Release gates
 
-Before opening a PR or cutting a release, run the gates relevant to your change
-locally or in user-owned external automation: `gofmt`, `go mod tidy -diff`,
-`go vet`, staticcheck v0.6.1 and gocyclo v0.6.0 (`-over 35 cmd pkg` must be
-empty), Markdown link validation plus its unit tests, normal/race/shuffled Go
-tests, host and Linux ARM64 builds, govulncheck v1.1.4, an official-template
-scan with manifest/JSON/SARIF/offline-HTML artifact validation, and the
-competitive benchmark quality gate.
+Run formatting, `go mod tidy -diff`, vet, staticcheck, and gocyclo (no
+functions over 35 in `cmd` or `pkg`). Check Markdown links and run the normal,
+race and shuffled Go tests. Build for the host and Linux ARM64 and run
+govulncheck. Scan the public fixtures with the official pack and validate the
+manifest, JSON, SARIF and offline HTML. Maintainers run the separate local
+quality gate before release.
 
-```bash
-go build -o /tmp/w3goaudit ./cmd/w3goaudit
-python3 scripts/benchmark/run_benchmark.py --suite competitive --tools w3goaudit \
-  --w3goaudit-bin /tmp/w3goaudit --out benchmarks/results/latest
-python3 scripts/benchmark/assert_thresholds.py benchmarks/results/latest/benchmark.json
-```
-
-The quality gate runs via the local CLI — no Docker required. Docker Compose is
-used only for the multi-tool comparison against the pinned scanners
-(Slither/Semgrep/4naly3er) and derives and verifies its Go version directly
-from `go.mod`:
-
-```bash
-docker compose -f scripts/benchmark/compose.yaml run --rm benchmark
-```
-
-The gate recomputes metrics from raw counts and requires precision at least
-0.65, recall at least 0.95, and zero failed cases. The Dockerfile also verifies
-the reviewed generated-lock hash for its pinned 4naly3er commit. Store each
-release-relevant run as a tracked dated report at
-`benchmarks/yyyy-mm-dd-<commit-slug>.md` (copy of the run's `benchmark.md`).
+Do not commit audit packets, raw scan output, work notes or release checksums.
 
 ## Write your first detector in 5 minutes
 
@@ -67,8 +49,7 @@ A WQL document is meta plus one query: block. Example: flag
 1. **Write the template** — `templates/official/medium/timestamp-guard.yaml`
    (official templates live under a `critical/`, `high/`, or `medium/` severity
    subdirectory), in
-   **WQL** (`query:` containing `select`/`from`/`where` — the syntax used by all 120
-   official/benchmark/feature-test templates):
+   **WQL** (`query:` containing `select`/`from`/`where`):
 
    ```yaml
    meta:
@@ -111,14 +92,13 @@ A WQL document is meta plus one query: block. Example: flag
    at load with an actionable message (unknown block kind/preset/attribute,
    `select` omitted with no AST-level matcher in `where`, invalid regex, etc.).
 
-4. **Document** — add the detector to `templates/AI.md`.
+4. Document the proposed behavior and its limits using synthetic examples.
 
-5. **Open a PR** with the template, fixtures, and INDEX entry.
+5. After review, keep approved official files and their documented inventory in sync with the companion pack. Do not distribute draft rules.
 
 ## Engine / Go changes
 
-Read the package `AI.md` for whatever you touch first (every `pkg/*` has
-one). Common entry points:
+Common entry points:
 
 - AST kinds / parsing — `pkg/builder/ast_builder.go`, `pkg/types/ast.go`
 - WQL operators / matchers — `pkg/engine/template.go`, `pkg/engine/verify.go`

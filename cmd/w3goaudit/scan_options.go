@@ -34,6 +34,7 @@ type scanOptions struct {
 
 	Verbose                bool
 	HTML                   bool
+	Review                 bool
 	StdoutOnly             bool
 	NoColor                bool
 	IgnoreInvalidTemplates bool
@@ -70,6 +71,12 @@ func normalizeScanOptions(opts scanOptions) scanOptions {
 }
 
 func validateScanOptions(opts scanOptions) error {
+	if opts.Review && (opts.StdoutOnly || opts.HTML || opts.ListTemplates) {
+		return fmt.Errorf("--review cannot be combined with --stdout, --html, or --list-templates")
+	}
+	if opts.Review && strings.TrimSpace(opts.OutputPath) == "" {
+		return fmt.Errorf("--review requires an explicit --output directory")
+	}
 	if !opts.ListTemplates && opts.InputPath == "" && opts.DBPath == "" {
 		return fmt.Errorf("provide a path to scan or use --db to load a database\n\nUsage: w3goaudit <path> [flags]")
 	}
@@ -181,12 +188,16 @@ func executeScan(raw scanOptions) error {
 		if err := validateOutputBoundary(opts.InputPath, opts.DBPath, outDir); err != nil {
 			return err
 		}
-		var err error
-		logger, closeLog, err = setupRunLog(outDir, opts.Verbose, opts.Stdout)
-		if err != nil {
-			return fmt.Errorf("setting up run log: %w", err)
+		if opts.Review {
+			logger = logging.New(opts.Verbose, opts.Stdout)
+		} else {
+			var err error
+			logger, closeLog, err = setupRunLog(outDir, opts.Verbose, opts.Stdout)
+			if err != nil {
+				return fmt.Errorf("setting up run log: %w", err)
+			}
+			defer func() { _ = closeLog() }()
 		}
-		defer func() { _ = closeLog() }()
 	}
 
 	templateOpts := scanTemplateOptions{
@@ -213,6 +224,11 @@ func executeScan(raw scanOptions) error {
 	if err := enforceStrictParse(db, opts.StrictParse); err != nil {
 		return err
 	}
+	if opts.Review {
+		if err := validateReviewDestination(outDir, opts.DBPath, db); err != nil {
+			return err
+		}
+	}
 
 	stats := db.GetStats()
 	progressTo(opts.Stdout, "Building database", fmt.Sprintf("%d files, %d contracts, %d functions",
@@ -222,8 +238,11 @@ func executeScan(raw scanOptions) error {
 	// clock value even when the caller supplied time.Now directly.
 	generatedAt := opts.Now().UTC()
 	fixedNow := func() time.Time { return generatedAt }
-	gen := report.NewGeneratorWithOptions(db, report.GeneratorOptions{Logger: logger, Now: fixedNow})
-	summary := gen.GenerateSummary()
+	var summary *report.SummaryReport
+	if !opts.Review {
+		gen := report.NewGeneratorWithOptions(db, report.GeneratorOptions{Logger: logger, Now: fixedNow})
+		summary = gen.GenerateSummary()
+	}
 
 	templates, templateSource, err := loadScanTemplatesWithOptions(templateOpts)
 	if err != nil {
@@ -275,7 +294,7 @@ func executeScan(raw scanOptions) error {
 	}
 
 	progressTo(opts.Stdout, "Writing report", outDir, "")
-	if err := report.WriteBundle(outDir, db, summary, findings, tool, report.BundleOptions{HTML: opts.HTML, Now: fixedNow, Provenance: provenance}); err != nil {
+	if err := report.WriteBundle(outDir, db, summary, findings, tool, report.BundleOptions{HTML: opts.HTML, Review: opts.Review, Now: fixedNow, Provenance: provenance}); err != nil {
 		return err
 	}
 
@@ -285,6 +304,10 @@ func executeScan(raw scanOptions) error {
 	printFindingsTo(opts.Stdout, findings, plain, opts.Verbose)
 	printParseLossTo(opts.Stdout, db, plain)
 	printUnresolvedTo(opts.Stdout, db, plain)
-	printResultLocationTo(opts.Stdout, outDir, opts.HTML, plain)
+	if opts.Review {
+		fmt.Fprintf(opts.Stdout, "\nReview packet: %s\n   README.md · data/manifest.json · data/findings.json · data/diagnostics.json · data/sources/\n", outDir)
+	} else {
+		printResultLocationTo(opts.Stdout, outDir, opts.HTML, plain)
+	}
 	return policyErr
 }

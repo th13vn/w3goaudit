@@ -6,17 +6,31 @@ import (
 )
 
 // ProjectMarkers are files/directories that indicate a project root
-var ProjectMarkers = []string{
-	".git",
+var solidityProjectConfigs = []string{
 	"foundry.toml",
 	"hardhat.config.js",
 	"hardhat.config.ts",
+	"hardhat.config.cjs",
+	"hardhat.config.mjs",
 	"truffle-config.js",
-	"package.json",
-	"yarn.lock",
-	"pnpm-lock.yaml",
+	"truffle.js",
+	"brownie-config.yaml",
+	"brownie-config.yml",
+	"ape-config.yaml",
+	"ape-config.yml",
 	"remappings.txt",
 }
+
+var compilerConfigFiles = []string{"metadata.json", "standard-json-input.json", "standard-json.json", "build-info.json"}
+
+var ProjectMarkers = append(append([]string{
+	".git",
+	"package.json",
+	"package-lock.json",
+	"yarn.lock",
+	"pnpm-lock.yaml",
+	"pnpm-workspace.yaml",
+}, solidityProjectConfigs...), compilerConfigFiles...)
 
 // DetectProjectRoot finds the project root by looking for marker files
 func DetectProjectRoot(startPath string) (string, error) {
@@ -40,7 +54,7 @@ func DetectProjectRoot(startPath string) (string, error) {
 	for {
 		for _, marker := range ProjectMarkers {
 			markerPath := filepath.Join(current, marker)
-			if _, err := os.Stat(markerPath); err == nil {
+			if _, err := os.Stat(markerPath); err == nil && withinRoot(current, markerPath) {
 				return current, nil
 			}
 		}
@@ -64,31 +78,30 @@ const (
 	FrameworkHardhat Framework = "hardhat"
 	FrameworkTruffle Framework = "truffle"
 	FrameworkBrownie Framework = "brownie"
+	FrameworkApe     Framework = "ape"
 )
 
 // DetectFramework identifies the development framework used
 func DetectFramework(projectRoot string) Framework {
-	// Check for Foundry
-	if _, err := os.Stat(filepath.Join(projectRoot, "foundry.toml")); err == nil {
+	if hasRegularConfig(projectRoot, "foundry.toml") {
 		return FrameworkFoundry
 	}
 
-	// Check for Hardhat
-	if _, err := os.Stat(filepath.Join(projectRoot, "hardhat.config.js")); err == nil {
-		return FrameworkHardhat
-	}
-	if _, err := os.Stat(filepath.Join(projectRoot, "hardhat.config.ts")); err == nil {
+	if hasRegularConfig(projectRoot, "hardhat.config.js", "hardhat.config.ts", "hardhat.config.cjs", "hardhat.config.mjs") {
 		return FrameworkHardhat
 	}
 
 	// Check for Truffle
-	if _, err := os.Stat(filepath.Join(projectRoot, "truffle-config.js")); err == nil {
+	if hasRegularConfig(projectRoot, "truffle-config.js", "truffle.js") {
 		return FrameworkTruffle
 	}
 
 	// Check for Brownie
-	if _, err := os.Stat(filepath.Join(projectRoot, "brownie-config.yaml")); err == nil {
+	if hasRegularConfig(projectRoot, "brownie-config.yaml", "brownie-config.yml") {
 		return FrameworkBrownie
+	}
+	if hasRegularConfig(projectRoot, "ape-config.yaml", "ape-config.yml") {
+		return FrameworkApe
 	}
 
 	return FrameworkUnknown
@@ -110,7 +123,7 @@ func GetSourceDirectories(projectRoot string, framework Framework) []string {
 		return []string{
 			filepath.Join(projectRoot, "contracts"),
 		}
-	case FrameworkBrownie:
+	case FrameworkBrownie, FrameworkApe:
 		return []string{
 			filepath.Join(projectRoot, "contracts"),
 		}

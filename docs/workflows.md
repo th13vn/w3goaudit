@@ -9,14 +9,13 @@ W3GoAudit has three product workflows plus one release-quality workflow:
 1. **Scan Workflow** - Analyze contracts with security templates
 2. **Build Workflow** - Construct contract database
 3. **Default Scan Workflow** - Scan + generate project reports (combined)
-4. **Competitive Benchmark Workflow** - local-CLI quality gate for w3goaudit; Docker Compose for multi-tool comparison
 
 All workflows share a common foundation: **Reader → Builder → Database**. The
 CLI snapshots flags/config into immutable scan options and injects one
 scan-local logger through reader, builder, cache load, engine, template loading,
 and report generation.
 
-Every supported scan also writes a compact workflow audit inventory. Each
+Only full reports write the workflow inventory. Each
 function has numbered structural flows. A flow lists selected conditions,
 ordered code steps, result, state reads/writes, boundaries and limits. The
 contract reports show these flows in short form. Call graphs remain human
@@ -31,8 +30,9 @@ diagrams, separate from structured flow data used by AI and VS Code.
 **Purpose:** Scan Solidity contracts for vulnerabilities using WQL templates.
 A WQL document is meta plus one query: block. The strict loader rejects
 `select`/`from`/`where` outside that block.
-Omitting `--template` uses `~/.w3goaudit/templates/` when populated, else the
-embedded official pack (see §3 for the full flag set and filtering).
+Omitting `--template` uses the managed home when populated. The scanner may
+provision an empty home before falling back to embedded rules. See the
+[CLI flag table](usage.md#flags) for filtering and report profiles.
 
 ### High-Level Flow
 
@@ -307,17 +307,17 @@ graph TD
 #### Phase 5: Report Generation (Result Folder)
 **Component:** [`pkg/report`](../pkg/report) — `WriteBundle`
 
-The findings, the database, and the summary are written to a single
-**result folder** (`report.WriteBundle`, [bundle.go](../pkg/report/bundle.go)).
-There is no format flag: Markdown + SARIF + a JSON data/ are always produced; an
-HTML mirror is opt-in via `--html`.
+The full report follows the diagram below. `--html` adds an offline mirror.
+For source review, use `--review -o <new-directory>` instead. The review writer
+keeps the same findings and diagnostics but omits SARIF, the log, database and
+editor indexes. `--stdout` stops after the terminal summary and findings.
 
 ```mermaid
 graph TD
     A[Findings + Database + Summary] --> B[WriteBundle]
     B --> C[README.md / audit.md]
     B --> D[results.sarif]
-    B --> E[data/ database.json, findings.json, overview.json, diagnostics.json, interactions.json, hunter.json, authorization.json, manifest.json, nav.json, explorer.json, xref.json]
+    B --> E[data/ database.json, findings.json, overview.json, diagnostics.json, interactions.json, hunter.json, authorization.json, workflows.json, manifest.json, nav.json, explorer.json, xref.json]
     B --> F[one consolidated Markdown deep dive per main contract]
     B -->|--html| G[audit.html]
     H[CLI] --> I[run.log: full verbose detail, always]
@@ -364,7 +364,7 @@ graph TD
   [xref.go](../pkg/report/xref.go). All three are manifest-indexed
   and feed the VSCode Solidity extension (see
   [docs/extension-output.md](./extension-output.md))
-- `run.log` — full verbose detail, always written by the CLI regardless of `--verbose`
+- `run.log` captures CLI detail in full reports, regardless of `--verbose`.
 
 **Per-main-contract report** (built using Phase-7 effects):
 - one consolidated Markdown deep dive per main contract under `contracts/`;
@@ -393,6 +393,10 @@ graph TD
 **Code:** [report/](../pkg/report)
 
 ---
+
+The opt-in `--review` output uses the same database build, rule execution and
+filters. It bypasses full report rendering and publishes a source packet to a
+new directory. See [Source review packet](./usage.md#source-review-packet).
 
 ## 2. Build Workflow
 
@@ -446,7 +450,7 @@ The output JSON contains:
       "linearizedBaseIds": ["path#MainContract", "path#Base"]
     }
   },
-  "sourceFiles": [...],
+  "sourceFiles": {"path/to/file.sol": {"path": "path/to/file.sol", "content": "..."}},
   "projectRoot": "/path/to/project",
   "scanTarget": "/path/to/project/contracts",
   "diagnostics": []
@@ -473,10 +477,10 @@ aliases and namespace-qualified names after a database-cache round trip.
 - `linearizedBases` - C3 linearization order
 - `linearizedBaseIds` - canonical exact C3 identities
 - `mainContracts` - Deployable contracts with entry function IDs
-- `functions[].Calls` - Call graph edges
-- `functions[].Selector` - canonical text such as
+- `functions[].calls` - Call graph edges
+- `functions[].selector` - canonical text such as
   `transfer(address,uint256)`
-- `functions[].Signature` - four-byte Keccak value such as `a9059cbb`
+- `functions[].signature` - four-byte Keccak value such as `a9059cbb`
 
 ---
 
@@ -504,8 +508,8 @@ bare `w3goaudit <path>` produces findings with no repository checkout.
 
 The terminal shows staged progress (`▶ Reading sources`, `▶ Building database`,
 `▶ Scanning`, `▶ Writing report`), a summary header, findings, an unresolved-
-references section, and the result-folder location. Full verbose detail is always
-captured in `<output>/run.log`.
+references section, and the result-folder location. The CLI captures verbose detail in
+`<output>/run.log` only for a full report.
 
 > The scan writes Markdown, SARIF, JSON, and `run.log` by default. Canonical extract
 > commands are `overview`, `source`, `evidence`, and `diff`; JSON is their default output.
@@ -557,44 +561,6 @@ graph LR
    - Functions with external calls
 
 **Code:** [report/summary.go](../pkg/report/summary.go), [report/generator.go](../pkg/report/generator.go)
-
----
-
-## 4. Competitive Benchmark Workflow
-
-**Command (w3goaudit-only quality gate, local CLI — no Docker):**
-
-```bash
-go build -o /tmp/w3goaudit ./cmd/w3goaudit
-python3 scripts/benchmark/run_benchmark.py --suite competitive --tools w3goaudit \
-  --w3goaudit-bin /tmp/w3goaudit --out benchmarks/results/latest
-python3 scripts/benchmark/assert_thresholds.py benchmarks/results/latest/benchmark.json
-```
-
-**Command (multi-tool comparison against Slither/Semgrep/4naly3er, Docker):**
-
-```bash
-docker compose -f scripts/benchmark/compose.yaml run --rm benchmark
-```
-
-Docker Compose is the only supported host entry point **for the multi-tool
-comparison**. In that lane the image contains the pinned compared scanners, and
-its Dockerfile reads and verifies the Go version directly from `go.mod`; the
-host does not install scanner toolchains. Requested tools fail closed before
-output is replaced, and the only host-owned output is
-`benchmarks/results/<RUN_NAME>/`. Durable results are stored as tracked dated
-reports in `benchmarks/` (`yyyy-mm-dd-<commit-slug>.md`).
-
-Fallback contract/function attribution masks Solidity comments, quoted strings,
-and escapes with a length- and newline-preserving lexer. Declaration matching
-and brace counting consume the same sanitized source, preventing fake
-declarations or quoted braces from corrupting Semgrep/4naly3er locations.
-
-When W3GoAudit is requested, the container recomputes the competitive metrics
-from TP/FP/FN and requires precision >= 0.65, recall >= 0.95, and zero failed
-cases. The image verifies the reviewed generated-lock hash for the pinned
-4naly3er commit and proves that the completed lock supports an offline frozen
-install.
 
 ---
 
@@ -792,7 +758,7 @@ w3goaudit ./contracts/ \
 - [Project Overview](./project-overview.md) - Architecture and design
 ### Workflow and evidence queries
 
-Every normal scan writes `data/workflows.json`, even when findings are empty. The file contains shared body graphs and numbered route pages. Loops include init, condition, one body iteration, post, break and continue edges. Routes requiring another iteration stop with `workflow.loop_bound`. They are not a count of all feasible executions.
+Every full scan writes `data/workflows.json`, even when findings are empty. The file contains shared body graphs and numbered route pages. Loops include init, condition, one body iteration, post, break and continue edges. Routes requiring another iteration stop with `workflow.loop_bound`. They are not a count of all feasible executions.
 
 Direct scalar calls and single return values bind into conditions. Yul `if`, `switch`, `for`, `return`, `revert`, `sstore` and `sload` have structured records. File-level functions have `$file` identities and separate roots. Unknown parser nodes, reference aliasing and external behavior retain explicit limitations.
 

@@ -6,10 +6,7 @@ import (
 	"github.com/th13vn/w3goaudit/pkg/types"
 )
 
-// A contract compiled before Solidity 0.7 can use the `finney` and `szabo`
-// ether units. Before solast-go v0.1.14 one `1 finney` (MUSystem, pragma
-// =0.6.4) produced 195 parse.recovered diagnostics and erased every function
-// after it, so the MUSystem incident rule could not match the verified source.
+// Legacy ether units must parse without dropping the following declaration.
 func TestLegacyEtherUnitsParseWithoutRecovery(t *testing.T) {
 	db, file := buildSourceText(t, `pragma solidity =0.6.4;
 contract Legacy {

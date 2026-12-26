@@ -13,7 +13,7 @@ import (
 
 // DatabaseCacheFormatVersion gates the current beta database representation.
 // Older cache files must be rebuilt; no migration or backfill is performed.
-const DatabaseCacheFormatVersion = "beta-20261022"
+const DatabaseCacheFormatVersion = "beta-20261223"
 
 // DatabaseOptions configures an in-memory Database instance.
 type DatabaseOptions struct {
@@ -93,6 +93,7 @@ type SourceFile struct {
 type Database struct {
 	logger             *logging.Logger
 	CacheFormatVersion string `json:"cacheFormatVersion"`
+	ParserVersion      string `json:"parserVersion,omitempty"`
 
 	// ProjectRoot is the root directory of the project
 	ProjectRoot string `json:"projectRoot"`

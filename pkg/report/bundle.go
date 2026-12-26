@@ -19,6 +19,8 @@ type BundleOptions struct {
 	Provenance *ScanProvenance
 	// HTML additionally emits the consolidated audit.html report.
 	HTML bool
+	// Review emits a source review packet instead of the full report.
+	Review bool
 	// Now supplies the one UTC timestamp shared by every generated artifact in
 	// this bundle. Nil uses time.Now.
 	Now func() time.Time
@@ -44,6 +46,11 @@ func bundleNow(opts BundleOptions) time.Time {
 // run.log is written separately because it is open for the whole CLI scan. The
 // canonical database lives only under data/ and remains reusable via --db.
 func WriteBundle(dir string, db *types.Database, summary *SummaryReport, findings []*engine.Finding, tool ToolMeta, opts BundleOptions) error {
+	if opts.Review {
+		if err := validateReviewTarget(dir); err != nil {
+			return err
+		}
+	}
 	parent := filepath.Dir(filepath.Clean(dir))
 	if err := os.MkdirAll(parent, 0755); err != nil {
 		return err
@@ -56,6 +63,9 @@ func WriteBundle(dir string, db *types.Database, summary *SummaryReport, finding
 	if err := writeBundleInPlace(stage, db, summary, findings, tool, opts); err != nil {
 		return err
 	}
+	if opts.Review {
+		return publishReviewGeneration(stage, dir)
+	}
 	if err := publishBundleGeneration(stage, dir); err != nil {
 		return err
 	}
@@ -65,6 +75,12 @@ func WriteBundle(dir string, db *types.Database, summary *SummaryReport, finding
 func writeBundleInPlace(dir string, db *types.Database, summary *SummaryReport, findings []*engine.Finding, tool ToolMeta, opts BundleOptions) error {
 	if db == nil {
 		return fmt.Errorf("writing report bundle: nil database")
+	}
+	if opts.Review {
+		if opts.HTML {
+			return fmt.Errorf("review output does not include HTML")
+		}
+		return writeReviewBundle(dir, db, findings, tool, opts)
 	}
 	if summary == nil {
 		return fmt.Errorf("writing report bundle: nil summary")
@@ -182,9 +198,7 @@ func writeBundleData(dir string, db *types.Database, summary *SummaryReport, fin
 	if err := writeJSONFile(filepath.Join(dataDir, "overview.json"), BuildOverviewJSONAt(now, tool, summary, summary.Stats), "overview"); err != nil {
 		return err
 	}
-	findingsDoc := BuildFindingsJSONAt(now, tool, findings)
-	findingsDoc.Provenance = opts.Provenance
-	if err := writeJSONFile(filepath.Join(dataDir, "findings.json"), findingsDoc, "findings"); err != nil {
+	if err := writeFindingArtifact(dir, now, tool, findings, opts.Provenance); err != nil {
 		return err
 	}
 	if err := writeJSONFile(filepath.Join(dataDir, "diagnostics.json"), BuildDiagnosticsJSONAt(now, db), "diagnostics"); err != nil {
@@ -213,6 +227,12 @@ func writeBundleData(dir string, db *types.Database, summary *SummaryReport, fin
 	}
 	manifest := BuildManifestAt(now, tool, summary, findings, refs, db, opts.HTML)
 	return writeJSONFile(filepath.Join(dataDir, "manifest.json"), manifest, "manifest")
+}
+
+func writeFindingArtifact(dir string, now time.Time, tool ToolMeta, findings []*engine.Finding, provenance *ScanProvenance) error {
+	doc := BuildFindingsJSONAt(now, tool, findings)
+	doc.Provenance = provenance
+	return writeJSONFile(filepath.Join(dir, "data", "findings.json"), doc, "findings")
 }
 
 func writeJSONFile(path string, value interface{}, context string) error {

@@ -3,11 +3,8 @@ pragma solidity ^0.8.0;
 
 // Deferred parser and matcher fixture for Boolean constant misuse.
 //
-// Functions in VulnerableBooleanCst SHOULD be flagged (genuine misuse).
-// Functions in SafeBooleanUsage SHOULD NOT be flagged — they cover the exact
-// false-positive shapes that the old recursive `if contains literal` rule hit
-// in OpenZeppelin / real audit code (return values, assignment RHS, call args,
-// while(true) loops).
+// Compare conditions with constant outcomes against ordinary boolean values
+// in return statements, assignments, arguments and loops.
 
 contract VulnerableBooleanCst {
     bool flag;

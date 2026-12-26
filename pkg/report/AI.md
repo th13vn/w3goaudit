@@ -9,7 +9,7 @@ contract deep dives, extraction bundles, and manifest indexing.
 | File | Responsibility |
 |---|---|
 | generator.go | Top-level report orchestration |
-| bundle.go | Result-folder creation and managed paths |
+| bundle.go, review_bundle.go | Full report publication and separate source review packets |
 | generation.go | Staged report publication and rollback while retaining the caller-owned run log |
 | manifest.go | Artifact index, counts, versions, references |
 | folder_docs.go, project_docs.go, contract_docs.go, workflow_render.go | Markdown reports and numbered workflow audit sections |
@@ -33,6 +33,11 @@ data/manifest.json, database.json, findings.json, overview.json,
 diagnostics.json, versioned evidence, extension indexes, and one Markdown deep
 dive per main contract. --html adds only audit.html.
 
+Review mode writes a separately versioned source manifest, the same findings
+and diagnostics, and one copy of each database source snapshot. Original file
+paths are metadata only. The index links exact definition spans using resolved
+call-graph edges and does not claim complete dynamic dispatch.
+
 Manifest discovery is canonical. Timestamps may vary, but ordering, identities,
 findings, evidence, and references are deterministic. Portable URIs are relative
 to srcRoot; absolute checkout paths do not belong in portable artifacts.
@@ -50,7 +55,7 @@ parse Mermaid, images or diagram layout.
 `data/workflows.json`. Source text is deduplicated into citations; flow steps
 reference citation IDs instead of copying source. The query enforces node, flow,
 depth and final encoded-byte limits.
-- Evidence rejects invalid targets and budgets that cannot fit a whole flow or metadata. Node truncation retains a source-bound continuation cursor and prunes unused citations. Baseline provenance includes graph and runtime omissions/truncation.
+- Evidence rejects invalid targets and budgets that cannot fit a whole flow or metadata. Node truncation retains a source-bound continuation cursor and prunes unused citations. Baseline provenance includes graph and runtime omissions/truncation, plus the bundled solast-go parser version so parser upgrades cannot be mistaken for unchanged scans.
 
 The optional audit HTML also renders a human-only contract call-graph section;
 machine `data/workflows.json` remains diagram-free. Workflow flow sections show
@@ -58,8 +63,7 @@ conditions, ordered steps, result, state reads/writes, and explicit limits.
 
 ## Change checklist
 
-The release documentation gate in docs_layout_test.go pins the v0.8.0 candidate
-CLI version and changelog heading alongside result-layout promises.
+The documentation gate in docs_layout_test.go checks the CLI version and the full-report contract.
 workflow_baseline_test.go keeps the safe workflow fixture finding-free and
 checks write/view overview roots before numbered workflow output is added.
 

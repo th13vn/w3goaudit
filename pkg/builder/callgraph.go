@@ -438,14 +438,24 @@ func (cgb *CallGraphBuilder) declareSymbol(name string, typeInfo types.TypeInfo,
 func (cgb *CallGraphBuilder) analyzeTryStatement(stmt *ast.TryStatement) {
 	cgb.analyzeNode(stmt.Expression)
 	// The success body and every catch body are distinct call-bearing regions.
-	if stmt.Body != nil {
-		cgb.analyzeBlock(stmt.Body)
-	}
+	cgb.analyzeTryArm(stmt.Body, stmt.ReturnParameters)
 	for _, clause := range stmt.CatchClauses {
-		if clause.Body != nil {
-			cgb.analyzeBlock(clause.Body)
+		if clause != nil {
+			cgb.analyzeTryArm(clause.Body, clause.Parameters)
 		}
 	}
+}
+
+func (cgb *CallGraphBuilder) analyzeTryArm(body *ast.Block, params []*ast.VariableDeclaration) {
+	cgb.pushSymbolScope()
+	defer cgb.popSymbolScope()
+	for _, param := range params {
+		if param != nil && param.Name != "" {
+			info := cgb.typeInfoFromTypeName(getTypeName(param.TypeName), "local_var")
+			cgb.declareSymbol(param.Name, info, param.StorageLocation)
+		}
+	}
+	cgb.analyzeBlock(body)
 }
 
 func (cgb *CallGraphBuilder) analyzeCallAndArguments(call *ast.FunctionCall) {
@@ -583,15 +593,19 @@ func (cgb *CallGraphBuilder) classifyFunctionCall(call *ast.FunctionCall) (funct
 	case *ast.FunctionCallOptions:
 		return cgb.classifyCallWithOptions(call, expression, descriptor)
 	case *ast.NewExpression:
-		descriptor.calledName = getTypeName(expression.TypeName)
-		descriptor.callType = types.CallTypeExternal
-		descriptor.targetContractName = descriptor.calledName
-		descriptor.targetContract, _ = cgb.db.ResolveContractNameExact(descriptor.calledName, cgb.currentFile.Path)
-		descriptor.identityRequired = true
-		return descriptor, descriptor.calledName != ""
+		return cgb.classifyCreation(expression, descriptor)
 	default:
 		return descriptor, false
 	}
+}
+
+func (cgb *CallGraphBuilder) classifyCreation(expression *ast.NewExpression, descriptor functionCallDescriptor) (functionCallDescriptor, bool) {
+	descriptor.calledName = getTypeName(expression.TypeName)
+	descriptor.callType = types.CallTypeExternal
+	descriptor.targetContractName = descriptor.calledName
+	descriptor.targetContract, _ = cgb.db.ResolveContractNameExact(descriptor.calledName, cgb.currentFile.Path)
+	descriptor.identityRequired = true
+	return descriptor, descriptor.calledName != ""
 }
 
 func (cgb *CallGraphBuilder) classifyIdentifierCall(call *ast.FunctionCall, identifier *ast.Identifier, descriptor functionCallDescriptor) (functionCallDescriptor, bool) {
@@ -796,11 +810,14 @@ func (cgb *CallGraphBuilder) classifyLibraryExtension(call *ast.FunctionCall, de
 }
 
 func (cgb *CallGraphBuilder) classifyCallWithOptions(call *ast.FunctionCall, options *ast.FunctionCallOptions, descriptor functionCallDescriptor) (functionCallDescriptor, bool) {
-	member, ok := options.Expression.(*ast.MemberAccess)
-	if !ok {
+	switch callee := options.Expression.(type) {
+	case *ast.MemberAccess:
+		return cgb.classifyMemberCall(call, callee, descriptor)
+	case *ast.NewExpression:
+		return cgb.classifyCreation(callee, descriptor)
+	default:
 		return descriptor, false
 	}
-	return cgb.classifyMemberCall(call, member, descriptor)
 }
 
 func isETHTransferName(name string) bool {

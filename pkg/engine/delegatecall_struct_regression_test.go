@@ -40,14 +40,7 @@ contract SafeDelegatecallStruct {
 	}
 }
 
-// The OpenZeppelin idiom `address(target).functionDelegateCall(data)` reaches
-// this detector only through three layers: solast-go v0.1.12 parsing a
-// statement that starts with an elementary conversion, using-for resolution on
-// a conversion receiver, and taint through the library receiver binding. Before
-// them, an unguarded entry written this way produced no finding at all. The
-// same call behind an OpenZeppelin-shaped onlyRole, as in the Rarible DAO
-// UpgradeExecutor, must stay silent, which needs the authorization facts to
-// prove `_roles[role].members[_msgSender()]` through hasRole.
+// Check conversion receivers, library dispatch and the modeled role guard.
 func TestOfficialDelegatecallFindsAddressLibraryIdiomOnConversionReceiver(t *testing.T) {
 	b := buildDBFromSource(t, `pragma solidity ^0.8.20;
 library Address {

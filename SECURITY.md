@@ -41,3 +41,11 @@ Out of scope:
 
 Until a 1.0 release, only the latest `main` is supported. Pin a tagged release
 in CI and upgrade to receive fixes.
+
+## Sharing a reproduction
+
+A full report can contain the original source in its database. A review packet
+includes the source directly. Both can reveal machine paths and private names.
+Do not attach either to a public issue. Reproduce the behavior with a small
+synthetic fixture and remove credentials and identifying details. If a secret
+was disclosed, revoke or rotate it before removing it from version history.

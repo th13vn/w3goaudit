@@ -1164,13 +1164,7 @@ contract Second is Base {
 	}
 }
 
-// OpenZeppelin AccessControl stores roles in a struct field,
-// `_roles[role].members[account]` (`hasRole[account]` since v5), not in a
-// nested mapping. The struct field adds no key, so the chain is the same role
-// lookup as `roles[role][account]`. Before this was recognized, every
-// onlyRole-gated function read as unprotected, which turned the Rarible
-// UpgradeExecutor's onlyRole(EXECUTOR_ROLE) delegatecall into a CRITICAL
-// "user-controlled delegatecall" finding.
+// A struct member does not introduce another key into the role lookup.
 func TestAuthorizationFactsProveStructMemberRoleMapping(t *testing.T) {
 	db := buildFromSource(t, `pragma solidity ^0.8.20;
 abstract contract Context {
@@ -1395,7 +1389,7 @@ contract Token is IERC20Errors {
 	}
 }
 
-// Axelar's acceptOwnership loads the pending owner through an assembly getter
+// A two-step ownership transfer loads the pending owner through an assembly getter
 // into a local and compares it with msg.sender. A zero-argument getter is a
 // contract-held principal, so the single-assignment local proves exactly what
 // comparing the getter directly proves. A local whose value is ambiguous (two
@@ -1492,7 +1486,7 @@ contract Owned {
 // when it could be authorization. A Uniswap router's `ensure(deadline)` has no
 // authorization-shaped condition and calls nothing, so it is input
 // validation and leaves the function's own verdict alone. An account modifier
-// that delegates to a helper, as Euler's onlyOwnerOrOperator does, still
+// that delegates to a helper still
 // fails closed, and so does one whose helper cannot be resolved (here
 // `_verify`, as if inherited from a base missing from the sources), since the
 // helper may hold the guard.

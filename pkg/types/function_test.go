@@ -128,12 +128,7 @@ func TestLoadFromJSONMissingFunctionCallArgCountIsRejected(t *testing.T) {
 // declaration of a selector claims it, even when that override is NOT itself an
 // entry point.
 //
-// The bug this covers produced 7 false positives on Uniswap v4 IHooks in a real
-// scan. `IsEntrypoint()` was checked before the override dedup, so a derived
-// override that is `view`/`pure` never occupied its signature slot and the
-// inherited INTERFACE declaration — nonpayable, hence an entry point — was
-// admitted in its place. Every access-control detector then fired on a bodyless
-// interface stub, where there is nothing to fix.
+// Deduplicate selectors before filtering non-state-changing overrides.
 //
 // The correct model is the documented one: the most-derived override wins. If that
 // override is not externally callable in a state-changing way, the selector simply
@@ -235,8 +230,7 @@ func TestEntryFunctionsKeepInheritedImplementationWhenNotOverridden(t *testing.T
 	}
 }
 
-// TestAccessControlResolvesVirtualHookOverride covers the OpenZeppelin UUPS
-// pattern that produced CRITICAL false positives in a real scan.
+// Resolve virtual authorization hooks on the concrete implementation.
 //
 // `UUPSUpgradeable.upgradeTo` calls `_authorizeUpgrade(newImplementation)`, which
 // the base declares as `internal virtual;` with NO body. The concrete
@@ -363,9 +357,7 @@ func TestAccessControlVirtualHookWithoutOverrideStaysUnproven(t *testing.T) {
 //
 // `super` targets the next contract after the caller in the MRO, so redirecting it
 // to the most-derived declaration points it back at the caller and loses whatever
-// the base proves. Euler's `EVault.transferFrom` is literally
-// `return super.transferFrom(...)`, and redirecting it hid the base module's
-// allowance check.
+// the base proves, such as an allowance check.
 func TestAccessControlSuperCallIsNotRedirected(t *testing.T) {
 	db := NewDatabaseWithOptions(DatabaseOptions{})
 	selector := "act()"
@@ -422,14 +414,7 @@ func TestAccessControlSuperCallIsNotRedirected(t *testing.T) {
 	}
 }
 
-// TestUnresolvableAppliedModifierIsUndetermined covers the last false-positive
-// class from the real scan.
-//
-// Axelar's `InterchainToken.burn` is `external onlyRole(uint8(Roles.MINTER))`, but
-// some `@axelar-network/…` imports do not resolve, so `RolesBase` has no exact
-// contract in the MRO and the applied modifier resolves to nothing. The analyzer
-// then had NO information about the gate, yet concluded "not access controlled" and
-// reported a role-gated burn as a public burn.
+// Missing imports can leave the applied modifier without a resolved body.
 //
 // A recorded-but-unresolvable modifier application is undetermined, not absent. The
 // scan already reports the unresolved imports loudly (and `--strict-imports` fails

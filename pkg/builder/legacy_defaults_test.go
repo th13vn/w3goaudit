@@ -3,9 +3,7 @@ package builder
 import "testing"
 
 // Solidity 0.4.x treated a function without an explicit visibility modifier
-// as public. The paper corpus contains this legacy form in reentrancy cases,
-// so the builder must expose it as an entry point rather than silently
-// excluding the function from entry_function scans.
+// as public. Retain the entry point for legacy declarations.
 func TestLegacySolidityDefaultsMissingFunctionVisibilityToPublic(t *testing.T) {
 	db := buildFromSource(t, `pragma solidity ^0.4.19;
 contract LegacyBank {

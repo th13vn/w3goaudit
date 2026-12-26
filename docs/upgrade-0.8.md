@@ -1,9 +1,16 @@
-# Upgrading to W3GoAudit 0.8
+# Upgrading from W3GoAudit 0.8 to 0.9
 
-The beta-dev W3GoAudit 0.8.0 uses output schema 2.0.0 and the root scan command.
-SDK and CLI compatibility are intentionally not preserved during beta.
-It pairs with official pack 3.0.1 and W3Solidity 0.2.0. The companion VSIX is
-distributed with the core GitHub release; no Marketplace publication is implied.
+v0.8.0 introduced numbered workflows with W3Solidity v0.2.0.
+v0.9.0 retains full-report schema 2.0.0 and pack v3.0.1. Its
+`--review` profile is a separate source packet, not an editor input or cache.
+
+1. Install v0.9.0 or build it from source. Check the executable on PATH and the
+   editor setting `w3solidity.binaryPath` separately.
+2. Rescan original source, not a pre-patch database. v0.9.0 pins
+   solast-go v0.1.16, which preserves call options and return bindings inside
+   `try`. Older databases cannot recover omitted syntax by reloading JSON.
+3. Use a full scan for the editor. Use `--review -o <new-directory>` for a
+   separate packet with source snapshots. Neither profile installs dependencies.
 
 Reentrancy guard decisions now use bounded storage-transition and callback
 proofs, not modifier names or read/write coincidence. Rebuild cached results.
@@ -16,8 +23,7 @@ shared callbacks can prevent suppression even when one entry has a valid lock.
 Use the Go security floor in go.mod or a newer patched toolchain. Rebuild or
 reinstall the binary and verify the executable selected by your PATH. The
 extension's configured binaryPath overrides PATH. Updating templates alone
-cannot install workflow, evidence or baseline changes. The official 20-rule
-pack is unchanged and needs no new pack release.
+cannot install workflow, evidence or baseline changes. No rule update is needed to enable the new parser or report profile.
 
 ```sh
 go build -trimpath -o w3goaudit ./cmd/w3goaudit
@@ -25,7 +31,7 @@ go build -trimpath -o w3goaudit ./cmd/w3goaudit
 ./w3goaudit ./contracts -o ./contracts-audit --html
 ```
 
-Use go install with the 0.8.0 tag only after that tag is published. A fresh scan
+A fresh full scan
 creates data/workflows.json and updates the canonical manifest and data files.
 Data files are the consumer contract; human
 Markdown, Mermaid and HTML are not machine input.
@@ -43,8 +49,8 @@ Use extract evidence for bounded structured packets and source-bound paging.
 Run extract evidence --help for function, contract, state, flow, finding and
 occurrence targets and budget flags. Human diagrams stay in reports.
 
-Rebuild database caches with the beta binary. The current `cacheFormatVersion`
-is `beta-20261022`. Caches missing required canonical
+Rebuild database caches with the new binary. The current `cacheFormatVersion`
+is `beta-20261223`. Caches missing required canonical
 fields are rejected instead of being reinterpreted.
 Current semantic/workflow capability versions and exact source, owner, MRO and
 entry references are required before analysis. Corrupt caches return a rebuild
@@ -73,7 +79,8 @@ unverified. Coverage loss can fail CI even when raw finding counts match.
 
 ## W3Solidity
 
-Install the new VSIX and select the 0.8.0 core binary. Auto-scan is on by default;
+Use W3Solidity v0.2.0 with a compatible full-report binary. Select your local
+build for the v0.9.0 changes. Automatic scanning is on by default;
 results live under ~/.w3goaudit/results per workspace unless configured
 otherwise. Workflow Audit uses stored routes and source ranges, not report
 diagrams. Restricted Mode disables the extension because its scanner,

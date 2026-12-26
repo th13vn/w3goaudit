@@ -53,6 +53,9 @@ and record transaction-context and external-boundary evidence.
 - Yul if/switch/for and storage-slot accesses are represented. Unknown parser operations remain explicit. Source-unit free functions live in Database.FreeFunctions and use `$file` identity, never fake deployable contracts.
 - Named scalar/tuple returns include bare return, fallthrough and primitive defaults. Yul value-call effects expand before their predicate. Deployment workflows include base constructor bodies and state declaration initializers; unresolved constructor arguments retain omissions.
 - Scan-local builders use injected logging and diagnostics.
+- The v0.1.16 parser preserves try call options. Success and catch parameters are local to their arm. Preserve call
+  options and creation identity before classification; each arm remains a
+  separate branch, not a proof of which external outcome occurs.
 
 ## Change checklist
 

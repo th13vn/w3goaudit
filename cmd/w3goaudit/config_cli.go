@@ -14,7 +14,7 @@ func applyConfigDefaults(cmd *cobra.Command, cfg *home.Config, opts *scanOptions
 	if cfg == nil || opts == nil {
 		return
 	}
-	if !cmd.Flags().Changed("html") && cfg.Output.HTML {
+	if !opts.Review && !cmd.Flags().Changed("html") && cfg.Output.HTML {
 		opts.HTML = true
 	}
 	if !cmd.Flags().Changed("min-severity") && cfg.Scan.MinSeverity != "" {

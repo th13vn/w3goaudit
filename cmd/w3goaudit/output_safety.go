@@ -6,7 +6,39 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/th13vn/w3goaudit/pkg/types"
 )
+
+// A single-file scan can resolve imports outside the selected file. Check
+// every stored input before the review writer publishes its generation.
+func validateReviewDestination(dir, cache string, db *types.Database) error {
+	output, err := canonicalBoundaryPath(dir)
+	if err != nil {
+		return err
+	}
+	check := func(file string) error {
+		path, err := canonicalBoundaryPath(file)
+		if err != nil {
+			return err
+		}
+		if pathContains(output, path) || pathContains(path, output) {
+			return fmt.Errorf("review output %q and input %q overlap", dir, file)
+		}
+		return nil
+	}
+	if cache != "" {
+		if err := check(cache); err != nil {
+			return err
+		}
+	}
+	for file := range db.SourceFiles {
+		if err := check(file); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func validateOutputBoundary(inputPath, dbPath, outputPath string) error {
 	if strings.TrimSpace(outputPath) == "" {

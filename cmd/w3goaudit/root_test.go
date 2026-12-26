@@ -242,7 +242,7 @@ func isolatedStdoutScan(t *testing.T, label string) capturedScan {
 		mark: path,
 		opts: scanOptions{
 			InputPath:    path,
-			TemplatePath: "../../templates/test/feature-inside.yaml",
+			TemplatePath: "../../templates/official/medium/tx-origin-auth.yaml",
 			StdoutOnly:   true,
 			Verbose:      true,
 			NoColor:      true,

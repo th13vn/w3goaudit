@@ -27,8 +27,8 @@ func TestOfficialPackUsesCanonicalVocabulary(t *testing.T) {
 			t.Fatalf("%s has no top-level mapping", path)
 		}
 		id := nestedScalar(rootNode, "meta", "id")
-		if retiredOfficialIDs[id] {
-			t.Errorf("%s uses retired official ID %q", path, id)
+		if !approvedOfficialIDs[id] {
+			t.Errorf("%s uses an ID outside the official inventory: %q", path, id)
 		}
 		query := mappingValueNode(rootNode, "query")
 		if query == nil {
@@ -135,28 +135,7 @@ func TestOfficialPackUsesPresenceOnlyMarkersWithoutAuthoredBooleans(t *testing.T
 
 func TestOfficialPackInventoryIsMigrationSized(t *testing.T) {
 	root := repoRoot(t)
-	want := []string{
-		"CRITICAL-DELEGATECALL-USER-INPUT",
-		"CRITICAL-SELFDESTRUCT-UNPROTECTED",
-		"HIGH-ARBITRARY-LOW-LEVEL-CALL",
-		"HIGH-ENCODE-PACKED-COLLISION",
-		"HIGH-INCORRECT-EXP",
-		"HIGH-MSG-VALUE-IN-LOOP",
-		"HIGH-NO-SLIPPAGE-CHECK",
-		"HIGH-REENTRANCY-PATTERN",
-		"HIGH-UNCHECKED-ERC20-TRANSFER",
-		"HIGH-UNPROTECTED-INITIALIZER",
-		"HIGH-UNRESTRICTED-TRANSFEROWNERSHIP",
-		"HIGH-WEAK-PRNG",
-		"MEDIUM-BIDI-CHARACTERS",
-		"MEDIUM-DANGEROUS-STRICT-EQUALITY",
-		"MEDIUM-DIVIDE-BEFORE-MULTIPLY",
-		"MEDIUM-TX-ORIGIN-AUTH",
-		"MEDIUM-UNCHECKED-ARITHMETIC",
-		"MEDIUM-UNCHECKED-LOWLEVEL-CALL",
-		"MEDIUM-UNCHECKED-SEND",
-		"MEDIUM-VIEW-PURE-MODIFIES-STATE",
-	}
+	want := approvedOfficialIDs
 	got := make(map[string]struct{}, len(want))
 	forEachOfficialTemplate(t, filepath.Join(root, "templates", "official"), func(path string) {
 		tmpl, err := LoadTemplate(path)
@@ -168,39 +147,35 @@ func TestOfficialPackInventoryIsMigrationSized(t *testing.T) {
 	if len(got) != len(want) {
 		t.Fatalf("official template count = %d, want %d", len(got), len(want))
 	}
-	for _, id := range want {
+	for id := range want {
 		if _, ok := got[id]; !ok {
 			t.Errorf("official pack missing canonical ID %q", id)
 		}
 	}
 }
 
-var retiredOfficialIDs = map[string]bool{
-	// Unsupported rework and merged-family IDs leave the trusted pack until
-	// generic semantic evidence is available. The migration deliberately
-	// prefers a smaller truthful pack over protocol-name or source-regex claims.
-	"HIGH-ARBITRARY-SEND-ETH":                  true,
-	"HIGH-ARBITRARY-TRANSFERFROM":              true,
-	"HIGH-DELEGATECALL-IN-LOOP":                true,
-	"HIGH-ECDSA-RECOVER-MALLEABLE":             true,
-	"HIGH-ERC20-PUBLIC-BURN":                   true,
-	"HIGH-ORACLE-PRICE-UPDATE-UNRESTRICTED":    true,
-	"HIGH-PROXY-STORAGE-COLLISION":             true,
-	"HIGH-REENTRANCY-BALANCE":                  true,
-	"HIGH-UNISWAP-CALLBACK-UNPROTECTED":        true,
-	"HIGH-UNISWAP-V4-HOOK-UNPROTECTED":         true,
-	"MEDIUM-ORACLE-CURVE-SPOT-PRICE":           true,
-	"MEDIUM-ORACLE-LP-SPOT-PRICE":              true,
-	"HIGH-CALLBACK-REENTRANCY":                 true,
-	"HIGH-READONLY-REENTRANCY":                 true,
-	"MEDIUM-ORACLE-ROUND-VALIDATION":           true,
-	"HIGH-ERC721-CALLBACK-REENTRANCY":          true,
-	"HIGH-ERC777-CALLBACK-REENTRANCY":          true,
-	"HIGH-READONLY-REENTRANCY-BALANCER":        true,
-	"HIGH-READONLY-REENTRANCY-CURVE":           true,
-	"MEDIUM-STALE-ORACLE-DATA":                 true,
-	"MEDIUM-DEPRECATED-CHAINLINK-LATESTANSWER": true,
-	"MEDIUM-BOOLEAN-CST":                       true,
+// Reject unknown and retired IDs without carrying a second rule catalog.
+var approvedOfficialIDs = map[string]bool{
+	"CRITICAL-DELEGATECALL-USER-INPUT":    true,
+	"CRITICAL-SELFDESTRUCT-UNPROTECTED":   true,
+	"HIGH-ARBITRARY-LOW-LEVEL-CALL":       true,
+	"HIGH-ENCODE-PACKED-COLLISION":        true,
+	"HIGH-INCORRECT-EXP":                  true,
+	"HIGH-MSG-VALUE-IN-LOOP":              true,
+	"HIGH-NO-SLIPPAGE-CHECK":              true,
+	"HIGH-REENTRANCY-PATTERN":             true,
+	"HIGH-UNCHECKED-ERC20-TRANSFER":       true,
+	"HIGH-UNPROTECTED-INITIALIZER":        true,
+	"HIGH-UNRESTRICTED-TRANSFEROWNERSHIP": true,
+	"HIGH-WEAK-PRNG":                      true,
+	"MEDIUM-BIDI-CHARACTERS":              true,
+	"MEDIUM-DANGEROUS-STRICT-EQUALITY":    true,
+	"MEDIUM-DIVIDE-BEFORE-MULTIPLY":       true,
+	"MEDIUM-TX-ORIGIN-AUTH":               true,
+	"MEDIUM-UNCHECKED-ARITHMETIC":         true,
+	"MEDIUM-UNCHECKED-LOWLEVEL-CALL":      true,
+	"MEDIUM-UNCHECKED-SEND":               true,
+	"MEDIUM-VIEW-PURE-MODIFIES-STATE":     true,
 }
 
 var forbiddenOfficialQueryKeys = map[string]bool{
@@ -309,11 +284,8 @@ func TestRepositoryTemplatePackIsValidWQL(t *testing.T) {
 		want  int
 		fixed bool
 	}{
-		// The trusted official pack is intentionally migration-sized. Its
-		// inventory is derived from the filesystem so removing an unproven
-		// detector cannot leave a stale count assertion behind.
+		// The inventory test above pins the exact public IDs.
 		{path: "templates/official"},
-		{path: "templates/test", want: 5, fixed: true},
 	}
 	// The benchmark template lane lives under the dev-only, git-ignored
 	// scripts/benchmark/ harness; only assert it when the harness is present.
@@ -369,6 +341,14 @@ func validateRepositoryTemplateLane(t *testing.T, root, templateRoot string) int
 		t.Fatalf("required template lane %s contains no .yaml templates", templateRoot)
 	}
 	return count
+}
+
+func hasDocumentationInput(root, rel string) bool {
+	if filepath.Base(rel) == "AI.md" {
+		_, err := os.Stat(filepath.Join(root, rel))
+		return !os.IsNotExist(err)
+	}
+	return !strings.HasPrefix(rel, "scripts/benchmark/") || benchmarkHarnessAvailable(root)
 }
 
 func TestAuthoritativeWQLDocsUseCanonicalVocabulary(t *testing.T) {
@@ -461,8 +441,8 @@ func TestAuthoritativeWQLDocsUseCanonicalVocabulary(t *testing.T) {
 		},
 	}
 	for rel, obsoleteTerms := range staleText {
-		if strings.HasPrefix(rel, "scripts/benchmark/") && !benchmarkHarnessAvailable(root) {
-			continue // dev-only harness not checked out
+		if !hasDocumentationInput(root, rel) {
+			continue // Maintainer-only input not present in a public checkout.
 		}
 		text := readRepositoryText(t, root, rel)
 		for _, obsolete := range obsoleteTerms {
@@ -509,10 +489,6 @@ func TestAuthoritativeWQLDocsUseCanonicalVocabulary(t *testing.T) {
 		"scripts/benchmark/templates/4naly3er-inspired/M-erc721-safe-transfer-from.yaml": {
 			"token_call",
 		},
-		"templates/test/feature-inside.yaml": {
-			"contains + inside",
-			"`inside` ancestor-traversal operator",
-		},
 		"test-data/core/engine-features/README.md": {
 			"match.sequence",
 			"`contains` + `inside`",
@@ -538,8 +514,8 @@ func TestAuthoritativeWQLDocsUseCanonicalVocabulary(t *testing.T) {
 		},
 	}
 	for rel, obsoleteTerms := range activeVocabulary {
-		if strings.HasPrefix(rel, "scripts/benchmark/") && !benchmarkHarnessAvailable(root) {
-			continue // dev-only harness not checked out
+		if !hasDocumentationInput(root, rel) {
+			continue // Maintainer-only input not present in a public checkout.
 		}
 		text := readRepositoryText(t, root, rel)
 		for _, obsolete := range obsoleteTerms {
@@ -549,9 +525,9 @@ func TestAuthoritativeWQLDocsUseCanonicalVocabulary(t *testing.T) {
 		}
 	}
 
-	templateIndex := readRepositoryText(t, root, "templates/AI.md")
+	templateIndex := readRepositoryText(t, root, "docs/wql-syntax.md")
 	if !strings.Contains(templateIndex, "delegatecall` whose target flows from a parameter or caller identity") {
-		t.Errorf("templates/AI.md does not describe the widened delegatecall taint source")
+		t.Errorf("docs/wql-syntax.md does not describe the widened delegatecall taint source")
 	}
 }
 

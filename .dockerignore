@@ -2,8 +2,43 @@
 .DS_Store
 .vscode/
 
-# Benchmark output is mounted at runtime, not baked into the image.
-benchmarks/results/
+# Local audit inputs, outputs and workspace state.
+assets/
+benchmarks/
+review/
+cached-review/
+**/.vscode/
+**/agents/
+**/audit/
+**/evidence/
+**/exports/
+**/findings/
+**/logs/
+**/mainnet/
+**/poc/
+**/reports/
+**/results/
+**/scans/
+**/scan-history/
+**/scanning-history/
+**/work/
+**/*.log
+**/findings.json
+**/diagnostics.json
+**/REVIEW.md
+**/SHA256SUMS*
+**/AGENTS.md
+
+# Local secrets and key material.
+**/.env
+**/.env.*
+**/.envrc
+**/credentials/
+**/secrets/
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
 
 # Local build/cache noise.
 **/__pycache__/

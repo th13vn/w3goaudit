@@ -632,7 +632,7 @@ func (b *Builder) populateBoundaryResult(fact *types.ExternalBoundaryFact, file 
 			refIDs = append(refIDs, target.RefIDs...)
 		}
 		// Follow the result through plain local copies such as
-		// `bool transferred = success && ...` (Axelar SafeTokenCall).
+		// `bool transferred = success && ...`.
 		refIDs = boundaryResultAliases(root, node, refIDs)
 		for _, check := range laterBoundaryChecks(root, node, refIDs) {
 			fact.Result.CheckSites = append(fact.Result.CheckSites, boundaryRange(file, check))
@@ -643,7 +643,7 @@ func (b *Builder) populateBoundaryResult(fact *types.ExternalBoundaryFact, file 
 		}
 		// A result handed back to the caller is the caller's to check:
 		// `return success && ...` (OpenZeppelin _callOptionalReturnBool) or a
-		// named return variable (Euler EVC callWithContextInternal).
+		// named return variable.
 		if b.boundaryResultReturned(fact, root, node, refIDs) {
 			fact.Result.Disposition = types.BoundaryResultReturned
 			return

@@ -1336,27 +1336,37 @@ func (b *ASTBuilder) buildTryStatement(stmt *ast.TryStatement) *types.ASTNode {
 	// build them and tag each as an exclusive arm: a statement in the body and a
 	// statement in a catch clause can never both execute, so a `sequence` must
 	// not pair them (e.g. a CEI sequence that crosses the try/catch boundary).
-	if stmt.Body != nil {
-		bodyNode := types.NewASTNode(types.KindStmtBlock)
-		b.locator.apply(bodyNode, stmt.Body)
-		bodyNode.SetAttribute("try_part", "body")
-		b.buildBlock(bodyNode, stmt.Body)
-		node.AddChild(bodyNode)
-	}
+	b.buildTryArm(node, stmt.Body, stmt.ReturnParameters, "body")
 
 	// Catch clauses — each mutually exclusive with the body and the others.
 	for i, clause := range stmt.CatchClauses {
-		if clause == nil || clause.Body == nil {
+		if clause == nil {
 			continue
 		}
-		catchNode := types.NewASTNode(types.KindStmtBlock)
-		b.locator.apply(catchNode, clause.Body)
-		catchNode.SetAttribute("try_part", fmt.Sprintf("catch:%d", i))
-		b.buildBlock(catchNode, clause.Body)
-		node.AddChild(catchNode)
+		b.buildTryArm(node, clause.Body, clause.Parameters, fmt.Sprintf("catch:%d", i))
 	}
 
 	return node
+}
+
+func (b *ASTBuilder) buildTryArm(parent *types.ASTNode, body *ast.Block, parameters []*ast.VariableDeclaration, part string) {
+	if body == nil {
+		return
+	}
+	b.pushSymbolScope()
+	defer b.popSymbolScope()
+	arm := types.NewASTNode(types.KindStmtBlock)
+	b.locator.apply(arm, body)
+	arm.SetAttribute("try_part", part)
+	for _, parameter := range parameters {
+		if parameter != nil && parameter.Name != "" {
+			info := b.typeInfoFromTypeName(getTypeName(parameter.TypeName), "local_var")
+			b.declareSymbol(parameter.Name, "local_var", info, parameter.StorageLocation)
+			delete(b.taintTable, parameter.Name)
+		}
+	}
+	b.buildBlock(arm, body)
+	parent.AddChild(arm)
 }
 
 // buildExpression dispatches to buildExpressionInner and stamps source
@@ -1490,9 +1500,7 @@ func (b *ASTBuilder) classifyCallExpression(call *ast.FunctionCall) callShape {
 	case *ast.NewExpression:
 		// `new Contract(args)` — deploys and runs code. Classified as call.create
 		// so `kind: call.create` and the outgoing_call/any_call groups match it.
-		shape.callName = getTypeName(expr.TypeName)
-		shape.callType = types.KindCallCreate
-		shape.resultType = b.typeInfoFromTypeName(shape.callName, "new")
+		b.classifyCreation(expr, &shape)
 
 	case *ast.MemberAccess:
 		// Member access call: token.transfer(), addr.call(), etc.
@@ -1513,12 +1521,20 @@ func (b *ASTBuilder) classifyCallExpression(call *ast.FunctionCall) callShape {
 		}
 
 	case *ast.FunctionCallOptions:
-		// Calls with options like: addr.call{value: x}("")
-		if ma, ok := expr.Expression.(*ast.MemberAccess); ok {
-			b.classifyMemberCallee(call, ma, &shape)
+		switch callee := expr.Expression.(type) {
+		case *ast.MemberAccess:
+			b.classifyMemberCallee(call, callee, &shape)
+		case *ast.NewExpression:
+			b.classifyCreation(callee, &shape)
 		}
 	}
 	return shape
+}
+
+func (b *ASTBuilder) classifyCreation(expr *ast.NewExpression, shape *callShape) {
+	shape.callName = getTypeName(expr.TypeName)
+	shape.callType = types.KindCallCreate
+	shape.resultType = b.typeInfoFromTypeName(shape.callName, "new")
 }
 
 // classifyIdentifierCallee classifies a direct call `foo(...)`: the
@@ -1633,6 +1649,10 @@ func (b *ASTBuilder) buildFunctionCall(call *ast.FunctionCall) *types.ASTNode {
 				}
 			case "salt":
 				node.SetAttribute("has_salt", true)
+				if sn := b.buildExpression(fco.Options[i]); sn != nil {
+					sn.SetAttribute("call_option", "salt")
+					node.AddChild(sn)
+				}
 			}
 		}
 	}

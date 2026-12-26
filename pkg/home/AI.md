@@ -4,6 +4,10 @@ Manages the cross-platform `~/.w3goaudit` directory: the user config file and
 the template home, mirroring the published template pack nuclei-style (downloaded
 from GitHub Releases — never `git clone`).
 
+Updating the managed rule pack does not update the CLI, parser or extension.
+It also never installs imports from the Solidity project. The full and review
+profiles share template precedence.
+
 ## Responsibilities
 
 - Locate `~/.w3goaudit` via `os.UserHomeDir()` (same path semantics on macOS,

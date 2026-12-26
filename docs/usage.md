@@ -7,10 +7,10 @@ Complete guide for using W3GoAudit as a CLI tool and Go SDK.
 ## Table of Contents
 
 - [Installation](#installation)
-- [Competitive Benchmark](#competitive-benchmark)
 - [CLI Usage](#cli-usage)
   - [Default Scan (No Subcommand)](#default-scan)
   - [Result Folder Layout](#result-folder-layout)
+  - [Source review packet](#source-review-packet)
   - [Build Command](#build-command)
   - [Extract Commands](#extract-commands)
   - [Completion Command](#completion-command)
@@ -24,6 +24,9 @@ Complete guide for using W3GoAudit as a CLI tool and Go SDK.
 ---
 
 ## Installation
+
+This guide describes v0.9.0. `--review` and the try/catch parser fix need v0.9.0
+or later. `@latest` and `--update` install the latest published Go module.
 
 ### Prerequisites
 
@@ -63,13 +66,7 @@ sudo mv w3goaudit /usr/local/bin/
 w3goaudit version
 ```
 
-For source contributors, use the Go version from `go.mod` and run formatting,
-`go mod tidy -diff`, vet, staticcheck v0.6.1/gocyclo v0.6.0, Markdown link
-checks, normal/race/shuffled tests, host and Linux ARM64 builds, govulncheck
-v1.1.4, an official-template scan with manifest/JSON/SARIF/offline-HTML
-validation, and the Docker Compose competitive benchmark (precision >= 0.65,
-recall >= 0.95, zero failed cases) locally or in user-owned external
-automation.
+See [contributing](../CONTRIBUTING.md#release-gates) for development checks.
 
 ### Self-Update
 
@@ -78,36 +75,8 @@ automation.
 w3goaudit --update      # or -u
 ```
 
-`--update` uses your local Go toolchain (no platform binaries are shipped). If
+`--update` uses the local Go toolchain rather than downloading a prebuilt binary. If
 `go` is not on your PATH it reports a clear message instead of failing opaquely.
-
----
-
-## Competitive Benchmark
-
-The w3goaudit-only quality gate runs via the local CLI — no Docker required:
-
-```bash
-go build -o /tmp/w3goaudit ./cmd/w3goaudit
-python3 scripts/benchmark/run_benchmark.py --suite competitive --tools w3goaudit \
-  --w3goaudit-bin /tmp/w3goaudit --out benchmarks/results/latest
-python3 scripts/benchmark/assert_thresholds.py benchmarks/results/latest/benchmark.json
-```
-
-Docker Compose is the supported host entry point for the **multi-tool
-comparison** against the pinned scanners (Slither/Semgrep/4naly3er); its
-Dockerfile derives and verifies the Go version directly from the repository's
-`go.mod`.
-
-```bash
-docker compose -f scripts/benchmark/compose.yaml run --rm benchmark
-```
-
-Both lanes own only `benchmarks/results/<RUN_NAME>/` at run time; durable
-results are stored as tracked dated reports in `benchmarks/`
-(`yyyy-mm-dd-<commit-slug>.md`). The image verifies the reviewed generated-lock
-hash for the pinned 4naly3er commit. See
-[`scripts/benchmark/README.md`](../scripts/benchmark/README.md) for suites and tool selection.
 
 ---
 
@@ -115,11 +84,11 @@ hash for the pinned 4naly3er commit. See
 
 ### Default Scan
 
-**Scan Solidity contracts and write a result folder.**
+Use the root command for a full report. For other output modes, see [flags](#flags).
 
 When no subcommand is given, w3goaudit runs the default scan. It is the scan —
 there is no `scan` subcommand. The terminal shows staged progress and a summary;
-the full results are written to a **result folder** (see
+the default full report is written to a dedicated **result folder** (see
 [Result Folder Layout](#result-folder-layout)):
 
 1. **Progress** — `▶ Reading sources`, `▶ Building database`, `▶ Scanning`, `▶ Writing report`
@@ -137,7 +106,7 @@ The resolved result folder must be separate from the selected source scope.
 W3GoAudit rejects an output that equals, contains, or is contained by the scan
 scope after resolving symlink aliases. The rejection occurs before `run.log`
 or any report file is created. A `--db` scan uses the cached `scanTarget`, with
-`projectRoot` as the fallback for older databases.
+`projectRoot` as the fallback if no target is stored. Obsolete database formats are rejected.
 
 #### Basic Syntax
 
@@ -148,14 +117,17 @@ w3goaudit --db <data/database.json> [flags]
 
 #### Flags
 
-Every flag has a long and short form.
+A blank Short column means the option has no short form.
 
 | Flag                         | Short | Type   | Description                                                                                                                                                      |
 | ---------------------------- | ----- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--output`                   | `-o`  | string | Result folder path. It must not equal, contain, or be contained by the source scope. Default: a folder named after the scanned project dir (or `.sol` file stem); `-audit` is appended if needed |
 | `--template`                 | `-t`  | string | Template file or directory. Precedence: `--template` > `~/.w3goaudit/templates/` (when populated) > embedded official pack                                       |
 | `--db`                       | `-d`  | string | Load a pre-built database JSON (e.g. `data/database.json`) instead of parsing source                                                                           |
-| `--verbose`                  | `-v`  | bool   | Show detailed progress on the terminal. Full detail is **always** written to `run.log` regardless of this flag                                                   |
+| `--verbose` | `-v` | bool | Show terminal detail. Full reports also capture it in `run.log`. |
+| `--review` | | bool | Write a [source review packet](#source-review-packet). Requires an explicit new output path. |
+| `--baseline` | | string | Compare findings with an earlier `data/findings.json`. |
+| `--fail-on-new` | | bool | With `--baseline`, fail for new findings or an incomparable baseline. |
 | `--severity`                 | `-s`  | string | Report **exactly** these severities, comma-separated (e.g. `high,critical`)                                                                                      |
 | `--min-severity`             | `-m`  | string | Report findings at or above this threshold (`critical`/`high`/`medium`/`low`/`info`)                                                                             |
 | `--include`                  | `-i`  | string | Comma-separated template-ID glob(s); only matching findings are reported                                                                                         |
@@ -175,11 +147,10 @@ Every flag has a long and short form.
 
 **Behavior notes:**
 
-- **Markdown is the human format and JSON lives in `data/`** — there are no
-  scan-format flags. SARIF (`results.sarif`) and the verbose
-  `run.log` are always written.
-- The result folder is **overwritten in place** on a re-scan; the `contracts/`
-  tree is regenerated wholesale, so no stale per-contract folders survive.
+- The full report includes Markdown, SARIF, a log and a database. It uses a
+  sibling stage to replace managed files on a rescan. Use a dedicated directory.
+- `--review` writes source snapshots instead of a reusable database. Its output
+  path must not exist. `--stdout` suppresses report creation entirely.
 - `--template README.md` is rejected before YAML parsing — only `.yaml` /
   `.yml` files or directories are accepted.
 - Template directories fail closed by default. A malformed template, missing
@@ -213,7 +184,7 @@ Every flag has a long and short form.
 
 #### Examples
 
-**Scan a directory → `./contracts/` result folder (default name):**
+**Scan a directory (the default output is `./contracts-audit` when the name would overlap):**
 ```bash
 w3goaudit ./contracts/
 ```
@@ -271,44 +242,23 @@ w3goaudit ./contracts/ --strict-parse
 w3goaudit -l
 ```
 
-**Verbose terminal output (full detail is always in run.log):**
+**Verbose terminal output for a full report:**
 ```bash
 w3goaudit ./contracts/ -v
 ```
 
-#### Console Output Example
+#### Reading console output
 
-```
-▶ Reading sources: ./contracts/
-▶ Building database: 5 files, 8 contracts, 45 functions
-▶ Scanning: 20 official templates (~/.w3goaudit/templates)
-▶ Writing report: ./contracts-audit
-
-2 findings: 2 HIGH · scanned 3 contracts in 131ms
-
-── Findings ────────────────────────────────────────────────────
-
-  🟠 HIGH (2 findings)
-  ────────────────────────────────────────────────────────
-  1. Potential Reentrancy
-  2. Unchecked ERC20 transfer return value
-
-  ════════════════════════════════════════════════════════
-  Scan Complete. Total Issues: 2
-  (full detail in the result folder; re-run with --verbose for console detail)
-
-📂 Results written to: ./contracts-audit
-   README.md · audit.md · results.sarif · run.log
-   data/ (manifest.json, findings.json, overview.json, diagnostics.json, database.json, nav.json, explorer.json, xref.json)
-   contracts/<source-path>__<Contract>.md
-```
+Progress, a summary and findings appear on the terminal. The full report lists
+`README.md · audit.md · results.sarif · run.log` and points to the result folder.
+Use `--verbose` for detail, or `--stdout` to omit the folder.
 
 ---
 
 ### Result Folder Layout
 
-Every scan (unless `--stdout/-q`) writes an opinionated result folder for a
-human auditor and stable machine consumers:
+This is the default full report. For a source-only reading workflow, see
+[Source review packet](#source-review-packet). `--stdout` creates no report.
 
 ```
 <output>/
@@ -322,7 +272,7 @@ human auditor and stable machine consumers:
 │   ├── database.json      # canonical DB — reuse via --db data/database.json
 │   ├── findings.json
 │   ├── overview.json
-│   ├── diagnostics.json    # analysis-quality diagnostics; [] when complete
+│   ├── diagnostics.json    # analysis quality, counts and diagnostics
 │   ├── interactions.json   # deterministic external-boundary evidence
 │   ├── workflows.json      # numbered per-function flow audit inventory
 │   ├── hunter.json         # ranked entry-point reading order
@@ -402,10 +352,37 @@ w3goaudit build ./contracts/ -o database.json --strict-imports
 w3goaudit build ./contracts/ -o database.json --strict-parse
 ```
 
+Use a separate output file. Never set `-o` to a source or dependency file.
 The resulting `database.json` can later be re-scanned with
 `w3goaudit --db database.json`.
 
 ---
+
+### Source review packet
+
+Write a compact packet for source review without changing the scan.
+
+```bash
+w3goaudit ./contracts --review --output ./review
+```
+
+The destination must not exist. Use `--db <file>` instead of a source path to
+review a cache. Do not combine `--review` with `--html`, `--stdout` or
+`--list-templates`.
+
+| File | Contents |
+| --- | --- |
+| `data/manifest.json` | Review profile, source map, SHA-256 digests, definition ranges and resolved links |
+| `data/findings.json`, `data/diagnostics.json` | The same findings and diagnostics as full mode |
+| `data/sources/<n>.sol` | One exact snapshot per analyzed file, including resolved imports |
+| `README.md` | Packet layout |
+
+Use `sources[].file` to find the snapshot for a finding. Follow `links[].to`
+to `definitions[]` for the helper's zero-based, half-open byte range. Check
+diagnostics for missing sources or links.
+
+The packet contains source code. Keep it out of Git and share it only with
+authorized readers. Use full mode for SARIF, workflow data or the VS Code index.
 
 ### Extract commands
 
@@ -465,6 +442,9 @@ Use W3GoAudit as a Go library in your projects.
 
 ### Installation
 
+For a released SDK, use the published module. For changes that are only
+available locally, build and run examples inside this checkout.
+
 ```bash
 go get github.com/th13vn/w3goaudit
 ```
@@ -509,7 +489,7 @@ See [SDK Documentation](./sdk.md) for full API reference.
 
 ## Result Folder & Artifacts
 
-A scan writes one result folder (see [Result Folder Layout](#result-folder-layout)).
+The default full report uses one folder (see [Result Folder Layout](#result-folder-layout)).
 `results.sarif`, `run.log`, and the `data/` JSON are always produced; the HTML
 mirror is opt-in via `--html/-H`.
 
@@ -520,28 +500,14 @@ bundle can inject a fixed clock through `report.GeneratorOptions.Now` and
 
 ### Console (Terminal)
 
-Staged progress lines, then a one-line summary header:
-
-```
-2 findings: 2 HIGH · scanned 3 contracts in 131ms
-```
-
-ANSI color is auto-disabled when stdout isn't a TTY (so piped output stays clean).
-`--no-color` and the `NO_COLOR` env var also disable color. When a rule matched in
-an internal helper the entrypoint reaches, each finding carries a reachability
-continuation under its `Location:` line:
-
-```
-Location: …/Vault.sol:352 in _commit()
-↳ via VulnerableSwappedArgsForward.depositFrom() ⇒ …_stage() ⇒ …_commit()
-↳ fix-here: VulnerableSwappedArgsForward.depositFrom
-```
+The terminal shows progress and a summary. A full report includes a log;
+`--review` prints the packet location instead. `--stdout` writes neither.
 
 By default the console lists **finding titles only** (one line each) so output
 fits the terminal; the `Location:`/`Confidence:`/`Details:` block and the
-reachability continuation shown above are printed to the terminal only under
-`--verbose`. The full detail is always written to `audit.md` and
-`data/findings.json` in the result folder.
+reachability continuation are printed to the terminal only under
+`--verbose`. In a full report, `audit.md` and `data/findings.json` carry the details.
+Review packets retain `data/findings.json` without the consolidated report.
 
 ### Markdown – consolidated audit and contract deep dives
 
@@ -620,7 +586,7 @@ opening the report makes no CDN request.
 
 ### SARIF — `results.sarif`
 
-Always written (single file — schema requirement).
+Full reports write one SARIF file. Review packets and terminal-only scans omit it.
 
 - SARIF 2.1.0, portable relative URIs + `originalUriBaseIds.srcRoot`
 - Severity → SARIF level: `CRITICAL`/`HIGH` → `error`, `MEDIUM` → `warning`, `LOW`/`INFO` → `note`
@@ -677,8 +643,24 @@ model configuration belongs to a future external Assistant workflow.
 
 W3GoAudit automatically detects:
 - **Foundry:** `foundry.toml`
-- **Hardhat:** `hardhat.config.js` or `.ts`
-- **Truffle:** `truffle-config.js`
+- **Hardhat:** `hardhat.config.js`, `.ts`, `.cjs` or `.mjs`
+- **Truffle:** `truffle-config.js` or `truffle.js`
+- **Brownie and Ape:** `brownie-config.yaml` and `ape-config.yaml` (also `.yml`)
+
+The scanner reads `remappings.txt`, the active Foundry profile's `remappings`
+and `libs`, Brownie `compiler.solc.remappings` and Ape
+`solidity.import_remapping`. It can also read `settings.remappings` from local
+`metadata.json`, `standard-json-input.json`, `standard-json.json` and
+`build-info.json` (using nested `input` when present). Conflicting compiler
+remapping lists are ignored. These files describe mappings for source that
+already exists on disk; passing them as scan input or fetching their sources
+is not supported.
+
+The scanner searches installed `node_modules`, including hoisted dependencies
+inside the scan project, and vendored libraries without executing a project
+config or installing anything. If a dependency is missing, restore the exact
+locked version in a trusted checkout and scan again. Use `--strict-imports`
+when unresolved dependencies should fail the scan.
 
 ### Excluded Directories
 
@@ -707,18 +689,15 @@ official pack (always available, offline fallback).
 
 ### First-run download
 
-On first run, if `~/.w3goaudit/templates/` is empty, w3goaudit downloads the
-`zipball` of the latest release of `th13vn/w3goaudit-templates`
-(https://github.com/th13vn/w3goaudit-templates — release `v2.0.0+`, released pack
-inventory may differ from the embedded 20-template fallback),
-extracts the `.yaml`/`.yml`/`.md` files into the home, and records the tag in
-`templates/.version`. If the download fails (offline, repo/release unreachable),
-it falls back to the embedded pack — no hard failure, just a notice.
+If the managed template home is empty and there is no explicit template path,
+the CLI can download the latest [official release](https://github.com/th13vn/w3goaudit-templates/releases).
+It records the installed tag in `~/.w3goaudit/templates/.version`. If the first
+download fails, the embedded pack remains available. Use `--list-templates` to
+check which rules a scan would use.
 
-> **Compatibility:** w3goaudit v0.4 uses canonical WQL (`select`/`from`/`where`).
-> Fetch **w3goaudit-templates v2.0.0+**, which is authored in that syntax; the
-> older `v1.0.x` pack (`scope`/`filter`/`match`) will not load on v0.4. The
-> embedded fallback pack always matches the engine.
+Pack v3.0.1 needs core v0.7.0 or later. Core v0.8.0 and
+v0.9.0 support it. `--update-templates` does not update the parser,
+install Solidity dependencies or change an earlier report.
 
 Archive handling is resource-limited: 64 MiB compressed, 8 MiB per extracted
 file, 128 MiB total decompressed, 4,096 accepted files, and 8,192 total ZIP
@@ -749,7 +728,7 @@ exits 0 — not an error.
 | `No Solidity files found`             | Check path, ensure `.sol` files aren't in excluded dirs                                           |
 | `Template not found`                  | Use absolute path or relative from current directory                                              |
 | `Parse errors`                        | Ensure valid Solidity syntax                                                                      |
-| `No findings`                         | Use `--verbose` to verify templates loaded and matched, or inspect `run.log` in the result folder |
+| `No findings`                         | Use `--verbose` to verify the selected rules, or inspect `run.log` in a full report |
 | `Permission denied`                   | Check file permissions                                                                            |
 | `Out of memory`                       | Scan subdirectories separately, use `build` to cache                                              |
 | `extract evidence` returns no flows | Inspect call-graph diagnostics and exact target metadata. Rebuild the database when required canonical fields are missing. |
@@ -758,5 +737,5 @@ exits 0 — not an error.
 
 ```bash
 w3goaudit ./contracts/ --verbose   # tee detail to the terminal
-# Full detail is always captured in <output>/run.log, regardless of --verbose.
+# Full reports capture detail in <output>/run.log even without --verbose.
 ```

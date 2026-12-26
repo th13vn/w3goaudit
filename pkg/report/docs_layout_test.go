@@ -19,7 +19,7 @@ func TestCanonicalResultLayoutIsDocumented(t *testing.T) {
 		"docs/sdk.md":              {"FormatAuditMarkdown", "FormatAuditHTML", "FormatContractReportMarkdown", "BuildInteractionsJSON"},
 		"docs/extension-output.md": {"human reports are not an editor data dependency", "files.data", "files.data.interactions"},
 		"pkg/home/home.go":         {"html: false                      # also emit audit.html"},
-		"cmd/w3goaudit/root.go":    {"Version   = \"0.8.0\"", "Also emit audit.html into the result folder"},
+		"cmd/w3goaudit/root.go":    {"Version   = \"0.9.0\"", "Also emit audit.html into the result folder"},
 	}
 	for rel, wants := range checks {
 		content, err := os.ReadFile(filepath.Join(root, rel))

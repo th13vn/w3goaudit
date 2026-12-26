@@ -10,12 +10,8 @@ import (
 	"github.com/th13vn/w3goaudit/pkg/reader"
 )
 
-// TestOfficialPackFixtureGate is the labeled, repository-owned quality gate for
-// the official detector pack. It checks the complete finding identity emitted
-// by the same source build used by the normal scan, not the competitive
-// benchmark's separate template set. Every official finding must be accounted
-// for by this fixture corpus, and every labeled vulnerable site must remain
-// present.
+// This smoke test checks the count and basic identity shape. Individual
+// detector tests assert the expected positive and negative cases.
 func TestOfficialPackFixtureGate(t *testing.T) {
 	root := repoRoot(t)
 	sources, err := reader.NewWithOptions(reader.Options{}).Read(filepath.Join(root, "test-data/security"))

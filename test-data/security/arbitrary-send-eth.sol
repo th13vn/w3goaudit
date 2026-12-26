@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
 
-// Tests HIGH-ARBITRARY-SEND-ETH: ETH sent to a caller-chosen destination without
-// access control. The safe case mirrors SpiceFiNFT4626: the entry point forwards
-// msg.sender into an internal helper that gates on NFT ownership, so the
-// forwarded-caller-identity guard must be recognized as access control.
+// Compare a caller-chosen recipient with an ownership-checked withdrawal.
+// The second path forwards the caller identity through an internal helper.
 
 interface IERC721Like {
     function ownerOf(uint256 tokenId) external view returns (address);

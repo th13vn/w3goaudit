@@ -12,11 +12,13 @@ import (
 
 type foundryTomlConfig struct {
 	Remappings *[]string                     `toml:"remappings"`
+	Libs       *[]string                     `toml:"libs"`
 	Profile    map[string]foundryTomlProfile `toml:"profile"`
 }
 
 type foundryTomlProfile struct {
 	Remappings *[]string `toml:"remappings"`
+	Libs       *[]string `toml:"libs"`
 }
 
 type remappingCandidate struct {
@@ -50,42 +52,52 @@ func parseRemappingsFile(path string) ([]Remapping, error) {
 // parseFoundryTomlRemappings parses real TOML so comments and inactive
 // profiles cannot leak remappings into the selected Foundry configuration.
 func parseFoundryTomlRemappings(path string) ([]Remapping, error) {
-	content, err := os.ReadFile(path)
+	config, err := readFoundryToml(path)
 	if err != nil {
 		return nil, err
 	}
+	return remappingsFromSpecs(activeFoundryRemappingSpecs(config)), nil
+}
 
+func readFoundryToml(path string) (foundryTomlConfig, error) {
 	var config foundryTomlConfig
-	if err := toml.Unmarshal(content, &config); err != nil {
-		return nil, err
+	content, err := readLocalConfig(path)
+	if err != nil {
+		return config, err
 	}
+	return config, toml.Unmarshal(content, &config)
+}
 
-	specs := activeFoundryRemappingSpecs(config)
+func remappingsFromSpecs(specs []string) []Remapping {
 	remappings := make([]Remapping, 0, len(specs))
 	for _, spec := range specs {
 		if remapping, ok := parseRemapping(spec); ok {
 			remappings = append(remappings, remapping)
 		}
 	}
-	return remappings, nil
+	return remappings
 }
 
 func activeFoundryRemappingSpecs(config foundryTomlConfig) []string {
+	return activeFoundryStrings(config, config.Remappings, func(p foundryTomlProfile) *[]string { return p.Remappings })
+}
+
+func activeFoundryStrings(config foundryTomlConfig, top *[]string, field func(foundryTomlProfile) *[]string) []string {
 	profileName := strings.TrimSpace(os.Getenv("FOUNDRY_PROFILE"))
 	if profileName == "" {
 		profileName = "default"
 	}
 
-	if profile, ok := config.Profile[profileName]; ok && profile.Remappings != nil {
-		return *profile.Remappings
+	if value := field(config.Profile[profileName]); value != nil {
+		return *value
 	}
 	if profileName != "default" {
-		if profile, ok := config.Profile["default"]; ok && profile.Remappings != nil {
-			return *profile.Remappings
+		if value := field(config.Profile["default"]); value != nil {
+			return *value
 		}
 	}
-	if config.Remappings != nil {
-		return *config.Remappings
+	if top != nil {
+		return *top
 	}
 	return nil
 }
@@ -149,7 +161,15 @@ func applicableRemappings(remappings []Remapping, root, fromFile, importPath str
 }
 
 func relativeSourceUnit(root, fromFile string) (string, bool) {
-	relative, err := filepath.Rel(root, fromFile)
+	canonicalRoot, err := canonicalBoundaryPath(root)
+	if err != nil {
+		return "", false
+	}
+	canonicalFile, err := canonicalBoundaryPath(fromFile)
+	if err != nil || !pathWithinRoot(canonicalRoot, canonicalFile) {
+		return "", false
+	}
+	relative, err := filepath.Rel(canonicalRoot, canonicalFile)
 	if err != nil {
 		return "", false
 	}

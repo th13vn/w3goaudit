@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-// Fixture for `extract involve` and `extract inheritance` testing.
-//
-// VaultV1 is a main contract with two entry points that BOTH reach the
-// internal helper `_settle()`. `_settle()` in turn calls `_clamp()`.
-// `extract involve _settle` should return TWO workflows (deposit, withdraw).
-// `extract involve _clamp` should also return both workflows (transitively).
-// `extract inheritance VaultV1` should succeed (main contract).
-// `extract inheritance Math` should fail (library, not deployable).
+// Both entry points reach the same helper in the derived contract and then
+// the inherited helper. Use the database to inspect the call relationships.
 
 library Math {
     function clamp(uint256 v, uint256 max) internal pure returns (uint256) {

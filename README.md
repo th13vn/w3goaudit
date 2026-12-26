@@ -3,20 +3,36 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/th13vn/w3goaudit.svg)](https://pkg.go.dev/github.com/th13vn/w3goaudit)
 
-A Go-based CLI & SDK for auditing Solidity smart contracts using rule-based templates with WQL query language.
+W3GoAudit is a Go CLI and SDK for analyzing Solidity projects with WQL.
 
-Next release candidate: W3GoAudit `v0.8.0` with the unchanged 20-detector
-official template pack `v3.0.1` and W3Solidity `v0.2.0`. Pack `v3.0.1` still
-requires core `v0.7.0` or newer. Numbered workflows, bounded evidence and CI
-baselines need the new binary, not `--update-templates`. See the
-[upgrade notes](docs/upgrade-0.8.md) before reusing cached results.
+This documentation describes **v0.9.0**. Check an installed binary with
+`w3goaudit --version` and `w3goaudit --help`.
+
+| Component | Compatibility |
+| --- | --- |
+| Parser | v0.9.0 pins [solast-go v0.1.16](https://github.com/th13vn/solast-go/releases/tag/v0.1.16). Rebuild databases made before the try/catch fix. |
+| Rules | [Official pack v3.0.1](https://github.com/th13vn/w3goaudit-templates/releases/tag/v3.0.1) has 20 rules and needs core v0.7.0 or later. Updating rules never upgrades the binary. |
+| Editor | W3Solidity v0.2.0 reads the full report, schema 2.0.0. It cannot load a review packet. |
+
+Choose the output for your reader:
+
+- **Full report:** `./w3goaudit ./contracts -o ./audit`. Use this for VS Code,
+  SARIF, numbered workflows, or a reusable database.
+- **Source review:** `./w3goaudit ./contracts --review -o ./review`. Use a new
+  destination. The packet keeps findings, diagnostics, exact source snapshots
+  and links to resolved functions and modifiers. It does not call an AI service.
+- **Terminal:** `./w3goaudit ./contracts -q` prints a summary without a report.
+
+Both report profiles can contain private source and original paths. Keep them
+out of source control. See [output profiles](docs/usage.md#source-review-packet)
+and [upgrading an existing checkout](docs/upgrade-0.8.md).
 
 ---
 
 ## Quick Start
 
 ```bash
-# Install (templates download on first run; embedded pack is the offline fallback)
+# Install the latest published CLI.
 go install github.com/th13vn/w3goaudit/cmd/w3goaudit@latest
 
 # Scan contracts → writes a ./contracts-audit result folder
@@ -45,25 +61,7 @@ w3goaudit extract evidence --function "/abs/Vault.sol#Vault.withdraw(uint256)" -
 w3goaudit extract diff --db1 old.json --db2 new.json --format=json
 ```
 
-Example console output:
-
-```
-▶ Reading sources: ./contracts/
-▶ Building database: 74 files, 164 contracts, 1203 functions
-▶ Scanning: 20 official templates (~/.w3goaudit/templates)
-▶ Writing report: ./contracts-audit
-
-81 findings: 65 HIGH, 16 MEDIUM · scanned 74 contracts in 51ms
-── Findings ──────────────────────────────────────────────
-  🟠 HIGH (65 findings)
-  1. Arbitrary transferFrom Call
-  2. Unchecked ERC20 transfer / transferFrom Return Value
-  ... (titles only on console; full detail in audit.md, or use --verbose)
-
-📂 Results written to: ./contracts-audit
-```
-
-Results land in a folder with bounded `README.md`, consolidated `audit.md`,
+By default, results land in a folder with bounded `README.md`, consolidated `audit.md`,
 `results.sarif`, `run.log`, machine-readable `data/`, and one
 Markdown deep dive per main contract under `contracts/`. `--html` adds one
 self-contained `audit.html`. See [Result folder layout](#result-folder-layout).
@@ -111,34 +109,32 @@ self-contained `audit.html`. See [Result folder layout](#result-folder-layout).
   `charOffset`/`charLength`. These are not LSP positions; LSP lines and
   characters are zero-based and commonly use UTF-16 code units.
 - **WQL Templates** - Powerful query language for security pattern matching, with load-time validation (regex, scalar and parameterized presets, matcher placement) so typos fail fast instead of producing silent zero-finding scans. Authorization and initializer intent use small parameterized presets; inheritance and virtual dispatch are handled automatically by the engine. Raw authorization, lifecycle, and runtime attributes are not template or programmatic matcher surfaces. Generic checks such as `require(ok)` are not mistaken for caller authorization, so taint analysis continues through ordinary helpers while ambiguous overloads remain fail-closed. Includes a source-scope `regex` matcher for rare raw-source predicates and contract-scope AST matching for same-contract local/inherited combination rules.
-- **Result Folder** - One opinionated folder per scan: bounded `README.md`, consolidated `audit.md`, always-on `results.sarif` + `run.log`, machine-readable `data/` (`manifest.json`, reusable `database.json`, findings/overview, always-on `diagnostics.json`, deterministic `interactions.json`, ranked `hunter.json`, versioned `authorization.json`, plus nav/explorer/xref data for the editor extension), and one collision-safe Markdown deep dive per main contract under `contracts/`. Opt-in fully offline `audit.html` with `--html`.
-- **Agent-ready deterministic evidence** - The scanner remains offline and
-  model-independent. A future external AI Assistant can consume findings, the
+- **Full report**: the default profile writes human reports, SARIF, a log, a reusable database and all five editor documents. See [Result folder layout](#result-folder-layout).
+- **Structured evidence**: analysis runs locally. Template provisioning may use the network.
+  A separate reviewer can consume findings, the
   database, exact source locations, reachability, navigation, cross-references,
   extraction bundles, workflows, normalized `TransactionContextFactsSnapshot`
   evidence, or bounded `QueryExternalBoundaries` pages
   without changing official scan results. Core has no model transport, API key,
   reviewer callback, or AI dependency.
 - **Per-Contract Deep Dives** - One Markdown file per main contract combines architecture, findings, exact external interactions, the state-change matrix, and collapsible entry workflows for a human or external AI auditor.
-- **Self-Provisioning Templates** - Downloads the latest [`w3goaudit-templates`](https://github.com/th13vn/w3goaudit-templates) release on first run (nuclei-style, no git clone), refreshable with `--update-templates`; embedded official pack is the always-available offline fallback. Extraction is size/file-count capped and installed with a rollback-safe staged directory swap. The GitHub zipball is TLS-authenticated but not checksum/signature verified.
+- **Template provisioning**: if no pack is configured, the CLI can download the latest [`w3goaudit-templates`](https://github.com/th13vn/w3goaudit-templates) release on first run (nuclei-style, no git clone), refreshable with `--update-templates`; embedded official pack is the always-available offline fallback. Extraction is size/file-count capped and installed with a rollback-safe staged directory swap. The GitHub zipball is TLS-authenticated but not checksum/signature verified.
 - **Reachability-Aware Findings** - Every finding can carry the full call chain from an externally-callable entry down to the function that hosts the dangerous statement: structured `reachability.steps[]` + `entryPoint` (auditor's fix-here pointer) + `primaryAst` in JSON, `relatedLocations` in SARIF, dotted-level trace block in Markdown / HTML, `↳ via …` continuation line on the `--verbose` console. Multi-site findings also carry `related[]`, and Markdown renders all matched sites with full function context.
-- **SARIF 2.1.0** - Always emitted (`results.sarif`) for GitHub Code Scanning, with portable relative URIs + `srcRoot`; fail-closed template loading, `NO_COLOR`-aware console.
+- **SARIF 2.1.0** - Emitted in full reports (`results.sarif`) for GitHub Code Scanning, with portable relative URIs + `srcRoot`; fail-closed template loading, `NO_COLOR`-aware console.
 - **Editor Cross-Reference** - `data/xref.json` pairs `declarations[]` jump
   targets with `references[]` occurrences that carry the declaration `refId`, so
   an editor gets exact go-to-definition and find-references (state vars,
   parameters, locals, resolved calls, library `using`, UDVT `wrap`/`unwrap`,
   type casts, `revert`/`emit` targets, applied modifiers) with no regex
   fallback. See [Extension Output](./docs/extension-output.md).
-- **Project Detection** - Auto-detect Foundry, Hardhat, Truffle
-- **Import Resolution** - Foundry remappings (profile- and context-aware, per
-  sub-project), then `node_modules/`/`lib/`/root search, then last-resort
-  conventional-layout and unique-suffix heuristics so block-explorer-fetched
-  sources that ship no remappings file still link. Heuristics accept only an
-  existing file inside the scan tree and abstain on ambiguity; anything still
-  unresolved is recorded in `data/diagnostics.json`.
+- **Import Resolution** - Read local Foundry, Brownie, Ape and compiler
+  remappings. Search installed packages and vendored libraries, including
+  npm-style workspace hoisting. No project code runs and no dependencies are
+  installed. Unresolved imports appear in `data/diagnostics.json`. See
+  [project detection](./docs/usage.md#project-detection) for supported files.
 - **Git Integration** - Auto-detect git repos and generate clickable file links to GitHub/GitLab
 - **Advanced Metrics** - nSLOC, Access Control Analysis, Grouped Entry Points
-- **Source Extraction** - Extract function source, context bundles, and full transitive workflow source
+- **Source Extraction** - Read one function with `extract source` or request bounded flow citations with `extract evidence`. Neither guarantees complete transitive source.
 
 ---
 
@@ -150,7 +146,7 @@ Comprehensive guides available in [`docs/`](./docs):
 - **[Usage Guide](./docs/usage.md)** - Complete CLI and SDK reference
 - **[SDK Documentation](./docs/sdk.md)** - Comprehensive SDK API reference and integration guide
 - **[WQL Syntax](./docs/wql-syntax.md)** - Template writing reference
-- **[Extension Output](./docs/extension-output.md)** - `data/nav.json` + `data/explorer.json` + `data/xref.json` schemas for editor integrations
+- **[Extension output](./docs/extension-output.md)**: full-report manifest, navigation, explorer, findings, cross-references and workflows
 - **[Project Overview](./docs/project-overview.md)** - Architecture and design
 - **[Internals](./docs/internals.md)** - Technical deep-dive: functions, workflows, algorithms (C3, taint, access-control), and precision/edge-case decisions
 
@@ -188,8 +184,7 @@ w3goaudit --update   # re-runs `go install …@latest` (requires the Go toolchai
 
 ## Result Folder Layout
 
-Every scan (unless `--stdout/-q`) writes a result folder, optimized to feed a
-human or AI auditor:
+The following layout describes the default full report. The [review packet](docs/usage.md#source-review-packet) is smaller. Terminal-only scans do not write either folder.
 
 ```
 <output>/
@@ -203,8 +198,11 @@ human or AI auditor:
 │   ├── database.json      # canonical DB — reuse via --db data/database.json
 │   ├── findings.json
 │   ├── overview.json
-│   ├── diagnostics.json    # analysis-quality diagnostics; [] when complete
+│   ├── diagnostics.json    # analysis quality, counts and diagnostics
 │   ├── interactions.json   # deterministic versioned external-boundary evidence
+│   ├── workflows.json     # numbered routes, conditions and limitations
+│   ├── hunter.json        # entry-point reading order
+│   ├── authorization.json # authorization facts
 │   ├── nav.json           # flat symbol/caller/interface-impl index (extension)
 │   ├── explorer.json      # per-main-contract model: constants, storage, entry/getter fns
 │   └── xref.json          # precise xref: declarations[] + references[] (go-to-def / find-refs)
@@ -256,29 +254,27 @@ Canonical discovery uses `files.audit`, optional `files.auditHtml`, and
 | `extract source`      | Raw Solidity source for one function                                                             |
 | `extract evidence`    | Bounded structured workflow evidence                                                             |
 | `extract diff`        | Compare two pre-built databases                                                                  |
-| `extract source`      | Raw Solidity source for a function                                                               |
-| `extract diff`        | Compare two pre-built databases                                                                  |
 | `completion`          | Generate shell completions                                                                       |
 | `version`             | Show version information                                                                         |
 
-The root command **is** the scan (there is no `scan` subcommand). Every scan
-flag has a long and short form: `-o/--output`, `-t/--template`, `-d/--db`,
+The root command **is** the scan (there is no `scan` subcommand). Common flags include `-o/--output`, `-t/--template`, `-d/--db`,
 `-v/--verbose`, `-s/--severity` (exact set), `-m/--min-severity` (threshold),
 `-i/--include`, `-e/--exclude`, `-l/--list-templates`, `-H/--html`,
 `-q/--stdout`, `--strict-imports`, `--strict-parse`,
-`-T/--update-templates`, `-u/--update`.
+`--review`, `--baseline`, `--fail-on-new`, `-T/--update-templates` and `-u/--update`.
+Use `--fail-on-new` with an explicit `--baseline`. See [CLI flags](docs/usage.md#flags).
 `--severity` and `--min-severity` are mutually exclusive. Import resolution is
 tolerant by default; use `--strict-imports` when unresolved imports must fail,
 and `--strict-parse` when unparsed source must fail
 the source scan or an equivalent `--db` cache scan. Import warnings are always
 written to stderr.
 
-`extract` subcommands are listed widest-scope first (project → contract →
-function → utility). Like the scan, each one (except `diff`) can **build from a
-source path** — `extract <name> ./contracts/` — or load a pre-built database
-with `--db`. Extract output defaults to **JSON**; pass `--format=md` for a human-readable projection.
+`extract overview`, `extract source` and `extract evidence` can read source or
+use `--db`. `extract diff` takes `--db1` and `--db2`. Output defaults to JSON;
+use `--format=md` for Markdown. For `extract evidence --function`, provide the
+exact function ID including its path and selector.
 
-Contract queries accept an exact `file#Contract` ID or a unique name. Function
+For `extract source`, contract filters accept an exact `file#Contract` ID or a unique name. Function
 queries accept an exact function ID, `Contract.selector`, a full selector, a
 4-byte signature, or a unique bare name. Ambiguous queries fail with sorted
 candidates instead of selecting by map order; `--contract` follows the same
@@ -412,33 +408,24 @@ For complete SDK documentation, see [Usage Guide](./docs/usage.md#sdk-usage).
 
 ## WQL Template Example
 
-```yaml
-meta:
-  id: SEC-REEN-001
-  title: Potential Reentrancy
-  severity: HIGH
-  confidence: MEDIUM
-  description: External call before state variable update
-  recommendation: Apply Check-Effects-Interactions pattern
+Read the [complete rule](templates/official/high/reentrancy-pattern.yaml) for
+its metadata, scope, guard checks and call conditions. This shorter fragment
+illustrates ordering only. It is not a standalone detector.
 
-query:
-  from: entry_function     # public/external functions of main contracts
-  where:
-    - not: { preset: reentrancy_guarded }
-    - sequence:
-        - block: outgoing_call
-        - block: state_write
+```yaml
+where:
+  - sequence:
+      - block: outgoing_call
+      - block: state_write
 ```
 
 This is **WQL** (W3GoAudit Query Language). A WQL document is meta plus one query: block.
 That block contains `select`/`from`/`where`, or a query-level
-`and:`/`or:` composition. The repository currently contains 20 official and 5
-feature-test templates; benchmark fixtures live in the maintainer-only harness.
-See the
+`and:`/`or:` composition. Only the 20 official rules are distributed. See the
 [WQL Syntax Guide](./docs/wql-syntax.md) for the full language reference.
 Official detectors use complete, mechanism-focused metadata and readable
 sentence-case titles. Detector changes require vulnerable and safe fixtures,
-source/cache parity, and a competitive benchmark. Semantic attributes stay
+and source/cache parity. Semantic attributes stay
 ordinary WQL predicates rather than introducing detector-specific syntax.
 
 ---
@@ -457,10 +444,7 @@ w3goaudit/
 │   ├── types/              # Core data structures
 │   └── report/             # Result-folder bundle, state matrix, console/MD/HTML/SARIF
 ├── templates/              # WQL detection templates (official/ embedded via go:embed)
-│   ├── official/              # Curated official pack (embedded fallback; split by severity: critical/ high/ medium/)
-│   └── test/                  # Engine feature-exercise templates
-├── benchmarks/             # Stored dated benchmark reports + Git-ignored results/ scratch
-                            # (the benchmark harness itself lives in the git-ignored, dev-only scripts/)
+│   └── official/           # The only distributed detector pack
 ├── test-data/              # Test contracts (core/, security/)
 └── docs/                   # Comprehensive documentation
 ```
@@ -536,38 +520,8 @@ The contract database contains:
 
 ## Testing
 
-Development uses the Go security floor declared by `go.mod`. This includes the standard-library fixes
-required by govulncheck. Before release, run formatting, `go mod tidy -diff`,
-vet, staticcheck, cyclomatic complexity, Markdown links,
-normal/race/shuffled tests, host and Linux ARM64 builds, govulncheck, a full
-official scan/artifact smoke test, and the Docker Compose competitive benchmark
-locally or in user-owned external automation.
-
-```bash
-# Build database
-w3goaudit build test-data/core/build-database/ -o test-db.json --verbose
-
-# Security scan → writes a test-data/security result folder
-w3goaudit test-data/security/ --template templates/official/ -o scan-report/
-
-# Project audit (always part of the scan — see audit.md in the folder)
-w3goaudit test-data/core/build-database/ -o overview-out/
-
-# Competitive quality gate (maintainer-only): the benchmark harness under
-# scripts/ is dev-only and git-ignored, so these commands run only where the
-# harness is checked out; a fresh clone does not include it.
-# Gate: precision >= 0.65, recall >= 0.95, failed cases = 0. Local CLI, no Docker.
-go build -o /tmp/w3goaudit ./cmd/w3goaudit
-python3 scripts/benchmark/run_benchmark.py --suite competitive --tools w3goaudit \
-  --w3goaudit-bin /tmp/w3goaudit --out benchmarks/results/latest
-python3 scripts/benchmark/assert_thresholds.py benchmarks/results/latest/benchmark.json
-
-# Docker Compose only for the multi-tool comparison (Slither/Semgrep/4naly3er).
-docker compose -f scripts/benchmark/compose.yaml run --rm benchmark
-```
-
-Stored, tracked benchmark reports live under `benchmarks/` as dated
-`yyyy-mm-dd-<commit-slug>.md` files; the harness that produces them is dev-only.
+Use the Go version in `go.mod`. Run `go test ./...` from the repository root.
+See [contributing](./CONTRIBUTING.md#release-gates) for the release checks.
 
 Test contracts are documented in:
 - [test-data/security/README.md](./test-data/security/README.md)

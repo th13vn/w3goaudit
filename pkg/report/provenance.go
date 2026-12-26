@@ -22,7 +22,7 @@ type ScanProvenance struct {
 }
 
 func BuildScanProvenance(db *types.Database, tool ToolMeta, rules, filters string) *ScanProvenance {
-	p := &ScanProvenance{IdentityVersion: "2", CoreVersion: tool.Version, ParserVersion: "solast-go/v0.1.14", RulesDigest: rules, FilterDigest: fingerprintDigest(filters)}
+	p := &ScanProvenance{IdentityVersion: "2", CoreVersion: tool.Version, ParserVersion: db.ParserVersion, RulesDigest: rules, FilterDigest: fingerprintDigest(filters)}
 	files, sources := []string{}, []string{}
 	for path, sf := range db.SourceFiles {
 		rel := path

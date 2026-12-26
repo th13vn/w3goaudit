@@ -11,7 +11,7 @@ import (
 
 // Version information
 var (
-	Version   = "0.8.0"
+	Version   = "0.9.0"
 	BuildTime = "dev"
 )
 
@@ -26,6 +26,7 @@ templates. Results are written to one consolidated folder: bounded README.md,
 complete audit.md, results.sarif, run.log, machine-readable data/ artifacts
 including data/interactions.json, and one Markdown deep dive per main contract
 under contracts/. Use --html to add the self-contained audit.html.
+Use --review with an explicit -o to write a compact source review packet instead.
 
 Examples:
   w3goaudit ./contracts/                       # scan → ./contracts result folder
@@ -47,6 +48,7 @@ var (
 	dbPath                 string
 	verbose                bool
 	htmlOutput             bool
+	reviewOutput           bool
 	stdoutOnly             bool
 	noColor                bool
 	ignoreInvalidTemplates bool
@@ -69,6 +71,7 @@ func init() {
 	rootCmd.Flags().StringVarP(&dbPath, "db", "d", "", "Load a pre-built database JSON instead of parsing source")
 	rootCmd.Flags().BoolVarP(&verbose, "verbose", "v", false, "Show detailed progress on the terminal (full detail is always written to run.log)")
 	rootCmd.Flags().BoolVarP(&htmlOutput, "html", "H", false, "Also emit audit.html into the result folder")
+	rootCmd.Flags().BoolVar(&reviewOutput, "review", false, "Write findings, diagnostics and indexed source snapshots instead of the full report (requires --output)")
 	rootCmd.Flags().BoolVarP(&stdoutOnly, "stdout", "q", false, "Print the summary to the terminal only; write no files")
 	rootCmd.Flags().BoolVar(&noColor, "no-color", false, "Disable ANSI color in console output (also honored: NO_COLOR env)")
 	rootCmd.Flags().BoolVar(&ignoreInvalidTemplates, "ignore-invalid-templates", false, "Skip invalid templates in a template directory instead of failing the scan")
@@ -132,6 +135,7 @@ func runScan(cmd *cobra.Command, args []string) error {
 		Exclude:                excludeTemplates,
 		Verbose:                verbose,
 		HTML:                   htmlOutput,
+		Review:                 reviewOutput,
 		StdoutOnly:             stdoutOnly,
 		NoColor:                noColor,
 		IgnoreInvalidTemplates: ignoreInvalidTemplates,

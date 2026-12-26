@@ -355,7 +355,7 @@ func authorizationFromModifier(call *types.FunctionCall, invokingFn *types.Funct
 // router's `ensure(deadline)`: no authorization-shaped condition in its body
 // and no call at all (a custom-error revert payload aside), so no helper can
 // hide a guard. Such a modifier is not an authorization barrier, matching how
-// unguarded helpers are treated. A modifier that calls anything, like Euler's
+// unguarded helpers are treated. A modifier that calls anything, such as
 // `onlyOwnerOrOperator(account)`, still fails closed.
 func modifierValidatesInputOnly(modifier *types.Function, db *types.Database, bindings authorizationBindings) bool {
 	if hasAuthorizationGuard(modifier, db, bindings) {
@@ -819,7 +819,7 @@ func singleAssignmentSource(node *types.ASTNode, fn *types.Function) *types.ASTN
 
 // isUnclassifiedAuthorityPrincipal reports whether a principal the builder
 // could not classify still denotes an authority: a local variable, as in
-// Axelar's `address newOwner = pendingOwner(); if (newOwner != msg.sender)
+// `address newOwner = pendingOwner(); if (newOwner != msg.sender)
 // revert`, whose getter reads a slot in assembly, or a zero-argument call.
 // tx.origin is caller-controlled, and a getter with arguments (`ownerOf(id)`)
 // scopes the caller to a resource, so neither qualifies.

@@ -2,9 +2,7 @@
 
 Complete reference for writing security templates using the W3GoAudit Query
 Language (WQL). A WQL document is meta plus one query: block. The block contains
-`select`/`from`/`where` or a query-level composition. The repository currently
-contains 20 official and 5 feature-test templates in this repository. Benchmark
-fixtures live in the maintainer-only ignored harness.
+`select`/`from`/`where` or a query-level composition. The binary embeds the 20 rules in the official pack.
 
 This reference is accurate to the **implementation** —
 [`pkg/engine/wql.go`](../pkg/engine/wql.go) (parser + lowering to evaluator
@@ -57,8 +55,7 @@ in `(a / b) * b`. Unresolved or effectful operands do not satisfy it.
 
 ## 1. Template Shape
 
-A WQL source document has exactly `meta` and `query`. AI review belongs to an
-external Assistant workflow, not to template syntax.
+A WQL source document has exactly `meta` and `query`. The CLI option `--review` selects an output profile, not a query or a model.
 `query` holds either one `select`/`from`/`where` query, or a one-level
 `and:`/`or:` composition of branch queries (see
 [Query Composition](#query-composition-and--or)). Unknown keys are rejected
@@ -70,10 +67,10 @@ Those Go values are execution IR, not another supported YAML schema.
 
 ```yaml
 meta:
-  id: delegatecall-user-input
-  title: Delegatecall to user-controlled target
+  id: CRITICAL-DELEGATECALL-USER-INPUT
+  title: Delegatecall to user-controlled address
   severity: CRITICAL
-  confidence: HIGH
+  confidence: MEDIUM
   description: >
     ...
   recommendation: >
@@ -311,7 +308,7 @@ the function root, including one under `not:`, so an exclusion written as
 
 | `from` | Meaning |
 |---|---|
-| `entry_function` | Public/external state-mutating functions of main (deployable) contracts; follows internal callees. **Default** when `from` is omitted. |
+| `entry_function` | Public/external state-mutating functions of main (deployable) contracts. **Default** when `from` is omitted. Internal callees are reachable only through `sequence:` matchers (each expanded step is judged in its own callee's context-sensitive taint environment); `has:` never leaves the entry function, so a rule that must see a call hosted in an internal helper has to anchor through `sequence:`. |
 | `function` | Every function everywhere. |
 | `contract` | Contract-kind-filtered contract scope (contracts only). |
 | `library` | Library-kind-filtered contract scope. |
@@ -436,7 +433,7 @@ ordinary `func_name` matcher, then require the initializer preset:
 
 ```yaml
 where:
-  - func_name: '(?i)^(initialize|initialise|init|__init|setup)$'
+  - func_name: '^(?:(?i:initialize|initialise|init|__init)|setup)$'
   - preset:
       initializer:
         takeover: possible
@@ -757,8 +754,8 @@ query:
         tainted: user_controlled
 ```
 
-Finds a `delegatecall` whose call receiver traces to a function parameter or
-caller identity, on a function with no privileged access control.
+Finds a `delegatecall` whose target flows from a parameter or caller identity
+when no privileged access control is proven.
 
 ### B. Reentrancy — external call before state write, no guard
 
@@ -794,7 +791,7 @@ query:
   select: function
   from: entry_function
   where:
-    - func_name: (?i)^(initialize|initialise|init|__init|setup)$
+    - func_name: ^(?:(?i:initialize|initialise|init|__init)|setup)$
     - preset: { initializer: { takeover: possible } }
 ```
 

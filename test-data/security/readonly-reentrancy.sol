@@ -67,7 +67,7 @@ contract Vulnerable_BalancerReadOnlyReentrancy {
     }
 
     // NOT flagged by the shipped pack: `getRate` names any rate provider, so the
-    // bare name cannot identify a Balancer read. Retained here to document the
+    // bare name cannot identify a specific pool read. Retained here to document the
     // deliberate gap; the benchmark lane covers this shape with a pinned receiver.
     function rate() external view returns (uint256) {
         return rateProvider.getRate();

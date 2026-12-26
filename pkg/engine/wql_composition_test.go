@@ -1265,16 +1265,7 @@ query:
 // TestOrCompositionCollapsesRepeatedSiteWithinABranch pins the deduplication
 // contract for one dangerous site reached more than once inside a single branch.
 //
-// This test previously asserted the opposite — that intra-branch duplicates were
-// retained — which described the `or:` union implementation rather than a behavior
-// anyone wanted. Reporting one source defect once per reaching entry point was the
-// single largest source of perceived false-positive noise in real scans (22% of
-// findings on a 470-file project), so dedupeReachedSites now collapses repeat
-// reports of an identical precise site and records the other entry points in
-// `Context["additionalEntryPoints"]` instead of dropping them.
-//
-// The duplicated entry-function ID below stands in for the real-world shape: many
-// externally-callable wrappers over one shared internal helper.
+// Alternate entry points belong in the context of the same precise site.
 func TestOrCompositionCollapsesRepeatedSiteWithinABranch(t *testing.T) {
 	tmpl, err := ParseTemplate(`
 meta: {id: or-intra-branch-duplicates, severity: HIGH}

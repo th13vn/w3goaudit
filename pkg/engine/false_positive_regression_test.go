@@ -14,9 +14,7 @@ import (
 
 // scanSourceWithPack builds one source string and runs the whole shipped
 // official pack over it, returning "TEMPLATE-ID|Contract.function" for each
-// finding. Running the full pack (rather than one template) is deliberate: these
-// regressions came from a real scan where several detectors fired on the same
-// production idiom, and a fix for one must not shift the noise to another.
+// finding. Run every shipped rule to catch changes to unrelated results.
 func scanSourceWithPack(t *testing.T, source string) []string {
 	t.Helper()
 	dir := t.TempDir()
@@ -54,10 +52,7 @@ func assertFindings(t *testing.T, got, want []string) {
 	}
 }
 
-// TestStateIndexedTargetIsNotUserControlled covers the proxy-dispatch idiom that
-// produced CRITICAL false positives on CrocSwapDex, Curve, and OpenZeppelin
-// UUPS: a call target read out of a governance-controlled state mapping, indexed
-// by a caller-supplied key.
+// A caller-chosen key is not a caller-written mapping value.
 //
 // The attacker chooses the INDEX, not the ADDRESS. Only governance can populate
 // the mapping, so the target is state provenance, not user-controlled — the same
@@ -126,18 +121,7 @@ contract BatchPull {
 	}
 }
 
-// TestGuardedSubtractionInCallArgument covers 9 of the 21 unchecked-arithmetic
-// false positives from the real scan — every one of them inside OpenZeppelin's
-// own ERC20/SafeERC20.
-//
-// `require(a >= b); unchecked { f(..., a - b); }` is the canonical guarded
-// subtraction. The bound proof rejected it because the subtraction's expression
-// path has a CALL ancestor. That rejection is over-broad: Solidity evaluates all
-// arguments before the callee runs, so the ENCLOSING call cannot mutate the
-// operands first. Only effectful SIBLING arguments are a real hazard.
-//
-// The repository fixture that was supposed to cover this used a plain assignment
-// (`balances[user] = bal - amount`), which is why the real shape was never caught.
+// An enclosing call runs after its arguments. An effectful sibling can still invalidate the bound.
 func TestGuardedSubtractionInCallArgument(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -223,12 +207,7 @@ contract EffectfulSibling {
 	}
 }
 
-// TestBodyProvenMutexGuardIsRecognized covers the reentrancy false positives on
-// CrocSwapDex: `reEntrantAgent` and `reEntrantApproved` are textbook mutexes
-// (check the lock is free, take it, run, release) but their names contain none of
-// nonReentrant/lock/guard/mutex, so a name-only preset missed them. Their sibling
-// `reEntrantLock` was recognized purely because it happens to contain "lock" —
-// the same guard family, half detected, decided by naming taste.
+// Check the guard body independently of modifier naming.
 func TestBodyProvenMutexGuardIsRecognized(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -279,7 +258,9 @@ contract MutexGuards {
 	// These entries share balances but not one common gate. A callback can
 	// switch entry, so all three remain reportable. Standalone safe mutexes
 	// are pinned separately by TestMutexReleaseGate with executable controls.
-	if len(got)!=3 {t.Fatalf("cross-entry controls=%v want3",got)}
+	if len(got) != 3 {
+		t.Fatalf("cross-entry controls=%v want3", got)
+	}
 	want := "HIGH-REENTRANCY-PATTERN|MutexGuards.withdrawUnguarded"
 	found := false
 	for _, finding := range got {
@@ -351,15 +332,7 @@ contract PullThenWrite {
 	assertFindings(t, matches, []string{"HIGH-REENTRANCY-PATTERN|PullThenWrite.pull"})
 }
 
-// TestOneSiteIsReportedOnce covers the largest single source of perceived noise in
-// the real scan: 20 of 92 findings (22%) were repeat reports of a dangerous site
-// already reported, once per entry function that reaches it. A router with six
-// `removeLiquidity*` variants sharing one internal helper produced six findings
-// for one line.
-//
-// The reachability path differs per entry and is genuine information, but the
-// defect is one defect. It is reported once, at the site, with the remaining
-// entry points available in the finding's context.
+// Several entry points can reach one site. Keep alternate paths without duplicate findings.
 func TestOneSiteIsReportedOnce(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -391,17 +364,7 @@ contract FanOut {
 	}
 }
 
-// TestBodylessDeclarationIsNotAFindingSite covers the last class from the real
-// scan: 7 of 71 findings landed on interface stubs in Uniswap's IHooks.sol.
-//
-// An interface (or abstract) function declaration has no body, no modifiers, and
-// no deployed code. It can never prove access control or a reentrancy guard, so
-// EVERY detector that negates a safety preset fires on it — and none of those
-// reports is actionable, because there is nothing at that location to fix. The
-// implementing contract is scanned separately and is where a real finding belongs.
-//
-// This is enforced in the engine rather than per-template so a future
-// `not: {preset: …}` detector cannot reintroduce the class.
+// An interface stub has no executable body. Check the implementing contract instead.
 func TestBodylessDeclarationIsNotAFindingSite(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -444,18 +407,7 @@ contract RealHook is BaseHook {
 	}
 }
 
-// TestInterproceduralLocationFileMatchesLine covers the defect that made real
-// findings impossible to triage: for a match found in an inlined callee, the
-// finding reported the ENTRY function's file together with the MATCHED NODE's
-// line. When the callee lives in another file the pair is incoherent, and it
-// routinely pointed past the end of the named file — OpenZeppelin
-// UUPSUpgradeable.sol has 112 lines and the finding said line 185, because the
-// delegatecall is really in AddressUpgradeable.sol.
-//
-// A location whose line does not exist in its own file reads as a false positive
-// even when the underlying match is sound, because nothing is there to inspect.
-// Location.File must always name the file that contains Location.Line;
-// buildContractLocation already did this, and the function-scope path did not.
+// Match the source line and file of the helper rather than mixing caller and callee.
 func TestInterproceduralLocationFileMatchesLine(t *testing.T) {
 	dir := t.TempDir()
 	helper := `// SPDX-License-Identifier: MIT
@@ -533,11 +485,7 @@ contract Entry {
 // ALL descendants of the call, so the receiver of a NESTED member call inside the
 // encoded arguments satisfied it.
 //
-// CrocSwapDex's `proxyPaths_[CrocSlots.MICRO_PROXY_IDX].delegatecall(
-// abi.encodeWithSignature("sweepSwap(…)", curve.pullPriceTick(), …))` was reported
-// CRITICAL because `curve` — the receiver of the nested `pullPriceTick()` call — is
-// caller-derived, even though the delegatecall's own target is a constant-index read
-// of governance-controlled storage.
+// A nested argument receiver does not describe the outer call target.
 //
 // `receiver:` with a nested rule evaluates against the call's DIRECT tagged receiver
 // child only, which is the guarantee `receiver_name` already provides for names.
@@ -603,11 +551,8 @@ contract Evil {
 // TestFixedSelectorCalldataIsNotArbitrary covers the other half of the
 // arbitrary-call FPs: calldata the CONTRACT builds with a pinned selector.
 //
-// `token.call(abi.encodeWithSelector(IERC20.transferFrom.selector, from, to, value))`
-// is Uniswap's TransferHelper — the caller chooses the arguments but not the
-// function, so it is not a confused deputy. Reporting it as an arbitrary low-level
-// call flagged `TransferHelper.safeTransferFrom` in four separate projects.
-// An attacker-CHOSEN selector must still be reported.
+// Caller-chosen arguments do not imply a caller-chosen selector.
+// The caller-selected case should still be reported.
 func TestFixedSelectorCalldataIsNotArbitrary(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -739,19 +684,7 @@ contract Unchecked {
 	}
 }
 
-// TestFindingsAnchorOnTheDangerousStatementByDefault pins that a finding names the
-// place the bug IS, not the entry point that can reach it.
-//
-// With legacy verifier attribution `Location.File`/`Line` came from the
-// matched node while `Location.Contract`/`Function` came from the entry function, so
-// an interprocedural finding read `LongPath.userCmd` while pointing at
-// `ProxyCaller.sol:163` — a line inside a different contract entirely. 8 of 52
-// findings on a real project disagreed with themselves that way, and an editor
-// jumping to the location landed somewhere the named function does not exist.
-//
-// Matched-node attribution makes every Location field describe one place. The entry
-// point is not lost: it moves to `EntryPoint` (the auditor-actionable "fix here"
-// hop) and to `Reachability`.
+// The location must identify the matched statement. Entry and reachability retain the caller.
 func TestFindingsAnchorOnTheDangerousStatementByDefault(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -859,16 +792,7 @@ contract Vault {
 	}
 }
 
-// TestOneTimeInitGuardIsRecognized covers the unprotected-initializer false
-// positives. The detector only knew two spellings of "already initialized": the
-// OpenZeppelin `initializer` modifier, and a guard literally naming
-// `_initializersDisabled`. Anything else was reported.
-//
-// The general shape is the same mutex the reentrancy work already proves: an
-// enforcing check reads a state flag, and the function sets that flag. Both real
-// cases below use it — Euler's `if (initialized) revert; initialized = true;`
-// directly, and Axelar's `if (_isInitialized()) revert; _initialize();` through
-// helpers, which requires following internal calls on both sides.
+// A one-time initialization guard must read and set the same flag, even across helpers.
 func TestOneTimeInitGuardIsRecognized(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -907,9 +831,7 @@ contract HelperFlag {
     }
 }
 
-// Axelar InterchainToken verbatim: the flag is an explicit storage slot, so both
-// halves of the mutex are inline assembly — sload under the check, sstore for the
-// write. Matching only stmt.assign saw the read and missed the write.
+// This variant reads and writes its flag through an explicit assembly slot.
 contract AsmSlotFlag {
     bytes32 internal constant INITIALIZED_SLOT = 0xc778385ecb3e8cecb82223fa1f343ec6865b2d64c65b0c15c7e8aef225d9e214;
     string public name;
@@ -996,14 +918,7 @@ contract ObservationalOnly {
 	}
 }
 
-// TestBooleanConstantOnlyFlagsConstantFoldingShapes narrows boolean-constant misuse
-// to the forms that are actually a logic error.
-//
-// `a && false` and `if (true)` make the expression constant, so a branch is dead —
-// that is a bug. `x == false` is just a verbose `!x`, which is a style preference, and
-// it is how CrocSwap writes its mutex checks (`require(msgValSpent_ == false, "DS")`).
-// Flagging it at MEDIUM contradicts the pack's own curation policy, which excludes
-// style and informational rules because they drown out real findings.
+// Comparing a variable with false is different from a condition with a constant outcome.
 func TestBooleanConstantOnlyFlagsConstantFoldingShapes(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -1093,11 +1008,7 @@ contract Prng {
 // TestStrictEqualityAllowsSameBlockCacheCheck separates a manipulable strict
 // comparison from the standard same-block short-circuit.
 //
-// `if (reserve.lastUpdateTimestamp == block.timestamp) return cachedIndex;` is Aave's
-// "already updated this block" cache check, and all three real occurrences carried an
-// explicit `// slither-disable-next-line incorrect-equality`. Comparing a STORED
-// timestamp to the current one detects sameness; it does not let anyone influence the
-// outcome, because the stored value is written by the contract itself.
+// Comparing a stored update time with the current timestamp can be a cache check.
 //
 // The manipulable shapes stay: a balance can be forced to an exact value by a
 // transfer, and a caller-supplied deadline compared strictly to `block.timestamp`
@@ -1147,17 +1058,7 @@ contract Pool {
 	}
 }
 
-// TestDelegatecallIsNotReentrancy covers the delegatecall false positives the
-// real-corpus scan produced: 3 of 7 HIGH-REENTRANCY-PATTERN findings were
-// delegatecall-only sites (CrocSwap `ProxyCaller.callSwap`/`callCrossFlag` into
-// an admin-set sidecar, Eesee `MulticallPayable.multicall` into
-// `address(this)`).
-//
-// Delegatecall runs the callee's code in THIS contract's context — same
-// storage, same guard slot — so re-entry through it is the contract calling
-// its own code, not attacker-injected reentry. An attacker-influenced
-// delegatecall target is arbitrary code execution and belongs to
-// CRITICAL-DELEGATECALL-USER-INPUT, not to the CEI detector.
+// A delegated call uses caller storage. Check target control separately from external callbacks.
 func TestDelegatecallIsNotReentrancy(t *testing.T) {
 	source := `// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
@@ -1206,11 +1107,8 @@ contract Sidecars {
 // HIGH-REENTRANCY-PATTERN counts a raw call only when it can hand control to
 // the caller: it sends ETH, targets a caller-chosen address, or carries the
 // caller's identity or input in its calldata, as a token transfer to or from
-// msg.sender does. Euler's interest-rate-model call, a value-free call to a
-// governance-set address with contract-built calldata, is not a reentrancy
-// vector. The token-transfer controls pin the ERC777 hook shapes the rule must
-// keep: pay the caller before debiting them, and pull from the caller before
-// crediting the pot (Lendf.Me).
+// msg.sender does. A value-free call to a configured target with fixed
+// calldata lacks that handoff. Preserve both push and pull controls.
 func TestReentrancyPatternNeedsACallerControlledHandoff(t *testing.T) {
 	got := scanSourceWithPack(t, `pragma solidity ^0.8.20;
 contract Market {
@@ -1253,11 +1151,7 @@ contract Market {
 	})
 }
 
-// tx.origin is flagged only as an operand of an equality check inside a guard.
-// CrocSwap assigns a tip receiver from it inside an `else if` body and Axelar
-// passes it to the gateway as a refund address; neither authenticates anyone.
-// A constant bound such as `(type(uint256).max / 10 ** 36) * 10 ** 18` (Solady
-// cbrtWad) is not a runtime divide-before-multiply precision loss.
+// Ignore non-authorizing address uses and compile-time arithmetic.
 func TestTxOriginAndDivideRulesIgnoreNonAuthorizingShapes(t *testing.T) {
 	got := scanSourceWithPack(t, `pragma solidity ^0.8.20;
 interface IGateway { function callContract(string calldata chain, bytes calldata payload, address refund) external; }
@@ -1315,9 +1209,7 @@ contract Rounding {
 }
 
 // `gasBefore - gasleft()` in an unchecked block cannot underflow, because
-// gasleft() only decreases; KyberSwap's aggregation router meters gas this way
-// in every swap entry. A subtraction of a caller-controlled amount stays
-// reported.
+// gasleft() only decreases. A caller-controlled amount is a separate case.
 func TestUncheckedArithmeticIgnoresGasMetering(t *testing.T) {
 	got := scanSourceWithPack(t, `pragma solidity ^0.8.20;
 contract Router {

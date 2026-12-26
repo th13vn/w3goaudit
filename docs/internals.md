@@ -6,9 +6,7 @@ and the specific cases / edge-case decisions that shape behavior.
 
 This is the *engineering* companion to the higher-level [`project-overview.md`](project-overview.md).
 For the WQL template language see [`wql-syntax.md`](wql-syntax.md); for CLI/SDK
-see [`usage.md`](usage.md) / [`sdk.md`](sdk.md). Each package also has a focused
-`pkg/*/AI.md` with `file:line` change-checklists — those are the source of
-truth when editing; this document explains how the pieces fit together.
+see [`usage.md`](usage.md) / [`sdk.md`](sdk.md). The package files below explain how those pieces fit together.
 
 > **Accuracy note:** functions are referenced by name + file; exact line numbers
 > drift, so trust the function name. The AST-kind and semantic-group lists here
@@ -62,8 +60,8 @@ The data flow is `Reader` → `Builder` → `*types.Database` →
 `Engine` → `[]*Finding` → `report.WriteBundle(...)`.
 
 The **Database is the contract** between front-half (parse/build) and back-half
-(match/report). It is fully serializable, so `w3goaudit build -o db.json` then
-`w3goaudit <path> --db db.json` skips re-parsing.
+(match/report). It is fully serializable, so `w3goaudit build ./contracts -o db.json` then
+`w3goaudit --db db.json` skips re-parsing.
 
 ---
 
@@ -87,13 +85,18 @@ The **Database is the contract** between front-half (parse/build) and back-half
 
 **Import resolution** (`resolver.go`) supports **monorepos with per-sub-project
 remappings**:
-- `findSubRoot(fromFile)` walks **upward** to the nearest `foundry.toml` /
-  `remappings.txt` / `hardhat.config.*` / `truffle-config.js` (bounded by the
-  scan root); `subProjectFor` memoizes each sub-project's remappings, so
-  `packages/x/src/Foo.sol` resolves against `packages/x/`'s config, not the git root.
-- Remapping precedence: `remappings.txt` → `foundry.toml remappings=[...]` →
-  framework defaults (forge-std, `lib/*/src/`, OpenZeppelin) → fallback search
-  (`node_modules/` → `lib/` → project root) → last-resort heuristics → as-is.
+- `findSubRoot(fromFile)` walks up to the nearest Solidity configuration or
+  compiler snapshot inside the selected project. `subProjectFor` memoizes the
+  configuration per root, so each package uses its own mappings.
+- Match explicit remappings before local fallback. Context and prefix
+  specificity take priority. Exact ties use declaration order from
+  `remappings.txt`, active Foundry TOML settings, Brownie/Ape YAML, then
+  agreeing Solidity compiler snapshots. An absolute source-unit name can be
+  remapped; a direct filesystem path must stay inside the project.
+- For installed packages, try the nearest `node_modules` up to the workspace
+  boundary, then Foundry `libs` or `lib` and their package `src` layouts,
+  then the owning project root and last-resort heuristics. The resolver checks
+  containment after symlink resolution, and never runs project code.
 - Last-resort heuristics (`fallback.go`) run only for imports the above cannot
   resolve, so explorer-fetched sources whose prefixes ship without a remappings
   file still link. `resolveByConvention` rewrites well-known prefixes
@@ -368,7 +371,7 @@ Lookup hardening:
   `MaxExternalBoundaryQueryLimit` (200), and returns deterministic deep-copy
   pages. In-memory databases without boundary facts return `ErrExternalBoundaryFactsUnavailable`.
 
-Serialized caches require cacheFormatVersion beta-20261022, embedded source snapshots and exact inheritance identities. Old caches must be rebuilt. No fields are backfilled.
+Serialized caches require cacheFormatVersion beta-20261223, embedded source snapshots and exact inheritance identities. Old caches must be rebuilt. No fields are backfilled.
 
 Core inheritance, call graph, engine, report, navigation, state, workflow, and
 extract paths use exact objects/IDs. Same-directory proximity is never accepted
@@ -792,12 +795,9 @@ Two precision sub-decisions live here:
 Vulnerability detectors use ordinary `not:` when the property must be absent.
 Unknown preset names are rejected at load (`IsKnownPreset`).
 
-Initializer heuristics alone use `collectStateWriteTargets`, which counts an inline-assembly
-`sstore(SLOT, …)` as a write to `SLOT` — non-OZ proxies keep the flag in an explicit
-storage slot, so Axelar's `sload(INITIALIZED_SLOT)` / `sstore(INITIALIZED_SLOT, true)`
-split across `_isInitialized()` / `_initialize()` proves one-time init. Recognizing
-only `stmt.assign` collected the read and never the write, reporting
-`InterchainToken.init()` as an unprotected initializer.
+Initializer heuristics use `collectStateWriteTargets` to recognize a write
+through `sstore(SLOT, value)`. A helper that checks a slot and a helper that
+writes the same slot can establish a one-time initialization condition.
 
 Reentrancy analysis is separate from initializer heuristics. It composes ordered
 modifiers, multiple placeholders, direct function bodies and exact internal
@@ -875,7 +875,11 @@ for MRO and callee resolution, but reachability files prefer each exact
 
 ## 7. Layer 5 — `pkg/report`: Output
 
-`WriteBundle` produces a **result folder** (an audit workspace), not one file:
+The default `WriteBundle` profile produces the full report below. With
+`BundleOptions.Review`, the writer instead publishes a new directory containing
+an index, source snapshots, findings, diagnostics and a short README. The CLI
+skips the summary generator and the file logger in review mode. No model runs.
+See [Source review packet](usage.md#source-review-packet).
 
 ```
 <out>/
@@ -887,6 +891,7 @@ for MRO and callee resolution, but reachability files prefer each exact
 ├── data/
 │   ├── database.json, findings.json, overview.json, diagnostics.json
 │   ├── interactions.json, nav.json, explorer.json, xref.json
+│   ├── workflows.json, hunter.json, authorization.json
 │   └── manifest.json             # written last
 └── contracts/<rel-src-path-no-ext>__<MainContract>.md
                                 # FormatContractReportMarkdown
@@ -929,34 +934,22 @@ a fixed clock, deterministic content still has intentionally varying timestamps.
 
 ## 8. `cmd/w3goaudit`: CLI
 
-Cobra-based. **The root command IS the scan** (`w3goaudit <path>`) — there is no
-`scan` subcommand. `runScan`: load config → first-run provision `~/.w3goaudit`
-→ load/build DB → build summary → load templates → `Execute` per template →
-filter (severity, include/exclude globs) → `WriteBundle` → console summary.
+The root command scans a source path or loads `--db`. The CLI checks import
+and parse diagnostics before executing templates, whether the input is source
+or cache. The same findings and policy checks feed all three output modes.
 
-Key flags: `-t/--template`, `-o/--output`, `-d/--db`, `-v/--verbose`, `-H/--html`,
-`-q/--stdout`, `--ignore-invalid-templates`, `-s/--severity`, `-m/--min-severity`,
-`-i/--include`/`-e/--exclude`, `-l/--list-templates`, `-T/--update-templates`,
-`-u/--update`, and `--strict-imports`. The strict-import gate consumes the same
-persisted import diagnostics for source and `--db` scans and runs before
-template execution/report generation.
+- Full report: default. `--html` adds a self-contained HTML report.
+- `--review -o <new-directory>`: sources and resolved static navigation. This
+  mode cannot be combined with HTML, stdout or template listing.
+- `--stdout`: no result folder. See [all flags](usage.md#flags).
 
-Subcommands: `build` (parse → `database.json`), `extract` (query a DB: `main`,
-`entry`, `inheritance`, `statevar`, `selector`, `involve`, `workflow`, `bundle`,
-`context`, `source`, `diff`).
+`build` writes a reusable database. `extract overview`, `extract source` and
+`extract evidence` use source or a database. `extract diff` takes two databases.
+Evidence is bounded, and a missing edge never proves that a call cannot occur.
 
-Inheritance and bundle extracts never zip display MRO names with compact exact
-IDs. Self maps to the selected contract; other display names receive a kind
-only when exactly one matching object is present in that contract's exact MRO.
-
-**Template precedence** (`pkg/home`): `--template` > `~/.w3goaudit/templates/`
-(downloaded from `th13vn/w3goaudit-templates` on first run) > the embedded
-`official/` pack (`templates/embed.go`). The retained lanes are
-`templates/official/` (20 distributable detectors), `templates/test/` (5 engine
-feature templates), and `scripts/benchmark/templates/` (76 competitive detector
-ports), all WQL. The official count is filesystem-derived and the trusted pack is
-intentionally smaller than historical releases until deferred mechanisms have
-generic semantic evidence.
+An explicit `--template` overrides a populated template home. Without either,
+the CLI can provision a pack and otherwise uses the embedded official rules.
+The embedded inventory contains only the 20 rule definitions from pack v3.0.1.
 
 ---
 
@@ -1089,22 +1082,11 @@ These are the deliberate calls that separate w3goaudit's output from a naive mat
 
 ## 12. Extending the Codebase
 
-See the skill (`w3goaudit-dev`) and the per-package `AI.md` change-checklists.
-Quick map:
-
-- **New AST kind** → `pkg/types/ast.go` (constant + semantic-group membership) →
-  `pkg/builder/ast_builder.go` (emit it) → `pkg/engine` `matchKind` if special →
-  `docs/wql-syntax.md` + `pkg/types/AI.md`.
-- **New WQL operator** → `Rule` field + `presentRuleFields` class in
-  `pkg/engine/template.go` → verify logic in `pkg/engine/verify.go` (wire into
-  `normalizeRule`/`walkRules` if it holds a sub-rule) → test + `docs/wql-syntax.md`
-  + `pkg/engine/AI.md`.
-- **New semantic fact** → `pkg/types/semantic.go` + `pkg/builder/semantic.go`,
-  mirror onto AST attrs only when useful to WQL.
-- **New detector** → `templates/official/*.yaml` + `test-data/security/` fixtures
-  (Vulnerable* + Safe*) + `templates/AI.md`.
-
----
+For a new AST kind, update `pkg/types/ast.go`, the builder, matching and the
+WQL reference together. A new operator also needs normalization, validation
+and tests. Keep detector changes separate from parser and report changes.
+Test against synthetic negative and positive cases before updating the official
+inventory. Verify that both copies of the pack are identical.
 
 ## Related Documentation
 
@@ -1112,7 +1094,6 @@ Quick map:
 - [`wql-syntax.md`](wql-syntax.md) — the WQL template language reference
 - [`workflows.md`](workflows.md) — scan/build/report pipelines
 - [`usage.md`](usage.md) / [`sdk.md`](sdk.md) — CLI & Go SDK
-- `pkg/*/AI.md` — per-package responsibilities, key types/functions, change checklists
 
 Resolved library-backed findings keep the matched library AST as evidence but
 use the outer protocol call as the primary report location.

@@ -55,12 +55,13 @@ SARIF uses Unicode-code-point columns and exact hop files.
 - Unknown authorization, taint, reachability, and fact evidence does not become
   a positive finding by accident.
 - Finding IDs and fingerprints are assigned by the report boundary from exact rule, identity and source context. Absolute checkout paths and line movement are not primary group keys.
-- The engine has no model transport or AI review path.
+- The engine sends nothing to a model. The review profile changes only the writer, not rule execution.
 - reentrancy_guarded uses the originating entry/runtime across internal helper matching. Proof cache resets each Execute. Unsupported proof records incomplete semantic diagnostics and cannot suppress findings.
 
 ## Change checklist
 
 Add vulnerable, safe, ambiguous, and unresolved fixtures for detector behavior.
+The inventory test pins permitted official IDs. Do not put a list of private rule IDs in public tests.
 Official detector regressions must not require the ignored maintainer benchmark
 harness. Keep their minimal source fixtures inline or in tracked fixture lanes.
 Run focused WQL tests, official-pack parity, source/cache parity, and full gates.

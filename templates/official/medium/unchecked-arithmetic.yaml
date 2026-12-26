@@ -49,12 +49,8 @@ query:
         # Subtraction can underflow even with a constant operand.
         - operator: "[-]"
         # Multiplication and addition are included only when an operand is
-        # caller-controlled. Products and sums of contract-held values were
-        # bounded by construction on every corpus site (bitmap offsets
-        # `(b % 8) * 32`, constant rescales, packed counters), and routine
-        # counter and nonce increments are not useful attacker-controlled
-        # wraps. Check an operand directly: a descendant search could mistake
-        # a caller-controlled mapping key for a caller-controlled operand.
+        # caller-controlled. Check the operand directly. A caller-selected
+        # mapping key does not prove that the caller supplied the stored value.
         - and:
             - operator: "[*]"
             - any:

@@ -20,6 +20,24 @@ func TestBaselineProvenanceCountsRuntimeTruncation(t *testing.T) {
 	}
 }
 
+func TestScanProvenanceReportsCurrentParserVersion(t *testing.T) {
+	db, err := builder.NewWithOptions(builder.Options{}).Build([]*types.SourceFile{{
+		Path:    "/C.sol",
+		Content: "pragma solidity ^0.8.20; contract C {}",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := BuildScanProvenance(db, ToolMeta{Version: "test"}, "rules", "filters")
+	if p.ParserVersion != "solast-go/v0.1.16" {
+		t.Fatalf("parser version = %q, want solast-go/v0.1.16", p.ParserVersion)
+	}
+	db.ParserVersion = "solast-go/v0.1.15"
+	if got := BuildScanProvenance(db, ToolMeta{Version: "test"}, "rules", "filters").ParserVersion; got != db.ParserVersion {
+		t.Fatalf("recorded producer was overwritten: %q", got)
+	}
+}
+
 func TestFindingBaselineCountsNewOccurrences(t *testing.T) {
 	p := &ScanProvenance{IdentityVersion: "2"}
 	f := []*engine.Finding{{OccurrenceID: "old"}, {OccurrenceID: "new"}}

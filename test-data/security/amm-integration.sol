@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-// Fixtures for HIGH-NO-SLIPPAGE-CHECK, HIGH-UNISWAP-CALLBACK-UNPROTECTED and
-// HIGH-UNISWAP-V4-HOOK-UNPROTECTED.
+// Fixtures for swap bounds and callback authorization controls.
 
 interface IRouter {
     function swapExactTokensForTokens(
